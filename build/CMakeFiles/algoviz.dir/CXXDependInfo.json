@@ -1,0 +1,33 @@
+{
+	"bmi-installation" : null,
+	"compiler-frontend-variant" : "GNU",
+	"compiler-id" : "GNU",
+	"compiler-simulate-id" : "",
+	"config" : "",
+	"cxx-modules" : {},
+	"database-info" : null,
+	"dir-cur-bld" : "/home/maverick/Documents/Repos/Algorithm-Visualizer-Sandbox-/build",
+	"dir-cur-src" : "/home/maverick/Documents/Repos/Algorithm-Visualizer-Sandbox-",
+	"dir-top-bld" : "/home/maverick/Documents/Repos/Algorithm-Visualizer-Sandbox-/build",
+	"dir-top-src" : "/home/maverick/Documents/Repos/Algorithm-Visualizer-Sandbox-",
+	"exports" : [],
+	"forward-modules-from-target-dirs" : [],
+	"include-dirs" : 
+	[
+		"_deps/ftxui-src/include"
+	],
+	"language" : "CXX",
+	"linked-target-dirs" : 
+	[
+		"/home/maverick/Documents/Repos/Algorithm-Visualizer-Sandbox-/build/CMakeFiles/@cmake_cxx_std@synth_0.dir"
+	],
+	"module-dir" : "/home/maverick/Documents/Repos/Algorithm-Visualizer-Sandbox-/build/CMakeFiles/algoviz.dir",
+	"sources" : 
+	{
+		"CMakeFiles/algoviz.dir/src/main.cpp.o" : 
+		{
+			"language" : "CXX",
+			"source" : "/home/maverick/Documents/Repos/Algorithm-Visualizer-Sandbox-/src/main.cpp"
+		}
+	}
+}

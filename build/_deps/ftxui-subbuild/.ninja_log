@@ -1,0 +1,21 @@
+# ninja log v7
+0	31	1797787389827667286	ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-mkdir	2e0d06faae5824f1
+0	31	1797787389827667286	/home/maverick/Documents/Repos/Algorithm-Visualizer-Sandbox-/build/_deps/ftxui-subbuild/ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-mkdir	2e0d06faae5824f1
+31	9869	1797787399665725940	ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-download	927dc497dda7a4b3
+31	9869	1797787399665725940	/home/maverick/Documents/Repos/Algorithm-Visualizer-Sandbox-/build/_deps/ftxui-subbuild/ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-download	927dc497dda7a4b3
+9869	9893	1797787399667725952	ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-update	5de987c624db4878
+9869	9893	1797787399667725952	/home/maverick/Documents/Repos/Algorithm-Visualizer-Sandbox-/build/_deps/ftxui-subbuild/ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-update	5de987c624db4878
+9893	9925	1797787399722726279	ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-patch	e448081f2aff8fa4
+9893	9925	1797787399722726279	/home/maverick/Documents/Repos/Algorithm-Visualizer-Sandbox-/build/_deps/ftxui-subbuild/ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-patch	e448081f2aff8fa4
+9926	9953	1797787399750726445	ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-configure	c4788d0a2148e9a5
+9926	9953	1797787399750726445	/home/maverick/Documents/Repos/Algorithm-Visualizer-Sandbox-/build/_deps/ftxui-subbuild/ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-configure	c4788d0a2148e9a5
+9953	9977	1797787399774726588	ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-build	463a3b0cd687d336
+9953	9977	1797787399774726588	/home/maverick/Documents/Repos/Algorithm-Visualizer-Sandbox-/build/_deps/ftxui-subbuild/ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-build	463a3b0cd687d336
+9977	10008	1797787399805726772	ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-install	ceef5e1c8548bc2d
+9977	10008	1797787399805726772	/home/maverick/Documents/Repos/Algorithm-Visualizer-Sandbox-/build/_deps/ftxui-subbuild/ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-install	ceef5e1c8548bc2d
+10009	10038	1797787399834726944	ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-test	6e294a1d42b1226e
+10009	10038	1797787399834726944	/home/maverick/Documents/Repos/Algorithm-Visualizer-Sandbox-/build/_deps/ftxui-subbuild/ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-test	6e294a1d42b1226e
+10038	10086	1797787399882727230	CMakeFiles/ftxui-populate-complete	6d4a010c7da1c6fc
+10038	10086	1797787399882727230	ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-done	6d4a010c7da1c6fc
+10038	10086	1797787399882727230	/home/maverick/Documents/Repos/Algorithm-Visualizer-Sandbox-/build/_deps/ftxui-subbuild/CMakeFiles/ftxui-populate-complete	6d4a010c7da1c6fc
+10038	10086	1797787399882727230	/home/maverick/Documents/Repos/Algorithm-Visualizer-Sandbox-/build/_deps/ftxui-subbuild/ftxui-populate-prefix/src/ftxui-populate-stamp/ftxui-populate-done	6d4a010c7da1c6fc
