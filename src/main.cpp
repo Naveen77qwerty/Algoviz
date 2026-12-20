@@ -1,6 +1,8 @@
 #include <algorithm>
+#include <chrono>
 #include <random>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <ftxui/component/component.hpp>
@@ -106,11 +108,20 @@ int main() {
     return false;
   });
   Loop loop(&screen, component);
+  auto last_step = std::chrono::steady_clock::now();
   while (!loop.HasQuitted()) {
-    if (state.Playing()) {
+    if (!state.Playing()) {
+      loop.RunOnceBlocking();
+      last_step = std::chrono::steady_clock::now();
+      continue;
+    }
+    const auto now = std::chrono::steady_clock::now();
+    if (now - last_step >= std::chrono::milliseconds(state.Delay())) {
       state.Tick();
+      last_step = now;
       screen.RequestAnimationFrame();
     }
     loop.RunOnce();
+    std::this_thread::sleep_for(std::chrono::milliseconds(2));
   }
 }
