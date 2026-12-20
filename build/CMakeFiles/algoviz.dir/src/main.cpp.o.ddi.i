@@ -131288,6 +131288,37 @@ ComponentDecorator Hoverable(std::function<void(bool)> on_change);
 
 }
 # 7 "/home/maverick/Documents/Repos/Algorithm-Visualizer-Sandbox-/src/main.cpp" 2
+# 1 "/home/maverick/Documents/Repos/Algorithm-Visualizer-Sandbox-/build/_deps/ftxui-src/include/ftxui/component/loop.hpp" 1 3
+# 12 "/home/maverick/Documents/Repos/Algorithm-Visualizer-Sandbox-/build/_deps/ftxui-src/include/ftxui/component/loop.hpp" 3
+namespace ftxui {
+class ComponentBase;
+
+using Component = std::shared_ptr<ComponentBase>;
+class App;
+# 57 "/home/maverick/Documents/Repos/Algorithm-Visualizer-Sandbox-/build/_deps/ftxui-src/include/ftxui/component/loop.hpp" 3
+class Loop {
+ public:
+  Loop(App* screen, Component component);
+  ~Loop();
+
+  bool HasQuitted();
+  void RunOnce();
+  void RunOnceBlocking();
+  void Run();
+
+
+  Loop& operator=(Loop&&) = delete;
+  Loop& operator=(const Loop&) = delete;
+  Loop(Loop&&) = delete;
+  Loop(const Loop&) = delete;
+
+ private:
+  App* screen_;
+  Component component_;
+};
+
+}
+# 8 "/home/maverick/Documents/Repos/Algorithm-Visualizer-Sandbox-/src/main.cpp" 2
 # 1 "/home/maverick/Documents/Repos/Algorithm-Visualizer-Sandbox-/build/_deps/ftxui-src/include/ftxui/component/screen_interactive.hpp" 1 3
 
 
@@ -133507,11 +133538,11 @@ class App : public Screen {
 namespace ftxui {
 using ScreenInteractive = App;
 }
-# 8 "/home/maverick/Documents/Repos/Algorithm-Visualizer-Sandbox-/src/main.cpp" 2
+# 9 "/home/maverick/Documents/Repos/Algorithm-Visualizer-Sandbox-/src/main.cpp" 2
 
 
 
-# 10 "/home/maverick/Documents/Repos/Algorithm-Visualizer-Sandbox-/src/main.cpp"
+# 11 "/home/maverick/Documents/Repos/Algorithm-Visualizer-Sandbox-/src/main.cpp"
 using namespace ftxui;
 
 namespace {
@@ -133597,10 +133628,9 @@ Element Render(const AppState& state) {
 
 int main() {
   AppState state;
-  auto screen = ScreenInteractive::Fullscreen();
+  auto screen = App::Fullscreen();
   auto component = Renderer([&] { return Render(state); });
   component |= CatchEvent([&](Event event) {
-    if (event.is_animation()) { state.Tick(); return true; }
     if (event == Event::Character("q")) { screen.Exit(); return true; }
     if (event == Event::Character(" ")) { state.Toggle(); return true; }
     if (event == Event::ArrowRight || event == Event::Character("l")) { state.Forward(); return true; }
@@ -133610,6 +133640,12 @@ int main() {
     if (event == Event::Character("-")) { state.Slower(); return true; }
     return false;
   });
-  component |= OnAnimation([&] { return state.Playing(); });
-  screen.Loop(component);
+  Loop loop(&screen, component);
+  while (!loop.HasQuitted()) {
+    if (state.Playing()) {
+      state.Tick();
+      screen.RequestAnimationFrame();
+    }
+    loop.RunOnce();
+  }
 }

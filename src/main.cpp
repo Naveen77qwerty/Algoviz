@@ -4,6 +4,7 @@
 #include <vector>
 
 #include <ftxui/component/component.hpp>
+#include <ftxui/component/loop.hpp>
 #include <ftxui/component/screen_interactive.hpp>
 #include <ftxui/dom/elements.hpp>
 
@@ -92,10 +93,9 @@ Element Render(const AppState& state) {
 
 int main() {
   AppState state;
-  auto screen = ScreenInteractive::Fullscreen();
+  auto screen = App::Fullscreen();
   auto component = Renderer([&] { return Render(state); });
   component |= CatchEvent([&](Event event) {
-    if (event.is_animation()) { state.Tick(); return true; }
     if (event == Event::Character("q")) { screen.Exit(); return true; }
     if (event == Event::Character(" ")) { state.Toggle(); return true; }
     if (event == Event::ArrowRight || event == Event::Character("l")) { state.Forward(); return true; }
@@ -105,6 +105,12 @@ int main() {
     if (event == Event::Character("-")) { state.Slower(); return true; }
     return false;
   });
-  component |= OnAnimation([&] { return state.Playing(); });
-  screen.Loop(component);
+  Loop loop(&screen, component);
+  while (!loop.HasQuitted()) {
+    if (state.Playing()) {
+      state.Tick();
+      screen.RequestAnimationFrame();
+    }
+    loop.RunOnce();
+  }
 }
