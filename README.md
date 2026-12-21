@@ -1,10 +1,28 @@
-# Algorithm-Visualizer-Sandbox-
-A Sandbox for experimenting and visualizing algorithms in an interactive way 
+# Algoviz
 
+![Algoviz: DSA, step by step](assets/algoviz.png)
+
+A terminal app that visualizes my DSA code, step by step.
+
+It lists all 79 programs from my [DSA-C-family](https://github.com/Naveen77qwerty/DSA-C-family)
+repo, shows their C and C++ source, and animates the sorting algorithms.
+
+## Features
+
+- **Animations** for all 9 sorts: Bubble, Insertion, Selection, Merge, Quick, Heap, Counting,
+  Radix and Bucket. The last three show their output array or buckets under the input.
+- **Step controls:** play, pause, step forward and back, and change the speed.
+- **Inputs:** random, reversed, nearly sorted or few unique values, 4 to 48 of them.
+- **Source view** for every program, in both C and C++.
+- **Find** by name or category.
+- Keyboard and mouse.
+
+The other 70 programs are source only for now.
 
 ## Build and run
 
-Needs CMake 3.28+, Ninja, a C++20 compiler and GoogleTest.
+Needs CMake 3.28+, Ninja, a C++20 compiler and GoogleTest. The first configure downloads
+[FTXUI](https://github.com/ArthurSonzogni/FTXUI), so it needs a network connection.
 
 ```sh
 cmake --preset release
@@ -12,8 +30,57 @@ cmake --build --preset release
 ./build/release/algoviz
 ```
 
-Tests with sanitizers: `cmake --preset debug && cmake --build --preset debug && ctest --preset debug`
+The window must be at least 80x24. The app reads the source files from `third_party/dsa` in this
+folder, so rebuild if you move the folder.
 
-The app opens on a home screen with every program from my DSA repo in the side list.
-`●` has an animation, `○` shows the source only. `↑↓` choose, `enter` opens,
-`c` switches between animation, C and C++. Press `?` for all keys.
+## Using it
+
+The app opens on a screen listing the keys. `enter` opens the library at the side, and `enter`
+again opens the highlighted program. In the list, the highlighted program has a filled circle.
+A green circle means it has an animation and a grey one means source only.
+
+| Key | Action |
+| --- | --- |
+| `w` `s` or `↑` `↓` | move in the list, or scroll the code |
+| `enter` | open the library or a program |
+| `/` | find by name or category (`esc` cancels) |
+| `tab` | show the code: C, then C++, then back |
+| `k` | return to the animation |
+| `PgUp` `PgDn` | scroll the code by a page |
+| `space` | play or pause |
+| `a` `d` or `←` `→` | step back or forward |
+| `Home` `End` | jump to the start or end |
+| `r` / `R` | new input / restart |
+| `+` `-` | faster or slower |
+| `[` `]` | fewer or more bars |
+| `i` | change the input type |
+| `?` | show the keys |
+| `esc` | go back |
+| `q` or `Q` | quit |
+
+With the mouse, click a program to open it and use the wheel to move through the list or the code.
+
+## Tests
+
+```sh
+cmake --preset debug
+cmake --build --preset debug
+ctest --preset debug
+```
+
+This builds with AddressSanitizer and UBSan. Each animated sort is checked against my own C and
+C++ implementations on 1,000 random inputs.
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `src/core` | program catalog, input generator and step player |
+| `src/recorders` | turns each algorithm into a list of steps to replay |
+| `src/ui` | screen drawing and colours |
+| `tests` | GoogleTest suites |
+| `third_party/dsa` | unmodified copy of my DSA code |
+
+## License
+
+[MIT](LICENSE). The code in `third_party/dsa` is [Apache-2.0](third_party/dsa/LICENSE).

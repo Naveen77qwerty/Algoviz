@@ -1,4 +1,4 @@
-Project: Algorithm-Visualizer-Sandbox-
+Project: Algoviz
 
 Basic Details: 
 A sandbox application for experimenting with and visualizing how classical algorithms (like sorting and pathfinding) work step-by-step in real-time.
