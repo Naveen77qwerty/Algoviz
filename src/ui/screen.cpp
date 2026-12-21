@@ -25,6 +25,22 @@ Element Panel(const std::string& title, Color colour, Element body) {
          color(colour);
 }
 
+// One line of the bottom bar, as "[key] what it does", with related keys grouped.
+using Hints = std::vector<std::vector<std::pair<const char*, const char*>>>;
+
+Element KeyBar(const Hints& groups) {
+  Elements line{text(" ")};
+  for (const auto& group : groups) {
+    if (line.size() > 1) line.push_back(text("  │  ") | color(theme::Dim()));
+    for (std::size_t i = 0; i < group.size(); ++i) {
+      if (i) line.push_back(text("  "));
+      line.push_back(text("[" + std::string(group[i].first) + "]") | bold | color(theme::Accent()));
+      line.push_back(text(std::string(" ") + group[i].second) | color(theme::Dim()));
+    }
+  }
+  return hbox(std::move(line));
+}
+
 Element Sidebar(const View& view, std::vector<Box>* boxes) {
   if (boxes) boxes->assign(view.catalog.size(), Box{0, -1, 0, -1});
   Elements lines;
@@ -39,7 +55,8 @@ Element Sidebar(const View& view, std::vector<Box>* boxes) {
     const bool chosen = static_cast<int>(i) == view.selected;
     Element line = hbox({
         text(" "),
-        text(entry.animation ? "● " : "○ ") |  // the chosen one's circle lights up
+        // only the chosen one is filled in; green means it has an animation
+        text(chosen ? "● " : "○ ") |
             color(chosen ? theme::Mark() : entry.animation ? theme::Sorted() : theme::Dim()),
         text(entry.name) | flex,
     });
@@ -58,10 +75,10 @@ Element Sidebar(const View& view, std::vector<Box>* boxes) {
 
 // As wide as the title (9 + " | " + 12); longer text carries on below with no key.
 constexpr std::pair<const char*, const char*> kKeys[] = {
-    {"↑↓ j k", "move, scroll"},     {"enter", "open library"},
+    {"↑↓ w s", "move, scroll"},     {"enter", "open library"},
     {"", "or program"},             {"tab", "show code"},
-    {"a", "animation"},             {"PgUp PgDn", "scroll code"},
-    {"space", "play / pause"},      {"← → h l", "back / next"},
+    {"k", "animation"},             {"PgUp PgDn", "scroll code"},
+    {"space", "play / pause"},      {"← → a d", "back / next"},
     {"Home End", "start / end"},    {"r R", "new, restart"},
     {"+ -", "speed"},               {"[ ]", "bar count"},
     {"i", "input type"},            {"esc", "back"},
@@ -262,7 +279,7 @@ Element SourcePage(const View& view, int height) {
   }
   if (lines.empty()) lines.push_back(text(" Could not read the file."));
   lines.push_back(filler());
-  lines.push_back(text(entry.animation ? " a: back to the animation"
+  lines.push_back(text(entry.animation ? " k: back to the animation"
                                        : " No animation yet for this one: source only.") |
                   color(theme::InfoBox()));
   const auto file = (cpp ? entry.cpp_file : entry.c_file).filename().string();
@@ -291,28 +308,42 @@ Element RenderScreen(const View& view, int width, int height, std::vector<Box>* 
   }
   const int pane = width - kSidebarWidth;
   Element right;
-  const char* keys = "";
+  std::vector<Hints> bar;
+  const int body = height - 1;  // the bar takes two lines
   switch (view.page) {
     case Page::Home:  // handled above
     case Page::Library:
       right = text("Choose something from the library") | color(theme::Dim()) | center;
-      keys = " ↑↓ choose  enter open  / find  tab code  esc home  ? keys  q quit";
+      bar = {{{{"w s", "choose"}, {"enter", "open"}, {"tab", "code"}, {"/", "find"}}},
+             {{{"?", "keys"}, {"esc", "home"}, {"q", "quit"}}}};
       break;
     case Page::Animation:
-      right = AnimationPage(view, pane, height);
-      keys = " space play ←→ step r new +- speed [] size i input tab code esc back ? q quit";
+      right = AnimationPage(view, pane, body);
+      bar = {{{{"space", "play"}, {"a d", "step"}, {"r", "new"}},
+              {{"+ -", "speed"}, {"[ ]", "bars"}, {"i", "input"}}},
+             {{{"tab", "code"}, {"/", "find"}},
+              {{"esc", "back"}, {"?", "keys"}, {"q", "quit"}}}};
       break;
     case Page::CSource:
     case Page::CppSource:
-      right = SourcePage(view, height);
-      keys = " ↑↓/wheel scroll  PgUp/PgDn page  tab next view  / find  esc back  q quit";
+      right = SourcePage(view, body);
+      bar = {{{{"w s", "scroll"}, {"PgUp PgDn", "page"}},
+              {{"tab", "next view"}, {"/", "find"}}},
+             {{{"esc", "back"}, {"q", "quit"}}}};
       break;
   }
-  if (view.searching) keys = " type a name or category  ↑↓ choose  enter open  esc cancel";
+  if (view.searching) {
+    const auto typing = text(" type a name or category") | color(theme::Dim());
+    bar = {{{{"↑↓", "choose"}, {"enter", "open"}}, {{"esc", "cancel"}}}};
+    right = vbox({std::move(right) | flex, typing});
+  }
+  Elements footer;
+  for (const Hints& line : bar) footer.push_back(KeyBar(line));
   Element screen = vbox({
-      hbox({Sidebar(view, rows), right | flex}) | flex,
-      text(keys) | color(theme::Dim()),
-  }) | color(theme::Text());
+                       hbox({Sidebar(view, rows), right | flex}) | flex,
+                       vbox(std::move(footer)),
+                   }) |
+                   color(theme::Text());
   return view.help ? dbox({screen, Help()}) : screen;
 }
 

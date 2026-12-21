@@ -79,7 +79,7 @@ int main() {
     const auto key = [&](const char* c) { return event == Event::Character(c); };
     const bool animating = page == Page::Animation;
     const bool reading = page == Page::CSource || page == Page::CppSource;
-    const int page_lines = std::max(1, Terminal::Size().dimy - 4);  // code lines on screen
+    const int page_lines = std::max(1, Terminal::Size().dimy - 5);  // code lines on screen
     const int last_line = std::max(0, static_cast<int>(source.size()) - page_lines);
     const auto scroll_by = [&](int by) { scroll = std::clamp(scroll + by, 0, last_line); };
 
@@ -120,7 +120,7 @@ int main() {
       return true;
     }
 
-    if (key("q")) app.Exit();
+    if (key("q") || key("Q")) app.Exit();
     else if (key("?")) help = !help;
     else if (key("/") && page != Page::Home) {
       searching = true;
@@ -135,8 +135,8 @@ int main() {
       if (event != Event::Return) return false;
       show(Page::Library);
     }
-    else if (event == Event::ArrowUp || key("k")) reading ? scroll_by(-1) : move(-1);
-    else if (event == Event::ArrowDown || key("j")) reading ? scroll_by(1) : move(1);
+    else if (event == Event::ArrowUp || key("w")) reading ? scroll_by(-1) : move(-1);
+    else if (event == Event::ArrowDown || key("s")) reading ? scroll_by(1) : move(1);
     else if (event == Event::Return) open_selected();
     else if (event == Event::Tab) {
       if (page == Page::Library) open_selected();
@@ -144,13 +144,13 @@ int main() {
       else if (page == Page::CSource) show(Page::CppSource);
       else show(catalog[open].animation ? Page::Animation : Page::CSource);
     }
-    else if (key("a") && page != Page::Library && catalog[open].animation) show(Page::Animation);
+    else if (key("k") && page != Page::Library && catalog[open].animation) show(Page::Animation);
     else if (event == Event::PageDown) scroll_by(page_lines);
     else if (event == Event::PageUp) scroll_by(-page_lines);
     else if (!animating) return false;
     else if (key(" ")) player.TogglePlay();
-    else if (event == Event::ArrowRight || key("l")) { player.Pause(); player.Forward(); }
-    else if (event == Event::ArrowLeft || key("h")) { player.Pause(); player.Back(); }
+    else if (event == Event::ArrowRight || key("d")) { player.Pause(); player.Forward(); }
+    else if (event == Event::ArrowLeft || key("a")) { player.Pause(); player.Back(); }
     else if (event == Event::Home) player.ToStart();
     else if (event == Event::End) player.ToEnd();
     else if (key("r")) reload();

@@ -58,12 +58,12 @@ TEST(Screen, LibraryAsksForAChoice) {
   const auto out = Draw(Page::Library, 0, Player{});
   EXPECT_TRUE(Has(out, "¹ library"));
   EXPECT_TRUE(Has(out, "Choose something from the library"));
-  EXPECT_TRUE(Has(out, "enter open"));
+  EXPECT_TRUE(Has(out, "[enter] open"));
 }
 
 TEST(Screen, ListScrollsToTheSelection) {
   const auto out = Draw(Page::CSource, static_cast<int>(Catalog().size()) - 1, Player{});
-  EXPECT_TRUE(Has(out, ("○ " + Catalog().back().name).c_str()));
+  EXPECT_TRUE(Has(out, ("● " + Catalog().back().name).c_str()));
   EXPECT_TRUE(Has(out, "source only"));
 }
 
@@ -78,7 +78,7 @@ TEST(Screen, BarsMoveAfterASwap) {
   p.Forward();
   const auto after = Draw(Page::Animation, bubble, p);
   EXPECT_TRUE(Has(after, "◆"));
-  EXPECT_TRUE(Has(after, "q quit"));
+  EXPECT_TRUE(Has(after, "[q] quit"));
 }
 
 TEST(Screen, SecondArrayIsDrawn) {
@@ -91,7 +91,7 @@ TEST(Screen, SecondArrayIsDrawn) {
     const auto out = Draw(Page::Animation, entry, p);
     EXPECT_TRUE(Has(out, "Put ")) << name;
     EXPECT_TRUE(Has(out, "◆")) << name;
-    EXPECT_TRUE(Has(out, "q quit")) << name;
+    EXPECT_TRUE(Has(out, "[q] quit")) << name;
   }
 }
 
