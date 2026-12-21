@@ -1,0 +1,84 @@
+#include <gtest/gtest.h>
+
+#include <ftxui/screen/screen.hpp>
+
+#include <filesystem>
+#include <map>
+#include <regex>
+
+#include "ui/screen.hpp"
+
+namespace algoviz {
+namespace {
+
+const std::vector<Entry>& Catalog() {
+  static const auto catalog = LoadCatalog(ALGOVIZ_SOURCE_DIR);
+  return catalog;
+}
+
+int Find(const std::string& name) {
+  for (std::size_t i = 0; i < Catalog().size(); ++i)
+    if (Catalog()[i].name == name) return static_cast<int>(i);
+  return -1;
+}
+
+std::string Draw(Page page, int open, const Player& player, int width = 80, int height = 24,
+                 bool help = false) {
+  const auto source = ReadLines(Catalog()[open].c_file);
+  auto screen = ftxui::Screen::Create(ftxui::Dimension::Fixed(width), ftxui::Dimension::Fixed(height));
+  ftxui::Render(screen, RenderScreen({Catalog(), open, open, page, player, InputKind::Random, source,
+                                      0, help},
+                                     width, height));
+  // drop colour codes so symbols can be matched next to each other
+  return std::regex_replace(screen.ToString(), std::regex("\x1b\\[[0-9;]*m"), "");
+}
+
+bool Has(const std::string& out, const char* needle) { return out.find(needle) != std::string::npos; }
+
+TEST(Catalog, ListsEveryProgramInBothLanguages) {
+  ASSERT_EQ(Catalog().size(), 79u);
+  int animated = 0;
+  for (const auto& entry : Catalog()) {
+    EXPECT_TRUE(std::filesystem::exists(entry.cpp_file)) << entry.cpp_file;
+    EXPECT_FALSE(ReadLines(entry.c_file).empty()) << entry.c_file;
+    animated += entry.animation != nullptr;
+  }
+  EXPECT_EQ(animated, 6);
+}
+
+TEST(Screen, HomeFitsAtMinimumSize) {
+  const auto out = Draw(Page::Home, 0, Player{});
+  EXPECT_TRUE(Has(out, "animated 6 of 79"));
+  EXPECT_TRUE(Has(out, "Sorting"));
+  EXPECT_TRUE(Has(out, "Traversal"));  // last family is not cut off
+  EXPECT_TRUE(Has(out, "enter open"));
+  EXPECT_TRUE(Has(out, "q quit"));
+}
+
+TEST(Screen, ListScrollsToTheSelection) {
+  const auto out = Draw(Page::CSource, static_cast<int>(Catalog().size()) - 1, Player{});
+  EXPECT_TRUE(Has(out, "▸○"));
+  EXPECT_TRUE(Has(out, "source only"));
+}
+
+TEST(Screen, BarsMoveAfterASwap) {
+  const int bubble = Find("Bubble Sort");
+  ASSERT_GE(bubble, 0);
+  Player p;
+  p.Load(Catalog()[bubble].animation->record({99, 1}));
+  p.Forward();
+  const auto before = Draw(Page::Animation, bubble, p);
+  EXPECT_TRUE(Has(before, "▲"));
+  p.Forward();
+  const auto after = Draw(Page::Animation, bubble, p);
+  EXPECT_TRUE(Has(after, "◆"));
+  EXPECT_TRUE(Has(after, "q quit"));
+}
+
+TEST(Screen, TooSmallAndHelp) {
+  EXPECT_TRUE(Has(Draw(Page::Home, 0, Player{}, 60, 15), "Make the window bigger"));
+  EXPECT_TRUE(Has(Draw(Page::Home, 0, Player{}, 80, 24, true), "C / C++ / animation"));
+}
+
+}  // namespace
+}  // namespace algoviz

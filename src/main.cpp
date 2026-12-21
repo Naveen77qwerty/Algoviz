@@ -1,127 +1,132 @@
 #include <algorithm>
 #include <chrono>
+#include <cstdio>
 #include <random>
 #include <string>
 #include <thread>
-#include <vector>
 
+#include <ftxui/component/app.hpp>
 #include <ftxui/component/component.hpp>
 #include <ftxui/component/loop.hpp>
-#include <ftxui/component/screen_interactive.hpp>
-#include <ftxui/dom/elements.hpp>
+#include <ftxui/component/mouse.hpp>
+#include <ftxui/screen/terminal.hpp>
 
-using namespace ftxui;
-
-namespace {
-enum class Kind { Compare, Swap };
-struct Step { Kind kind; int left; int right; };
-struct Trace { std::vector<int> values; std::vector<Step> steps; };
-
-// Adapted from third_party/dsa/C++/sorting_algorithms/linear/Bubble_sort.cpp.
-Trace RecordBubbleSort(std::vector<int> values) {
-  Trace trace{values, {}};
-  const int size = static_cast<int>(values.size());
-  for (int i = 0; i < size - 1; ++i) {
-    bool swapped = false;
-    for (int j = 0; j < size - i - 1; ++j) {
-      trace.steps.push_back({Kind::Compare, j, j + 1});
-      if (values[j] > values[j + 1]) {
-        std::swap(values[j], values[j + 1]);
-        trace.steps.push_back({Kind::Swap, j, j + 1});
-        swapped = true;
-      }
-    }
-    if (!swapped) break;
-  }
-  return trace;
-}
-
-class AppState {
- public:
-  AppState() { NewInput(); }
-  void NewInput() {
-    std::mt19937 rng(std::random_device{}());
-    std::uniform_int_distribution<int> dist(1, 99);
-    std::vector<int> values(24);
-    for (int& value : values) value = dist(rng);
-    trace_ = RecordBubbleSort(std::move(values));
-    frame_ = 0;
-    playing_ = false;
-  }
-  void Forward() { if (frame_ < trace_.steps.size()) ++frame_; }
-  void Back() { if (frame_ > 0) --frame_; }
-  void Toggle() { playing_ = !playing_; }
-  void Tick() { if (playing_) Forward(); }
-  void Faster() { delay_ms_ = std::max(10, delay_ms_ - 10); }
-  void Slower() { delay_ms_ = std::min(500, delay_ms_ + 10); }
-  int Delay() const { return delay_ms_; }
-  bool Playing() const { return playing_; }
-  size_t Frame() const { return frame_; }
-  size_t Total() const { return trace_.steps.size(); }
-  const std::vector<int>& Values() const { return trace_.values; }
-  const Step* Current() const { return frame_ ? &trace_.steps[frame_ - 1] : nullptr; }
- private:
-  Trace trace_;
-  size_t frame_ = 0;
-  bool playing_ = false;
-  int delay_ms_ = 80;
-};
-
-Element Bars(const AppState& state) {
-  Elements bars;
-  const auto* step = state.Current();
-  const int maximum = *std::max_element(state.Values().begin(), state.Values().end());
-  for (size_t i = 0; i < state.Values().size(); ++i) {
-    const bool active = step && (static_cast<int>(i) == step->left || static_cast<int>(i) == step->right);
-    bars.push_back(gaugeUp(static_cast<float>(state.Values()[i]) / maximum) |
-                   color(active ? (step->kind == Kind::Swap ? Color::Red : Color::Yellow) : Color::RGB(70, 170, 235)) |
-                   size(WIDTH, EQUAL, 3));
-  }
-  return hbox(std::move(bars)) | center;
-}
-
-Element Render(const AppState& state) {
-  const auto* step = state.Current();
-  std::string explanation = "Ready. Space plays or pauses; arrows step through the trace.";
-  if (step) explanation = step->kind == Kind::Compare ? "Compare adjacent values" : "Swap out-of-order values";
-  auto title = text(" ALGORITHM VISUALIZER  /  BUBBLE SORT ") | bold | color(Color::Cyan);
-  auto stats = text("Step " + std::to_string(state.Frame()) + " / " + std::to_string(state.Total()) +
-                    "     " + (state.Playing() ? "PLAYING" : "PAUSED")) | color(Color::Green);
-  auto footer = text(" space play/pause   ← → step   r shuffle   +/- speed   q quit ") | color(Color::GrayLight);
-  return vbox({title, separator(), Bars(state) | flex, separator(), text("  " + explanation), stats, footer}) |
-         borderRounded | color(Color::White);
-}
-}  // namespace
+#include "core/catalog.hpp"
+#include "core/input.hpp"
+#include "core/player.hpp"
+#include "ui/screen.hpp"
 
 int main() {
-  AppState state;
-  auto screen = App::Fullscreen();
-  auto component = Renderer([&] { return Render(state); });
-  component |= CatchEvent([&](Event event) {
-    if (event == Event::Character("q")) { screen.Exit(); return true; }
-    if (event == Event::Character(" ")) { state.Toggle(); return true; }
-    if (event == Event::ArrowRight || event == Event::Character("l")) { state.Forward(); return true; }
-    if (event == Event::ArrowLeft || event == Event::Character("h")) { state.Back(); return true; }
-    if (event == Event::Character("r")) { state.NewInput(); return true; }
-    if (event == Event::Character("+")) { state.Faster(); return true; }
-    if (event == Event::Character("-")) { state.Slower(); return true; }
-    return false;
+  using namespace ftxui;
+  using namespace algoviz;
+  using Clock = std::chrono::steady_clock;
+
+  const auto catalog = LoadCatalog(ALGOVIZ_SOURCE_DIR);
+  if (catalog.empty()) {
+    std::fprintf(stderr, "algoviz: no source files found in %s\n", ALGOVIZ_SOURCE_DIR);
+    return 1;
+  }
+  const int count = static_cast<int>(catalog.size());
+
+  Player player;
+  InputKind kind = InputKind::Random;
+  Page page = Page::Home;
+  int selected = 0, open = 0, size = 24, scroll = 0;
+  bool help = false;
+  std::vector<std::string> source;
+  std::vector<Box> rows;
+  std::random_device device;
+
+  const auto reload = [&] {
+    if (catalog[open].animation)
+      player.Load(catalog[open].animation->record(MakeInput(kind, size, device())));
+  };
+  const auto show = [&](Page next) {
+    page = next;
+    scroll = 0;
+    player.Pause();
+    if (next == Page::CSource) source = ReadLines(catalog[open].c_file);
+    if (next == Page::CppSource) source = ReadLines(catalog[open].cpp_file);
+  };
+  const auto open_selected = [&] {
+    open = selected;
+    reload();
+    show(catalog[open].animation ? Page::Animation : Page::CSource);
+  };
+  const auto move = [&](int by) { selected = std::clamp(selected + by, 0, count - 1); };
+
+  auto app = App::Fullscreen();
+  auto component = Renderer([&] {
+    const auto terminal = Terminal::Size();
+    return RenderScreen({catalog, selected, open, page, player, kind, source, scroll, help},
+                        terminal.dimx, terminal.dimy, &rows);
   });
-  Loop loop(&screen, component);
-  auto last_step = std::chrono::steady_clock::now();
+  component |= CatchEvent([&](Event event) {
+    const auto key = [&](const char* c) { return event == Event::Character(c); };
+    const bool animating = page == Page::Animation;
+    const int page_lines = std::max(1, Terminal::Size().dimy - 6);
+    const int last_line = std::max(0, static_cast<int>(source.size()) - page_lines);
+
+    if (event.is_mouse()) {
+      const auto& mouse = event.mouse();
+      if (mouse.button == Mouse::WheelUp) move(-1);
+      else if (mouse.button == Mouse::WheelDown) move(1);
+      else if (mouse.button == Mouse::Left && mouse.motion == Mouse::Pressed) {
+        for (int i = 0; i < static_cast<int>(rows.size()); ++i) {
+          if (!rows[i].Contain(mouse.x, mouse.y)) continue;
+          selected = i;
+          open_selected();
+          break;
+        }
+      } else {
+        return false;
+      }
+      return true;
+    }
+
+    if (key("q")) app.Exit();
+    else if (key("?")) help = !help;
+    else if (event == Event::Escape) { if (help) help = false; else show(Page::Home); }
+    else if (event == Event::ArrowUp || key("k")) move(-1);
+    else if (event == Event::ArrowDown || key("j")) move(1);
+    else if (event == Event::Return) open_selected();
+    else if (key("c") && page != Page::Home) {
+      if (page == Page::Animation) show(Page::CSource);
+      else if (page == Page::CSource) show(Page::CppSource);
+      else show(catalog[open].animation ? Page::Animation : Page::CSource);
+    }
+    else if (key("a") && page != Page::Home && catalog[open].animation) show(Page::Animation);
+    else if (event == Event::PageDown) scroll = std::min(last_line, scroll + page_lines);
+    else if (event == Event::PageUp) scroll = std::max(0, scroll - page_lines);
+    else if (!animating) return false;
+    else if (key(" ")) player.TogglePlay();
+    else if (event == Event::ArrowRight || key("l")) { player.Pause(); player.Forward(); }
+    else if (event == Event::ArrowLeft || key("h")) { player.Pause(); player.Back(); }
+    else if (event == Event::Home) player.ToStart();
+    else if (event == Event::End) player.ToEnd();
+    else if (key("r")) reload();
+    else if (key("R")) player.ToStart();
+    else if (key("+") || key("=")) player.Faster();
+    else if (key("-")) player.Slower();
+    else if (key("[")) { size = std::max(4, size - 4); reload(); }
+    else if (key("]")) { size = std::min(kMaxBars, size + 4); reload(); }
+    else if (key("i")) { kind = static_cast<InputKind>((static_cast<int>(kind) + 1) % 4); reload(); }
+    else return false;
+    return true;
+  });
+
+  Loop loop(&app, component);
+  auto last = Clock::now();
   while (!loop.HasQuitted()) {
-    if (!state.Playing()) {
-      loop.RunOnceBlocking();
-      last_step = std::chrono::steady_clock::now();
+    if (!player.Playing()) {
+      loop.RunOnceBlocking();  // sleeps until input, so paused costs no CPU
+      last = Clock::now();
       continue;
     }
-    const auto now = std::chrono::steady_clock::now();
-    if (now - last_step >= std::chrono::milliseconds(state.Delay())) {
-      state.Tick();
-      last_step = now;
-      screen.RequestAnimationFrame();
-    }
+    const auto now = Clock::now();
+    if (player.Advance(std::chrono::duration<double>(now - last).count())) app.PostEvent(Event::Custom);
+    last = now;
     loop.RunOnce();
-    std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    std::this_thread::sleep_for(std::chrono::milliseconds(4));
   }
 }

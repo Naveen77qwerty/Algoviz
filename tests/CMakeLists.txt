@@ -1,0 +1,33 @@
+find_package(GTest REQUIRED)
+include(GoogleTest)
+
+# Your unmodified files. Names are renamed per file so they can all be linked together.
+set(dsa ${PROJECT_SOURCE_DIR}/third_party/dsa)
+set(refs)
+function(add_reference name file)
+  add_library(${name} STATIC ${dsa}/${file})
+  target_compile_definitions(${name} PRIVATE main=${name}_main print=${name}_print ${ARGN})
+  target_compile_options(${name} PRIVATE -w)  # not ours to fix here
+  set(refs ${refs} ${name} PARENT_SCOPE)
+endfunction()
+
+set(n sorting_algorithms/non-linear)
+set(l sorting_algorithms/linear)
+add_reference(bubble_c C/${l}/Bubble_sort.c)
+add_reference(insertion_c C/${l}/InsertionSort.c)
+add_reference(selection_c C/${l}/SelectionSort.c)
+add_reference(merge_c C/${n}/Merge_sort.c)
+add_reference(quick_c C/${n}/Quick_sort.c)
+add_reference(heap_c C/${n}/Heap_sort.c swap=heap_c_swap)
+add_reference(bubble_cpp C++/${l}/Bubble_sort.cpp bubble_sort=bubble_sort_cpp)
+add_reference(insertion_cpp C++/${l}/InsertionSort.cpp insertion_sort=insertion_sort_cpp)
+add_reference(selection_cpp C++/${l}/SelectionSort.cpp selection_sort=selection_sort_cpp)
+add_reference(merge_cpp C++/${n}/Merge_sort.cpp merge_sort=merge_sort_cpp)
+add_reference(quick_cpp C++/${n}/Quick_sort.cpp quick_sort=quick_sort_cpp)
+add_reference(heap_cpp C++/${n}/Heap_sort.cpp heap_sort=heap_sort_cpp)
+
+add_executable(algoviz_tests sort_test.cpp player_test.cpp screen_test.cpp)
+target_link_libraries(algoviz_tests PRIVATE algoviz_lib ${refs} GTest::gtest_main)
+target_compile_options(algoviz_tests PRIVATE ${ALGOVIZ_WARNINGS})
+target_compile_definitions(algoviz_tests PRIVATE ALGOVIZ_SOURCE_DIR="${dsa}")
+gtest_discover_tests(algoviz_tests)

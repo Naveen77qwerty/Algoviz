@@ -1,0 +1,144 @@
+// TSP via Branch and Bound. The bound here comes from a neat observation:
+// in any tour, every city has exactly two edges touching it (one in,
+// one out), so the cost of an optimal tour is at least the sum over all
+// cities of (cheapest edge + second cheapest edge) / 2. We maintain a
+// running bound as we build the path city by city and prune as soon as
+// currBound + currWeight can't possibly beat the best full tour found
+// so far.
+#include <stdio.h>
+#include <limits.h>
+
+#define N 4
+
+int finalRes = INT_MAX;   // best tour cost found so far
+int finalPath[N + 1];     // best tour found so far (last entry loops back to start)
+int visited[N];
+
+// cheapest edge out of city i
+int firstMin(int cost[N][N], int i) {
+  int min = INT_MAX;
+  for (int k = 0; k < N; k++) {
+    if (cost[i][k] != 0 && cost[i][k] < min) {
+      min = cost[i][k];
+    }
+  }
+  return min;
+}
+
+// second cheapest edge out of city i - needed because once we've
+// already committed to using the cheapest edge for the path so far,
+// the bound for the "next" edge should use the runner-up instead
+int secondMin(int cost[N][N], int i) {
+  int first = INT_MAX, second = INT_MAX;
+  for (int j = 0; j < N; j++) {
+    if (i == j || cost[i][j] == 0) {
+      continue;
+    }
+    if (cost[i][j] <= first) {
+      second = first;
+      first = cost[i][j];
+    } else if (cost[i][j] <= second) {
+      second = cost[i][j];
+    }
+  }
+  return second;
+}
+
+void copyToFinal(int currPath[N + 1]) {
+  for (int i = 0; i < N; i++) {
+    finalPath[i] = currPath[i];
+  }
+  finalPath[N] = currPath[0];  // close the loop back to the start city
+}
+
+// recursively extends currPath one city at a time, tracking a running
+// lower bound (currBound) and actual cost so far (currWeight) so we can
+// cut off branches that can't possibly improve on finalRes
+void tspRec(int cost[N][N], int currBound, int currWeight, int level, int currPath[N + 1]) {
+  if (level == N) {
+    // full tour built - close it and see if it beats our best
+    if (cost[currPath[level - 1]][currPath[0]] != 0) {
+      int currRes = currWeight + cost[currPath[level - 1]][currPath[0]];
+      if (currRes < finalRes) {
+        copyToFinal(currPath);
+        finalRes = currRes;
+      }
+    }
+    return;
+  }
+
+  for (int i = 0; i < N; i++) {
+    if (cost[currPath[level - 1]][i] != 0 && !visited[i]) {
+      int temp = currBound;
+      currWeight += cost[currPath[level - 1]][i];
+
+      // update the bound: subtract out the edge estimate we're now
+      // replacing with the actual edge we just took. Root's edges use
+      // firstMin on both ends since neither has committed to an edge
+      // yet; everyone else uses secondMin for the "from" city since
+      // its firstMin was already spent on the edge into it.
+      if (level == 1) {
+        currBound -= ((firstMin(cost, currPath[level - 1]) + firstMin(cost, i)) / 2);
+      } else {
+        currBound -= ((secondMin(cost, currPath[level - 1]) + firstMin(cost, i)) / 2);
+      }
+
+      // prune: if even the optimistic bound can't beat what we already
+      // have, there's no point continuing down this branch
+      if (currBound + currWeight < finalRes) {
+        currPath[level] = i;
+        visited[i] = 1;
+        tspRec(cost, currBound, currWeight, level + 1, currPath);
+      }
+
+      // undo, whether we recursed or pruned
+      currWeight -= cost[currPath[level - 1]][i];
+      currBound = temp;
+      visited[i] = 0;
+    }
+  }
+}
+
+void tsp(int cost[N][N]) {
+  int currPath[N + 1];
+  int currBound = 0;
+
+  for (int i = 0; i < N + 1; i++) {
+    currPath[i] = -1;
+  }
+  for (int i = 0; i < N; i++) {
+    visited[i] = 0;
+  }
+
+  // initial bound: sum of (first + second cheapest edge) over every
+  // city, then halve since every edge got counted from both endpoints
+  for (int i = 0; i < N; i++) {
+    currBound += (firstMin(cost, i) + secondMin(cost, i));
+  }
+  currBound = (currBound & 1) ? currBound / 2 + 1 : currBound / 2;  // round the half up
+
+  visited[0] = 1;
+  currPath[0] = 0;  // always start the tour at city 0, WLOG since it's a cycle
+
+  tspRec(cost, currBound, 0, 1, currPath);
+}
+
+int main() {
+  int cost[N][N] = {
+    {0, 10, 15, 20},
+    {10, 0, 35, 25},
+    {15, 35, 0, 30},
+    {20, 25, 30, 0}
+  };
+
+  tsp(cost);
+
+  printf("Minimum cost: %d\n", finalRes);
+  printf("Path: ");
+  for (int i = 0; i <= N; i++) {
+    printf("%d ", finalPath[i]);
+  }
+  printf("\n");
+
+  return 0;
+}

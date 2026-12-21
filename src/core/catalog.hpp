@@ -1,0 +1,29 @@
+#pragma once
+#include <filesystem>
+#include <string>
+#include <vector>
+
+#include "core/step.hpp"
+
+namespace algoviz {
+
+struct Animation {
+  const char* big_o;
+  const char* traits;
+  const char* mark;  // what Op::Mark points at
+  Trace (*record)(std::vector<int>);
+};
+
+struct Entry {
+  std::string family;
+  std::string name;
+  std::filesystem::path c_file;
+  std::filesystem::path cpp_file;
+  const Animation* animation = nullptr;  // null: source only, for now
+};
+
+// Every program found under root/C, grouped by family.
+std::vector<Entry> LoadCatalog(const std::filesystem::path& root);
+std::vector<std::string> ReadLines(const std::filesystem::path& file);
+
+}  // namespace algoviz

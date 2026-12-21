@@ -1,0 +1,60 @@
+#pragma once
+#include <array>
+#include <cstddef>
+#include <vector>
+
+#include "core/step.hpp"
+
+namespace algoviz {
+
+// Replays a trace. Every step can be applied and undone, so no snapshots are kept.
+class Player {
+ public:
+  static constexpr std::array<int, 9> kSpeeds{1, 2, 4, 8, 15, 30, 60, 120, 240};
+
+  void Load(Trace trace);
+  bool Forward();
+  bool Back();
+  void ToStart();
+  void ToEnd();
+  void TogglePlay();
+  void Pause() { playing_ = false; }
+  // Applies as many steps as `seconds` allows at the current speed. Returns true if any.
+  bool Advance(double seconds);
+  void Faster();
+  void Slower();
+
+  bool Playing() const { return playing_; }
+  std::size_t Position() const { return position_; }
+  std::size_t Total() const { return trace_.steps.size(); }
+  const std::vector<int>& Values() const { return values_; }
+  bool IsSorted(std::size_t index) const { return sorted_[index]; }
+  int Mark() const { return mark_; }  // -1 if none
+  int RangeFirst() const { return first_; }  // -1 if none
+  int RangeLast() const { return last_; }
+  // The last applied step, or nullptr at the start.
+  const Step* Current() const { return position_ ? &trace_.steps[position_ - 1] : nullptr; }
+  int Compares() const { return compares_; }
+  int Swaps() const { return swaps_; }
+  int Writes() const { return writes_; }
+  int Speed() const { return kSpeeds[speed_]; }
+
+ private:
+  void Apply(const Step& step, int direction);
+
+  Trace trace_;
+  std::vector<int> values_;
+  std::vector<bool> sorted_;
+  std::size_t position_ = 0;
+  std::size_t speed_ = 4;
+  double owed_ = 0;
+  bool playing_ = false;
+  int compares_ = 0;
+  int swaps_ = 0;
+  int writes_ = 0;
+  int mark_ = -1;
+  int first_ = -1;
+  int last_ = -1;
+};
+
+}  // namespace algoviz

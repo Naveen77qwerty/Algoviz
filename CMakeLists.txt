@@ -1,18 +1,47 @@
 cmake_minimum_required(VERSION 3.28)
-project(algorithm_visualizer LANGUAGES CXX)
+project(algoviz VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
+
+option(ALGOVIZ_SANITIZE "Build with AddressSanitizer and UBSan" OFF)
+if(ALGOVIZ_SANITIZE)
+  add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=all -g)
+  add_link_options(-fsanitize=address,undefined)
+endif()
 
 include(FetchContent)
 FetchContent_Declare(ftxui
   GIT_REPOSITORY https://github.com/ArthurSonzogni/FTXUI.git
   GIT_TAG v7.0.3
   GIT_SHALLOW TRUE
+  SYSTEM
 )
 FetchContent_MakeAvailable(ftxui)
 
+set(ALGOVIZ_WARNINGS -Wall -Wextra -Wpedantic -Werror)
+
+add_library(algoviz_lib
+  src/core/catalog.cpp
+  src/core/input.cpp
+  src/core/player.cpp
+  src/recorders/sorting/bubble.cpp
+  src/recorders/sorting/sorts.cpp
+  src/ui/screen.cpp
+)
+target_include_directories(algoviz_lib PUBLIC src)
+target_link_libraries(algoviz_lib PUBLIC ftxui::component ftxui::dom ftxui::screen)
+target_compile_options(algoviz_lib PRIVATE ${ALGOVIZ_WARNINGS})
+
 add_executable(algoviz src/main.cpp)
-target_link_libraries(algoviz PRIVATE ftxui::component ftxui::dom ftxui::screen)
-target_compile_options(algoviz PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(algoviz PRIVATE algoviz_lib)
+# The app reads your source files from here at run time.
+target_compile_definitions(algoviz PRIVATE ALGOVIZ_SOURCE_DIR="${PROJECT_SOURCE_DIR}/third_party/dsa")
+target_compile_options(algoviz PRIVATE ${ALGOVIZ_WARNINGS})
+
+include(CTest)
+if(BUILD_TESTING)
+  add_subdirectory(tests)
+endif()
