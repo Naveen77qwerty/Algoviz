@@ -66,7 +66,7 @@ Element Home(const View& view, int height) {
     }));
   }
   Elements logo;
-  for (const char* line : {"▄▀█ █   █▀▀ █▀█ █ █ █ █ ▀█", "█▀█ █▄▄ █▄█ █▄█ ▀▄▀ █ █▄"}) {
+  for (const char* line : {"▄▀█ █   █▀▀ █▀█ █ █ █ ▀█", "█▀█ █▄▄ █▄█ █▄█ ▀▄▀ █ █▄"}) {
     logo.push_back(text(line) | bold | color(theme::Accent()) | hcenter);
   }
   logo.push_back(text("your DSA code, step by step") | color(theme::Dim()) | hcenter);
