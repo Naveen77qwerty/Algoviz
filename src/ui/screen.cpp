@@ -29,7 +29,8 @@ Element Sidebar(const View& view, std::vector<Box>* boxes) {
   if (boxes) boxes->assign(view.catalog.size(), Box{0, -1, 0, -1});
   Elements lines;
   std::string family;
-  for (std::size_t i = 0; i < view.catalog.size(); ++i) {
+  for (int index : Matches(view.catalog, view.searching ? view.query : "")) {
+    const auto i = static_cast<std::size_t>(index);
     const Entry& entry = view.catalog[i];
     if (entry.family != family) {
       family = entry.family;
@@ -37,15 +38,21 @@ Element Sidebar(const View& view, std::vector<Box>* boxes) {
     }
     const bool chosen = static_cast<int>(i) == view.selected;
     Element line = hbox({
-        text(chosen ? "▸" : " ") | color(theme::Accent()),
-        text(entry.animation ? "● " : "○ ") | color(entry.animation ? theme::Sorted() : theme::Dim()),
+        text(" "),
+        text(entry.animation ? "● " : "○ ") |  // the chosen one's circle lights up
+            color(chosen ? theme::Mark() : entry.animation ? theme::Sorted() : theme::Dim()),
         text(entry.name) | flex,
     });
     if (chosen) line = line | bgcolor(theme::Selected()) | bold | focus;
     if (boxes) line = line | reflect((*boxes)[i]);
     lines.push_back(std::move(line));
   }
-  return Panel("¹ library", theme::ListBox(), vbox(std::move(lines)) | vscroll_indicator | yframe) |
+  if (lines.empty()) lines.push_back(text(" no match") | color(theme::Dim()));
+  Element list = vbox(std::move(lines)) | vscroll_indicator | yframe | flex;
+  if (view.searching) {
+    list = vbox({text(" /" + view.query + "▏") | bold | color(theme::Mark()), separator(), list});
+  }
+  return Panel("¹ library", theme::ListBox(), list) |
          size(WIDTH, EQUAL, kSidebarWidth);
 }
 
@@ -58,7 +65,7 @@ constexpr std::pair<const char*, const char*> kKeys[] = {
     {"Home End", "start / end"},    {"r R", "new, restart"},
     {"+ -", "speed"},               {"[ ]", "bar count"},
     {"i", "input type"},            {"esc", "back"},
-    {"q", "quit"}};
+    {"/", "find"},              {"q", "quit"}};
 
 // btop style: keys right-aligned, a bar, then what they do.
 Element Keys() {
@@ -289,7 +296,7 @@ Element RenderScreen(const View& view, int width, int height, std::vector<Box>* 
     case Page::Home:  // handled above
     case Page::Library:
       right = text("Choose something from the library") | color(theme::Dim()) | center;
-      keys = " ↑↓ choose  enter open  tab code  esc home  ? keys  q quit";
+      keys = " ↑↓ choose  enter open  / find  tab code  esc home  ? keys  q quit";
       break;
     case Page::Animation:
       right = AnimationPage(view, pane, height);
@@ -298,9 +305,10 @@ Element RenderScreen(const View& view, int width, int height, std::vector<Box>* 
     case Page::CSource:
     case Page::CppSource:
       right = SourcePage(view, height);
-      keys = " ↑↓/wheel scroll  PgUp/PgDn page  tab next view  esc back  q quit";
+      keys = " ↑↓/wheel scroll  PgUp/PgDn page  tab next view  / find  esc back  q quit";
       break;
   }
+  if (view.searching) keys = " type a name or category  ↑↓ choose  enter open  esc cancel";
   Element screen = vbox({
       hbox({Sidebar(view, rows), right | flex}) | flex,
       text(keys) | color(theme::Dim()),

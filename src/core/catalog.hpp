@@ -24,6 +24,10 @@ struct Entry {
   const Animation* animation = nullptr;  // null: source only, for now
 };
 
+// Indices of the entries whose name or family contains `query`, ignoring case, spaces and
+// punctuation. An empty query matches everything.
+std::vector<int> Matches(const std::vector<Entry>& catalog, const std::string& query);
+
 // Every program found under root/C, grouped by family.
 std::vector<Entry> LoadCatalog(const std::filesystem::path& root);
 std::vector<std::string> ReadLines(const std::filesystem::path& file);

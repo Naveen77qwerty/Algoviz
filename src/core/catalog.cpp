@@ -55,7 +55,27 @@ std::string Pretty(const std::string& stem) {
   return out;
 }
 
+// "Linked lists" and "linkedlist" should meet in the middle.
+std::string Plain(const std::string& in) {
+  std::string out;
+  for (unsigned char c : in)
+    if (std::isalnum(c)) out += static_cast<char>(std::tolower(c));
+  return out;
+}
+
 }  // namespace
+
+std::vector<int> Matches(const std::vector<Entry>& catalog, const std::string& query) {
+  const std::string wanted = Plain(query);
+  std::vector<int> found;
+  for (std::size_t i = 0; i < catalog.size(); ++i) {
+    if (Plain(catalog[i].name).find(wanted) != std::string::npos ||
+        Plain(catalog[i].family).find(wanted) != std::string::npos) {
+      found.push_back(static_cast<int>(i));
+    }
+  }
+  return found;
+}
 
 std::vector<Entry> LoadCatalog(const fs::path& root) {
   std::vector<Entry> entries;

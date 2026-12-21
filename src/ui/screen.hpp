@@ -26,6 +26,8 @@ struct View {
   const std::vector<std::string>& source;  // lines of the open file
   int scroll;
   bool help;
+  bool searching = false;  // typing into the find box
+  std::string query = {};
 };
 
 // The whole screen for a terminal of the given size.

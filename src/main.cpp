@@ -26,13 +26,13 @@ int main() {
     std::fprintf(stderr, "algoviz: no source files found in %s\n", ALGOVIZ_SOURCE_DIR);
     return 1;
   }
-  const int count = static_cast<int>(catalog.size());
 
   Player player;
   InputKind kind = InputKind::Random;
   Page page = Page::Home;
   int selected = 0, open = 0, size = 24, scroll = 0;
-  bool help = false;
+  bool help = false, searching = false;
+  std::string query;
   std::vector<std::string> source;
   std::vector<Box> rows;
   std::random_device device;
@@ -50,15 +50,29 @@ int main() {
   };
   const auto open_selected = [&] {
     open = selected;
+    searching = false;
+    query.clear();
     reload();
     show(catalog[open].animation ? Page::Animation : Page::CSource);
   };
-  const auto move = [&](int by) { selected = std::clamp(selected + by, 0, count - 1); };
+  const auto move = [&](int by) {  // past either end wraps around
+    const auto shown = Matches(catalog, searching ? query : "");
+    const int size_shown = static_cast<int>(shown.size());
+    if (size_shown == 0) return;
+    const auto at = std::find(shown.begin(), shown.end(), selected);
+    const int from = at == shown.end() ? 0 : static_cast<int>(at - shown.begin());
+    selected = shown[((from + by) % size_shown + size_shown) % size_shown];
+  };
+  const auto search = [&] {  // the query changed: jump to the first match
+    const auto shown = Matches(catalog, query);
+    if (!shown.empty()) selected = shown.front();
+  };
 
   auto app = App::Fullscreen();
   auto component = Renderer([&] {
     const auto terminal = Terminal::Size();
-    return RenderScreen({catalog, selected, open, page, player, kind, source, scroll, help},
+    return RenderScreen({catalog, selected, open, page, player, kind, source, scroll, help,
+                         searching, query},
                         terminal.dimx, terminal.dimy, &rows);
   });
   component |= CatchEvent([&](Event event) {
@@ -89,8 +103,30 @@ int main() {
       return true;
     }
 
+    if (searching) {  // every letter goes into the query, q and ? included
+      if (event == Event::Escape) { searching = false; query.clear(); }
+      else if (event == Event::Return) { if (!Matches(catalog, query).empty()) open_selected(); }
+      else if (event == Event::ArrowUp) move(-1);
+      else if (event == Event::ArrowDown) move(1);
+      else if (event == Event::Backspace) {
+        if (!query.empty()) query.pop_back();
+        search();
+      } else if (event.is_character()) {
+        query += event.character();
+        search();
+      } else {
+        return false;
+      }
+      return true;
+    }
+
     if (key("q")) app.Exit();
     else if (key("?")) help = !help;
+    else if (key("/") && page != Page::Home) {
+      searching = true;
+      help = false;
+      player.Pause();
+    }
     else if (event == Event::Escape) {
       if (help) help = false;
       else show(page == Page::Library ? Page::Home : Page::Library);

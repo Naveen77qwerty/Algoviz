@@ -63,7 +63,7 @@ TEST(Screen, LibraryAsksForAChoice) {
 
 TEST(Screen, ListScrollsToTheSelection) {
   const auto out = Draw(Page::CSource, static_cast<int>(Catalog().size()) - 1, Player{});
-  EXPECT_TRUE(Has(out, "▸○"));
+  EXPECT_TRUE(Has(out, ("○ " + Catalog().back().name).c_str()));
   EXPECT_TRUE(Has(out, "source only"));
 }
 
@@ -93,6 +93,35 @@ TEST(Screen, SecondArrayIsDrawn) {
     EXPECT_TRUE(Has(out, "◆")) << name;
     EXPECT_TRUE(Has(out, "q quit")) << name;
   }
+}
+
+TEST(Catalog, FindsByNameOrCategory) {
+  const auto names = [](const std::string& query) {
+    std::vector<std::string> out;
+    for (int i : Matches(Catalog(), query)) out.push_back(Catalog()[i].name);
+    return out;
+  };
+  EXPECT_EQ(names("merge so"), std::vector<std::string>{"Merge Sort"});
+  EXPECT_EQ(names("SORTING").size(), 9u);  // a category brings all of its entries
+  EXPECT_EQ(names("").size(), Catalog().size());
+  EXPECT_TRUE(names("zzz").empty());
+}
+
+TEST(Screen, FindFiltersTheList) {
+  const std::vector<std::string> source;
+  const Player player;
+  const auto draw = [&](const std::string& query) {
+    auto screen = ftxui::Screen::Create(ftxui::Dimension::Fixed(80), ftxui::Dimension::Fixed(24));
+    ftxui::Render(screen, RenderScreen({Catalog(), Find("Merge Sort"), 0, Page::Library, player,
+                                        InputKind::Random, source, 0, false, true, query},
+                                       80, 24));
+    return std::regex_replace(screen.ToString(), std::regex("\x1b\\[[0-9;]*m"), "");
+  };
+  const auto out = draw("merge");
+  EXPECT_TRUE(Has(out, "/merge"));
+  EXPECT_TRUE(Has(out, "Merge Sort"));
+  EXPECT_FALSE(Has(out, "Bubble Sort"));
+  EXPECT_TRUE(Has(draw("zzz"), "no match"));
 }
 
 TEST(Screen, TooSmallAndHelp) {
