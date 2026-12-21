@@ -91,17 +91,24 @@ int main() {
 
     if (key("q")) app.Exit();
     else if (key("?")) help = !help;
-    else if (event == Event::Escape) { if (help) help = false; else show(Page::Home); }
+    else if (event == Event::Escape) {
+      if (help) help = false;
+      else show(page == Page::Library ? Page::Home : Page::Library);
+    }
+    else if (page == Page::Home) {
+      if (event != Event::Return) return false;
+      show(Page::Library);
+    }
     else if (event == Event::ArrowUp || key("k")) reading ? scroll_by(-1) : move(-1);
     else if (event == Event::ArrowDown || key("j")) reading ? scroll_by(1) : move(1);
     else if (event == Event::Return) open_selected();
     else if (event == Event::Tab) {
-      if (page == Page::Home) open_selected();
+      if (page == Page::Library) open_selected();
       if (page == Page::Animation) show(Page::CSource);
       else if (page == Page::CSource) show(Page::CppSource);
       else show(catalog[open].animation ? Page::Animation : Page::CSource);
     }
-    else if (key("a") && page != Page::Home && catalog[open].animation) show(Page::Animation);
+    else if (key("a") && page != Page::Library && catalog[open].animation) show(Page::Animation);
     else if (event == Event::PageDown) scroll_by(page_lines);
     else if (event == Event::PageUp) scroll_by(-page_lines);
     else if (!animating) return false;

@@ -14,7 +14,7 @@ inline constexpr int kMinHeight = 24;
 inline constexpr int kSidebarWidth = 28;
 inline constexpr int kMaxBars = 48;  // fits the right pane at the minimum width
 
-enum class Page { Home, Animation, CSource, CppSource };
+enum class Page { Home, Library, Animation, CSource, CppSource };
 
 struct View {
   const std::vector<Entry>& catalog;

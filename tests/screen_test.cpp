@@ -46,13 +46,19 @@ TEST(Catalog, ListsEveryProgramInBothLanguages) {
   EXPECT_EQ(animated, 9);
 }
 
-TEST(Screen, HomeFitsAtMinimumSize) {
+TEST(Screen, HomeShowsOnlyTheNameAndKeys) {
   const auto out = Draw(Page::Home, 0, Player{});
-  EXPECT_TRUE(Has(out, "animated 9 of 79"));
-  EXPECT_TRUE(Has(out, "Sorting"));
-  EXPECT_TRUE(Has(out, "Traversal"));  // last family is not cut off
+  EXPECT_TRUE(Has(out, "DSA, step by step"));
+  EXPECT_TRUE(Has(out, "open library"));
+  EXPECT_TRUE(Has(out, "q | quit"));  // the last key is not cut off
+  EXPECT_FALSE(Has(out, "library ─"));
+}
+
+TEST(Screen, LibraryAsksForAChoice) {
+  const auto out = Draw(Page::Library, 0, Player{});
+  EXPECT_TRUE(Has(out, "¹ library"));
+  EXPECT_TRUE(Has(out, "Choose something from the library"));
   EXPECT_TRUE(Has(out, "enter open"));
-  EXPECT_TRUE(Has(out, "q quit"));
 }
 
 TEST(Screen, ListScrollsToTheSelection) {
@@ -91,7 +97,7 @@ TEST(Screen, SecondArrayIsDrawn) {
 
 TEST(Screen, TooSmallAndHelp) {
   EXPECT_TRUE(Has(Draw(Page::Home, 0, Player{}, 60, 15), "Make the window bigger"));
-  EXPECT_TRUE(Has(Draw(Page::Home, 0, Player{}, 80, 24, true), "tab        C / C++"));
+  EXPECT_TRUE(Has(Draw(Page::Home, 0, Player{}, 80, 24, true), "tab | show code"));
 }
 
 }  // namespace

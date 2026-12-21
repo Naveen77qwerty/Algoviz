@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <ftxui/screen/box.hpp>
@@ -48,38 +49,37 @@ Element Sidebar(const View& view, std::vector<Box>* boxes) {
          size(WIDTH, EQUAL, kSidebarWidth);
 }
 
-Element Home(const View& view, int height) {
-  Elements families;
-  int ready_total = 0;
-  for (std::size_t i = 0; i < view.catalog.size();) {
-    const std::string& family = view.catalog[i].family;
-    int total = 0, ready = 0;
-    for (; i < view.catalog.size() && view.catalog[i].family == family; ++i, ++total) {
-      ready += view.catalog[i].animation != nullptr;
-    }
-    ready_total += ready;
-    families.push_back(hbox({
-        text(" " + family) | size(WIDTH, EQUAL, 21),
-        gauge(static_cast<float>(ready) / total) | color(theme::Sorted()) | bgcolor(theme::Selected()) | flex,
-        text(" " + std::to_string(ready) + "/" + std::to_string(total) + " ") |
-            size(WIDTH, EQUAL, 6),
-    }));
-  }
-  Elements logo;
-  for (const char* line : {"▄▀█ █   █▀▀ █▀█ █ █ █ ▀█", "█▀█ █▄▄ █▄█ █▄█ ▀▄▀ █ █▄"}) {
-    logo.push_back(text(line) | bold | color(theme::Accent()) | hcenter);
-  }
-  logo.push_back(text("your DSA code, step by step") | color(theme::Dim()) | hcenter);
+// As wide as the title (9 + " | " + 12); longer text carries on below with no key.
+constexpr std::pair<const char*, const char*> kKeys[] = {
+    {"↑↓ j k", "move, scroll"},     {"enter", "open library"},
+    {"", "or program"},             {"tab", "show code"},
+    {"a", "animation"},             {"PgUp PgDn", "scroll code"},
+    {"space", "play / pause"},      {"← → h l", "back / next"},
+    {"Home End", "start / end"},    {"r R", "new, restart"},
+    {"+ -", "speed"},               {"[ ]", "bar count"},
+    {"i", "input type"},            {"esc", "back"},
+    {"q", "quit"}};
 
-  Element stats = Panel("² animated " + std::to_string(ready_total) + " of " +
-                            std::to_string(view.catalog.size()),
-                        theme::InfoBox(), vbox(std::move(families)));
-  Element start = Panel("³ start", theme::Mark(),
-                        vbox({text(" ↑↓ choose   enter open   q quit"),
-                              text(" ● animated  ○ source only   ? keys") | color(theme::Dim())}));
-  Elements page{vbox(std::move(logo)), stats, start};
-  if (height > 30) page.push_back(filler());
-  return vbox(std::move(page));
+// btop style: keys right-aligned, a bar, then what they do.
+Element Keys() {
+  Elements lines;
+  for (const auto& [key, does] : kKeys) {
+    lines.push_back(hbox({hbox({filler(), text(key) | color(theme::Accent())}) | size(WIDTH, EQUAL, 9),
+                          text(" | ") | color(theme::Dim()), text(does) | size(WIDTH, EQUAL, 12)}));
+  }
+  return vbox(std::move(lines)) | bold;
+}
+
+// Shown before the library is opened: the name and every key, in the middle of the window.
+Element Home() {
+  Elements page;
+  for (const char* line : {"▄▀█ █   █▀▀ █▀█ █ █ █ ▀█", "█▀█ █▄▄ █▄█ █▄█ ▀▄▀ █ █▄"}) {
+    page.push_back(text(line) | bold | color(theme::Accent()) | hcenter);
+  }
+  page.push_back(text("DSA, step by step") | color(theme::Dim()) | hcenter);
+  page.push_back(text(""));
+  page.push_back(Keys() | hcenter);
+  return vbox(std::move(page)) | center;
 }
 
 struct Slot {
@@ -263,16 +263,7 @@ Element SourcePage(const View& view, int height) {
 }
 
 Element Help() {
-  Elements lines;
-  for (const char* line :
-       {"↑↓ j k     choose / scroll code", "enter      open it", "tab        C / C++ / animation",
-        "a          animation", "PgUp PgDn  scroll the source", "space      play / pause",
-        "← → h l    step back / forward", "Home End   jump to start / end",
-        "r R        new input / restart", "+ -        speed", "[ ]        fewer / more bars",
-        "i          input type", "esc        home", "q          quit"}) {
-    lines.push_back(text(line));
-  }
-  return Panel("keys (? closes)", theme::Mark(), vbox(std::move(lines))) | clear_under | center;
+  return Panel("keys (? closes)", theme::Mark(), Keys()) | clear_under | center;
 }
 
 }  // namespace
@@ -286,21 +277,28 @@ Element RenderScreen(const View& view, int width, int height, std::vector<Box>* 
                  text("q to quit") | hcenter}) |
            center;
   }
+  if (view.page == Page::Home) {
+    if (rows) rows->clear();  // no list on screen to click
+    Element home = Home() | color(theme::Text());
+    return view.help ? dbox({home, Help()}) : home;
+  }
   const int pane = width - kSidebarWidth;
   Element right;
-  const char* keys = " ↑↓ choose  enter open  ? keys  q quit";
+  const char* keys = "";
   switch (view.page) {
-    case Page::Home:
-      right = Home(view, height);
+    case Page::Home:  // handled above
+    case Page::Library:
+      right = text("Choose something from the library") | color(theme::Dim()) | center;
+      keys = " ↑↓ choose  enter open  tab code  esc home  ? keys  q quit";
       break;
     case Page::Animation:
       right = AnimationPage(view, pane, height);
-      keys = " space play ←→ step r new +- speed [] size i input tab code esc home ? q quit";
+      keys = " space play ←→ step r new +- speed [] size i input tab code esc back ? q quit";
       break;
     case Page::CSource:
     case Page::CppSource:
       right = SourcePage(view, height);
-      keys = " ↑↓/wheel scroll  PgUp/PgDn page  tab next view  esc home  q quit";
+      keys = " ↑↓/wheel scroll  PgUp/PgDn page  tab next view  esc back  q quit";
       break;
   }
   Element screen = vbox({
