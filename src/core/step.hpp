@@ -1,4 +1,5 @@
 #pragma once
+#include <climits>
 #include <vector>
 
 namespace algoviz {
@@ -11,7 +12,15 @@ enum class Op {
   Mark,          // highlight one slot (pivot, smallest so far); old = previous mark
   Range,         // work on i..j; value, old = previous range
   Sorted,        // slot i is final
+  // for sorts that use a second array (output, buckets)
+  Count,         // slot i is tallied under key `value`, now `old` of them; j = digit place
+  Prefix,        // keys up to `value` fill the first `old` positions
+  Aux,           // second array slot i goes from old to value; j = source slot, or -1
+  CompareAux,    // two held values (value, old); i is the second array slot being decided
+  Take,          // value leaves second array slot i and replaces old in the first
 };
+
+inline constexpr int kEmpty = INT_MIN;  // a slot of the second array with nothing in it
 
 struct Step {
   Op op;

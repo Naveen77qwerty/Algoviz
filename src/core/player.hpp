@@ -28,6 +28,7 @@ class Player {
   std::size_t Position() const { return position_; }
   std::size_t Total() const { return trace_.steps.size(); }
   const std::vector<int>& Values() const { return values_; }
+  const std::vector<int>& Aux() const { return aux_; }  // kEmpty where unused
   bool IsSorted(std::size_t index) const { return sorted_[index]; }
   int Mark() const { return mark_; }  // -1 if none
   int RangeFirst() const { return first_; }  // -1 if none
@@ -44,6 +45,7 @@ class Player {
 
   Trace trace_;
   std::vector<int> values_;
+  std::vector<int> aux_;
   std::vector<bool> sorted_;
   std::size_t position_ = 0;
   std::size_t speed_ = 4;

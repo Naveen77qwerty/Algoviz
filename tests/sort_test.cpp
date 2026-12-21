@@ -14,6 +14,9 @@ int selection_sort(int*, int);
 void merge_sort(int*, int);
 void quick_sort(int*, int, int);
 void heap_sort(int*, int);
+void counting_sort(int*, int);
+void radix_sort(int*, int);
+void bucket_sort(float*, int);
 }
 // your C++ files, renamed at compile time
 void bubble_sort_cpp(int*, int);
@@ -22,6 +25,9 @@ void selection_sort_cpp(int*, int);
 void merge_sort_cpp(int*, int);
 void quick_sort_cpp(int*, int, int);
 void heap_sort_cpp(int*, int);
+void counting_sort_cpp(int*, int);
+void radix_sort_cpp(int*, int);
+void bucket_sort_cpp(std::vector<float>&);
 
 namespace algoviz {
 namespace {
@@ -31,7 +37,20 @@ struct Sort {
   Trace (*record)(std::vector<int>);
   void (*c)(std::vector<int>&);
   void (*cpp)(std::vector<int>&);
+  bool negatives = true;  // whether your code accepts them
 };
+
+// your bucket sorts take floats in [0, 1), so 37 goes in as 0.37
+void Bucketed(std::vector<int>& v, void (*sort)(std::vector<float>&)) {
+  std::vector<float> f;
+  for (int x : v) f.push_back(static_cast<float>(x) / 100);
+  sort(f);
+  for (std::size_t i = 0; i < v.size(); ++i) v[i] = static_cast<int>(f[i] * 100 + 0.5f);
+}
+void BucketC(std::vector<int>& v) {
+  Bucketed(v, [](std::vector<float>& f) { bucket_sort(f.data(), static_cast<int>(f.size())); });
+}
+void BucketCpp(std::vector<int>& v) { Bucketed(v, bucket_sort_cpp); }
 
 #define REF(fn) [](std::vector<int>& v) { fn(v.data(), static_cast<int>(v.size())); }
 #define REF_RANGE(fn) [](std::vector<int>& v) { fn(v.data(), 0, static_cast<int>(v.size()) - 1); }
@@ -42,6 +61,9 @@ const Sort kSorts[] = {
     {"Merge", RecordMergeSort, REF(merge_sort), REF(merge_sort_cpp)},
     {"Quick", RecordQuickSort, REF_RANGE(quick_sort), REF_RANGE(quick_sort_cpp)},
     {"Heap", RecordHeapSort, REF(heap_sort), REF(heap_sort_cpp)},
+    {"Counting", RecordCountingSort, REF(counting_sort), REF(counting_sort_cpp)},
+    {"Radix", RecordRadixSort, REF(radix_sort), REF(radix_sort_cpp), false},
+    {"Bucket", RecordBucketSort, BucketC, BucketCpp, false},
 };
 
 class Sorts : public testing::TestWithParam<Sort> {
@@ -49,10 +71,12 @@ class Sorts : public testing::TestWithParam<Sort> {
   void Check(const std::vector<int>& input) {
     auto c = input;
     auto cpp = input;
-    testing::internal::CaptureStdout();  // some of the C files print
-    GetParam().c(c);
-    testing::internal::GetCapturedStdout();
-    GetParam().cpp(cpp);
+    if (!input.empty()) {  // your counting, radix and bucket sorts need one value at least
+      testing::internal::CaptureStdout();  // some of the C files print
+      GetParam().c(c);
+      testing::internal::GetCapturedStdout();
+      GetParam().cpp(cpp);
+    }
 
     Player player;
     player.Load(GetParam().record(input));
@@ -62,6 +86,7 @@ class Sorts : public testing::TestWithParam<Sort> {
     EXPECT_EQ(player.Mark(), -1);
     EXPECT_EQ(player.RangeFirst(), -1);
     for (std::size_t i = 0; i < input.size(); ++i) EXPECT_TRUE(player.IsSorted(i));
+    for (int held : player.Aux()) EXPECT_EQ(held, kEmpty);
     while (player.Back()) {}
     EXPECT_EQ(player.Values(), input);
     EXPECT_EQ(player.Compares() + player.Swaps() + player.Writes(), 0);
@@ -70,8 +95,8 @@ class Sorts : public testing::TestWithParam<Sort> {
 
 TEST_P(Sorts, MatchesYourCodeOnEdgeCases) {
   for (const auto& input : std::vector<std::vector<int>>{
-           {}, {7}, {2, 1}, {3, 3, 3}, {1, 2, 3}, {3, 2, 1}, {-5, 2, -5, 0}}) {
-    Check(input);
+           {}, {7}, {2, 1}, {3, 3, 3}, {1, 2, 3}, {3, 2, 1}, {0, 99, 0}, {-5, 2, -5, 0}}) {
+    if (GetParam().negatives || input.empty() || *std::ranges::min_element(input) >= 0) Check(input);
   }
 }
 

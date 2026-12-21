@@ -12,5 +12,8 @@ Trace RecordSelectionSort(std::vector<int> input);
 Trace RecordMergeSort(std::vector<int> input);
 Trace RecordQuickSort(std::vector<int> input);
 Trace RecordHeapSort(std::vector<int> input);
+Trace RecordCountingSort(std::vector<int> input);
+Trace RecordRadixSort(std::vector<int> input);   // values must not be negative
+Trace RecordBucketSort(std::vector<int> input);  // values 0..99, read as 0.00..0.99
 
 }  // namespace algoviz

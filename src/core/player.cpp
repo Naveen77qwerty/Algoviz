@@ -33,6 +33,21 @@ void Player::Apply(const Step& step, int direction) {
     case Op::Sorted:
       sorted_[step.i] = direction > 0;
       break;
+    case Op::Count:
+    case Op::Prefix:
+      break;
+    case Op::Aux:
+      aux_[step.i] = direction > 0 ? step.value : step.old;
+      writes_ += direction;
+      break;
+    case Op::CompareAux:
+      compares_ += direction;
+      break;
+    case Op::Take:
+      values_[step.i] = direction > 0 ? step.value : step.old;
+      aux_[step.i] = direction > 0 ? kEmpty : step.value;
+      writes_ += direction;
+      break;
   }
 }
 
@@ -50,6 +65,7 @@ bool Player::Back() {
 
 void Player::ToStart() {
   values_ = trace_.input;
+  aux_.assign(values_.size(), kEmpty);
   sorted_.assign(values_.size(), false);
   position_ = 0;
   compares_ = swaps_ = writes_ = 0;

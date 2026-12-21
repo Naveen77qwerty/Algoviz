@@ -20,6 +20,12 @@ const std::map<std::string, Animation>& Animations() {
       {"sorting_algorithms/non-linear/Merge_sort", {"O(n log n)", "stable", "", RecordMergeSort}},
       {"sorting_algorithms/non-linear/Quick_sort", {"O(n log n) average", "not stable", "pivot", RecordQuickSort}},
       {"sorting_algorithms/non-linear/Heap_sort", {"O(n log n)", "not stable", "", RecordHeapSort}},
+      {"sorting_algorithms/non-linear/Counting_sort",
+       {"O(n + k)", "stable", "smallest / largest so far", RecordCountingSort, "output", "value"}},
+      {"sorting_algorithms/non-linear/Radix_sort",
+       {"O(d(n + k))", "stable", "largest so far", RecordRadixSort, "output", "digit"}},
+      {"sorting_algorithms/non-linear/Bucket_sort",
+       {"O(n + k) average", "stable", "", RecordBucketSort, "buckets", "bucket"}},
   };
   return all;
 }

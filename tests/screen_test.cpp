@@ -43,12 +43,12 @@ TEST(Catalog, ListsEveryProgramInBothLanguages) {
     EXPECT_FALSE(ReadLines(entry.c_file).empty()) << entry.c_file;
     animated += entry.animation != nullptr;
   }
-  EXPECT_EQ(animated, 6);
+  EXPECT_EQ(animated, 9);
 }
 
 TEST(Screen, HomeFitsAtMinimumSize) {
   const auto out = Draw(Page::Home, 0, Player{});
-  EXPECT_TRUE(Has(out, "animated 6 of 79"));
+  EXPECT_TRUE(Has(out, "animated 9 of 79"));
   EXPECT_TRUE(Has(out, "Sorting"));
   EXPECT_TRUE(Has(out, "Traversal"));  // last family is not cut off
   EXPECT_TRUE(Has(out, "enter open"));
@@ -73,6 +73,20 @@ TEST(Screen, BarsMoveAfterASwap) {
   const auto after = Draw(Page::Animation, bubble, p);
   EXPECT_TRUE(Has(after, "◆"));
   EXPECT_TRUE(Has(after, "q quit"));
+}
+
+TEST(Screen, SecondArrayIsDrawn) {
+  for (const char* name : {"Counting Sort", "Radix Sort", "Bucket Sort"}) {
+    const int entry = Find(name);
+    ASSERT_GE(entry, 0) << name;
+    Player p;
+    p.Load(Catalog()[entry].animation->record(MakeInput(InputKind::Random, kMaxBars, 1)));
+    while (p.Forward() && p.Current()->op != Op::Aux) {}
+    const auto out = Draw(Page::Animation, entry, p);
+    EXPECT_TRUE(Has(out, "Put ")) << name;
+    EXPECT_TRUE(Has(out, "◆")) << name;
+    EXPECT_TRUE(Has(out, "q quit")) << name;
+  }
 }
 
 TEST(Screen, TooSmallAndHelp) {

@@ -12,6 +12,8 @@ struct Animation {
   const char* traits;
   const char* mark;  // what Op::Mark points at
   Trace (*record)(std::vector<int>);
+  const char* aux = nullptr;  // name of the second array, if it uses one
+  const char* key = "";       // what it counts by
 };
 
 struct Entry {
