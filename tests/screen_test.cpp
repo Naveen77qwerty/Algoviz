@@ -77,7 +77,7 @@ TEST(Screen, BarsMoveAfterASwap) {
 
 TEST(Screen, TooSmallAndHelp) {
   EXPECT_TRUE(Has(Draw(Page::Home, 0, Player{}, 60, 15), "Make the window bigger"));
-  EXPECT_TRUE(Has(Draw(Page::Home, 0, Player{}, 80, 24, true), "C / C++ / animation"));
+  EXPECT_TRUE(Has(Draw(Page::Home, 0, Player{}, 80, 24, true), "tab        C / C++"));
 }
 
 }  // namespace

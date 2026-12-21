@@ -204,7 +204,7 @@ Element SourcePage(const View& view, int height) {
 Element Help() {
   Elements lines;
   for (const char* line :
-       {"↑↓ j k     choose in the list", "enter      open it", "c          C / C++ / animation",
+       {"↑↓ j k     choose / scroll code", "enter      open it", "tab        C / C++ / animation",
         "a          animation", "PgUp PgDn  scroll the source", "space      play / pause",
         "← → h l    step back / forward", "Home End   jump to start / end",
         "r R        new input / restart", "+ -        speed", "[ ]        fewer / more bars",
@@ -234,12 +234,12 @@ Element RenderScreen(const View& view, int width, int height, std::vector<Box>* 
       break;
     case Page::Animation:
       right = AnimationPage(view, pane, height);
-      keys = " space play ←→ step r new +- speed [] size i input c code esc home ? q quit";
+      keys = " space play ←→ step r new +- speed [] size i input tab code esc home ? q quit";
       break;
     case Page::CSource:
     case Page::CppSource:
       right = SourcePage(view, height);
-      keys = " ↑↓ choose  enter open  PgUp/PgDn scroll  c next view  esc home  q quit";
+      keys = " ↑↓/wheel scroll  PgUp/PgDn page  tab next view  esc home  q quit";
       break;
   }
   Element screen = vbox({

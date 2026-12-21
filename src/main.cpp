@@ -64,13 +64,18 @@ int main() {
   component |= CatchEvent([&](Event event) {
     const auto key = [&](const char* c) { return event == Event::Character(c); };
     const bool animating = page == Page::Animation;
-    const int page_lines = std::max(1, Terminal::Size().dimy - 6);
+    const bool reading = page == Page::CSource || page == Page::CppSource;
+    const int page_lines = std::max(1, Terminal::Size().dimy - 4);  // code lines on screen
     const int last_line = std::max(0, static_cast<int>(source.size()) - page_lines);
+    const auto scroll_by = [&](int by) { scroll = std::clamp(scroll + by, 0, last_line); };
 
     if (event.is_mouse()) {
       const auto& mouse = event.mouse();
-      if (mouse.button == Mouse::WheelUp) move(-1);
-      else if (mouse.button == Mouse::WheelDown) move(1);
+      if (mouse.button == Mouse::WheelUp || mouse.button == Mouse::WheelDown) {
+        const int way = mouse.button == Mouse::WheelUp ? -1 : 1;
+        if (reading && mouse.x >= kSidebarWidth) scroll_by(3 * way);  // wheel over the code
+        else move(way);
+      }
       else if (mouse.button == Mouse::Left && mouse.motion == Mouse::Pressed) {
         for (int i = 0; i < static_cast<int>(rows.size()); ++i) {
           if (!rows[i].Contain(mouse.x, mouse.y)) continue;
@@ -87,17 +92,18 @@ int main() {
     if (key("q")) app.Exit();
     else if (key("?")) help = !help;
     else if (event == Event::Escape) { if (help) help = false; else show(Page::Home); }
-    else if (event == Event::ArrowUp || key("k")) move(-1);
-    else if (event == Event::ArrowDown || key("j")) move(1);
+    else if (event == Event::ArrowUp || key("k")) reading ? scroll_by(-1) : move(-1);
+    else if (event == Event::ArrowDown || key("j")) reading ? scroll_by(1) : move(1);
     else if (event == Event::Return) open_selected();
-    else if (key("c") && page != Page::Home) {
+    else if (event == Event::Tab) {
+      if (page == Page::Home) open_selected();
       if (page == Page::Animation) show(Page::CSource);
       else if (page == Page::CSource) show(Page::CppSource);
       else show(catalog[open].animation ? Page::Animation : Page::CSource);
     }
     else if (key("a") && page != Page::Home && catalog[open].animation) show(Page::Animation);
-    else if (event == Event::PageDown) scroll = std::min(last_line, scroll + page_lines);
-    else if (event == Event::PageUp) scroll = std::max(0, scroll - page_lines);
+    else if (event == Event::PageDown) scroll_by(page_lines);
+    else if (event == Event::PageUp) scroll_by(-page_lines);
     else if (!animating) return false;
     else if (key(" ")) player.TogglePlay();
     else if (event == Event::ArrowRight || key("l")) { player.Pause(); player.Forward(); }
