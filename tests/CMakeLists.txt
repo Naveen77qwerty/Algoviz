@@ -66,9 +66,45 @@ add_reference(recursive_search_cpp C++/${c}/RecursiveSearch.cpp binarySearch=rec
 add_reference(divide_search_cpp C++/Algorithms/DivideAndConquer/BinarySearch.cpp
               binarySearch=divide_binary_cpp_fn)
 
+# Stacks, queues and priority queues. These files all use the same function names (display,
+# insert, createNode...), so every one is renamed to <prefix>_<name>.
+function(add_renamed name file prefix)
+  set(renames)
+  foreach(fn ${ARGN})
+    list(APPEND renames ${fn}=${prefix}_${fn})
+  endforeach()
+  add_reference(${name} ${file} ${renames})
+  set(refs ${refs} PARENT_SCOPE)
+endfunction()
+
+set(q C/data_structures/linear/stack_&_queues)
+set(p C/data_structures/non-linear/Priority_Queue)
+add_renamed(stack_c ${q}/Stack.c stack createNode push pop isEmpty getSize top display)
+add_renamed(queue_c ${q}/Queue.c queue createNode enqueue dequeue getSize front display isEmpty)
+add_renamed(circular_queue_c ${q}/CircularQueue.c ring initQueue createNode enqueue dequeue display
+            front back getSize isEmpty)
+add_renamed(deque_c ${q}/Deque.c deque initList createNode insertFront insertRear deleteFront
+            deleteRear traverseForward traverseBackward getSize getfront getRear)
+add_renamed(array_pq_c ${q}/ArrayPriorityQueue.c array_pq initQueue isEmpty isFull insert peekMax
+            extractMax display)
+add_renamed(heap_pq_c ${p}/HeapPriorityQueue.c heap_pq initQueue isEmpty isFull swap heapifyUp
+            heapifyDown insert peekMax extractMax display)
+add_renamed(bst_pq_c ${p}/BSTPriorityQueue.c bst_pq initQueue isEmpty newNode insertNode insert
+            findMax deleteMax peekMax extractMax inorder display)
+# Deque.c has `return;` in a function that returns int, which GCC 14 and Clang 16 refuse by default.
+target_compile_options(deque_c PRIVATE -Wno-error=return-mismatch -Wno-error=return-type)
+
+# The C++ priority queues are classes with the same names (PriorityQueue, Node), so each is built
+# in a file of its own with the classes renamed, behind a small interface.
+add_library(pq_cpp STATIC refs/array_pq_cpp.cpp refs/heap_pq_cpp.cpp refs/bst_pq_cpp.cpp)
+target_include_directories(pq_cpp PRIVATE ${dsa}/C++ ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_options(pq_cpp PRIVATE -w)
+
 find_package(Threads REQUIRED)
-add_executable(algoviz_tests sort_test.cpp search_test.cpp player_test.cpp screen_test.cpp)
-target_link_libraries(algoviz_tests PRIVATE algoviz_lib ${refs} Threads::Threads m GTest::gtest_main)
+add_executable(algoviz_tests sort_test.cpp search_test.cpp player_test.cpp screen_test.cpp
+               structure_test.cpp)
+target_link_libraries(algoviz_tests PRIVATE algoviz_lib ${refs} pq_cpp Threads::Threads m
+                      GTest::gtest_main)
 target_compile_options(algoviz_tests PRIVATE ${ALGOVIZ_WARNINGS})
 target_compile_definitions(algoviz_tests PRIVATE ALGOVIZ_SOURCE_DIR="${dsa}")
 gtest_discover_tests(algoviz_tests)
