@@ -163,7 +163,7 @@ Element Charts(const Player& player, const char* aux_name, int width, int rows) 
       }
     }
     const bool outside = player.RangeFirst() >= 0 && (i < player.RangeFirst() || i > player.RangeLast());
-    Color colour = outside ? theme::Dim() : theme::Bar(values[i]);
+    Color colour = outside || values[i] == kEmpty ? theme::Dim() : theme::Bar(values[i]);
     if (player.IsSorted(i)) colour = theme::Sorted();
     if (i == player.Mark()) colour = theme::Mark();
     if (touched) colour = moving ? theme::Swap() : theme::Compare();
@@ -193,8 +193,33 @@ Element Charts(const Player& player, const char* aux_name, int width, int rows) 
                Bars(second, top, width, rows - 2 - upper)});
 }
 
+// What the two ends of a list are called, and how its nodes are joined.
+struct Ends {
+  const char* head;
+  const char* tail;
+  const char* link;  // two cells between two nodes
+};
+
+Ends EndsOf(Shape shape) {
+  switch (shape) {
+    case Shape::Stack: return {"top", "", "─▶"};
+    case Shape::Queue: return {"front", "back", "─▶"};
+    case Shape::Ring: return {"head", "tail", "─▶"};
+    case Shape::Deque: return {"front", "rear", "◀▶"};
+    case Shape::Bars:
+    case Shape::Tree: break;
+  }
+  return {"", "", "─▶"};
+}
+
 // which digit a radix pass is looking at
 const char* Place(int exp) { return exp == 1 ? "ones " : exp == 10 ? "tens " : ""; }
+
+// "front" or "back": which end of a list a step worked on
+std::string EndName(Shape shape, bool at_head) {
+  const Ends ends = EndsOf(shape);
+  return at_head ? ends.head : ends.tail;
+}
 
 std::string Caption(const Player& player, const Animation& animation) {
   const Step* step = player.Current();
@@ -205,7 +230,9 @@ std::string Caption(const Player& player, const Animation& animation) {
                ? "Found " + target + " at position " + std::to_string(player.Found() + 1) + "."
                : target + " is not in the array.";
   }
-  if (player.Position() == player.Total()) return "Done: the array is sorted.";
+  if (player.Position() == player.Total()) {
+    return animation.done ? animation.done : "Done: the array is sorted.";
+  }
   const auto& v = player.Values();
   const auto at = [&](int i) { return std::to_string(v[i]); };
   switch (step->op) {
@@ -216,6 +243,13 @@ std::string Caption(const Player& player, const Animation& animation) {
     case Op::Swap:
       return "Swap: " + at(step->i) + " and " + at(step->j) + " changed places.";
     case Op::Write:
+      if (step->old == kEmpty) {
+        return "Put " + std::to_string(step->value) + " in place " + std::to_string(step->i + 1) + ".";
+      }
+      if (step->value == kEmpty) {
+        return "Place " + std::to_string(step->i + 1) + " is free again (it held " +
+               std::to_string(step->old) + ").";
+      }
       return "Write " + std::to_string(step->value) + " over " + std::to_string(step->old) + ".";
     case Op::Mark:
       if (step->i < 0) return std::string("Finished with this ") + animation.mark + ".";
@@ -246,6 +280,22 @@ std::string Caption(const Player& player, const Animation& animation) {
     case Op::Found:
       return step->i >= 0 ? "Found it at position " + std::to_string(step->i + 1) + "."
                           : "It is not in the array.";
+    case Op::Insert:
+      return "Add " + std::to_string(step->value) + " at the " + EndName(animation.shape, step->i == 0) + ".";
+    case Op::Remove:
+      return "Take " + std::to_string(step->value) + " from the " +
+             EndName(animation.shape, step->i == 0) + ".";
+    case Op::Grow:
+      return "Make a new node for " + std::to_string(step->value) + ".";
+    case Op::Link: {
+      const auto node = [&](int i) { return std::to_string(v[static_cast<std::size_t>(i)]); };
+      if (step->old >= 0)
+        return "Cut " + node(step->old) + " out" +
+               (step->j >= 0 ? ", " + node(step->j) + " takes its place." : ".");
+      if (step->i < 0) return node(step->j) + " is the root.";
+      return "Put " + node(step->j) + " on the " + (step->value ? "right" : "left") + " of " +
+             node(step->i) + ".";
+    }
   }
   return "";
 }

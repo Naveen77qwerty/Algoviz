@@ -35,6 +35,10 @@ class Player {
   int RangeLast() const { return last_; }
   int Target() const { return target_; }  // kEmpty if this is not a search
   int Found() const { return found_; }    // kNotYet while searching, -1 if absent, else the slot
+  // A tree is the values, which are its nodes in the order they were made, and links between them.
+  int Root() const { return root_; }  // -1 if empty
+  int Left(int node) const { return left_[node]; }
+  int Right(int node) const { return right_[node]; }
   // The last applied step, or nullptr at the start.
   const Step* Current() const { return position_ ? &trace_.steps[position_ - 1] : nullptr; }
   int Compares() const { return compares_; }
@@ -49,6 +53,9 @@ class Player {
   std::vector<int> values_;
   std::vector<int> aux_;
   std::vector<bool> sorted_;
+  std::vector<int> left_;
+  std::vector<int> right_;
+  int root_ = -1;
   std::size_t position_ = 0;
   std::size_t speed_ = 4;
   double owed_ = 0;

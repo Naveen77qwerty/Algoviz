@@ -54,6 +54,30 @@ void Player::Apply(const Step& step, int direction) {
     case Op::Found:
       found_ = direction > 0 ? step.i : step.old;
       break;
+    case Op::Insert:
+    case Op::Remove:
+      if ((step.op == Op::Insert) == (direction > 0)) values_.insert(values_.begin() + step.i, step.value);
+      else values_.erase(values_.begin() + step.i);
+      writes_ += direction;
+      break;
+    case Op::Grow:
+      if (direction > 0) {
+        values_.push_back(step.value);
+        left_.push_back(-1);
+        right_.push_back(-1);
+      } else {
+        values_.pop_back();
+        left_.pop_back();
+        right_.pop_back();
+      }
+      break;
+    case Op::Link: {
+      const int child = direction > 0 ? step.j : step.old;
+      if (step.i < 0) root_ = child;
+      else (step.value ? right_ : left_)[step.i] = child;
+      writes_ += direction;
+      break;
+    }
   }
 }
 
@@ -73,6 +97,9 @@ void Player::ToStart() {
   values_ = trace_.input;
   aux_.assign(values_.size(), kEmpty);
   sorted_.assign(values_.size(), false);
+  left_.assign(values_.size(), -1);
+  right_.assign(values_.size(), -1);
+  root_ = -1;
   position_ = 0;
   compares_ = swaps_ = writes_ = 0;
   mark_ = first_ = last_ = -1;

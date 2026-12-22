@@ -7,6 +7,9 @@
 
 namespace algoviz {
 
+// How the values are drawn: bars for an array, a row of nodes for a linked list, or a tree.
+enum class Shape { Bars, Stack, Queue, Ring, Deque, Tree };
+
 struct Animation {
   const char* big_o;
   const char* traits;
@@ -14,6 +17,8 @@ struct Animation {
   Trace (*record)(std::vector<int>);
   const char* aux = nullptr;  // name of the second array, if it uses one
   const char* key = "";       // what it counts by
+  Shape shape = Shape::Bars;
+  const char* done = nullptr;  // said at the end, for what is not a sort or a search
 };
 
 struct Entry {

@@ -21,6 +21,11 @@ enum class Op {
   // for searches
   Target,        // the value being looked for is now `value`; old = the previous one
   Found,         // the search ended: slot i, or -1 if the target is not there; old = previous
+  // for lists and trees, which grow and shrink
+  Insert,        // a node holding `value` joins the list at position i
+  Remove,        // the node at position i, holding `value`, leaves the list
+  Grow,          // node i is made, holding `value`; nothing points at it yet
+  Link,          // child `value` (0 left, 1 right) of node i now is j, it was `old`; i = -1: the root
 };
 
 inline constexpr int kEmpty = INT_MIN;  // a slot of the second array with nothing in it
