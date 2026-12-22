@@ -8,6 +8,7 @@
 
 #include "recorders/searching/searches.hpp"
 #include "recorders/sorting/sorts.hpp"
+#include "recorders/structures/structures.hpp"
 
 namespace algoviz {
 namespace {
@@ -45,6 +46,29 @@ const std::map<std::string, Animation>& Animations() {
        {"O(log n)", "sorted first, recursive binary shown", "middle", RecordRecursiveBinarySearch}},
       {"Algorithms/DivideAndConquer/BinarySearch",
        {"O(log n)", "sorted first, recursive", "middle", RecordRecursiveBinarySearch}},
+      {"data_structures/linear/stack_&_queues/Stack",
+       {"O(1)", "linked list, head is the top", "", RecordStack, nullptr, "", Shape::Stack,
+        "Done: what is left, top first."}},
+      {"data_structures/linear/stack_&_queues/Queue",
+       {"O(n) add, O(1) take", "no tail pointer", "node being visited", RecordQueue,
+        nullptr, "", Shape::Queue, "Done: what is left, front first."}},
+      {"data_structures/linear/stack_&_queues/CircularQueue",
+       {"O(1)", "circular list, has a tail pointer", "", RecordCircularQueue, nullptr, "", Shape::Ring,
+        "Done: what is left, from the head."}},
+      {"data_structures/linear/stack_&_queues/Deque",
+       {"O(1)", "doubly linked list, both ends", "", RecordDeque, nullptr, "", Shape::Deque,
+        "Done: what is left, front to rear."}},
+      {"data_structures/linear/stack_&_queues/ArrayPriorityQueue",
+       {"O(1) add, O(n) take", "unsorted array", "largest so far",
+        RecordArrayPriorityQueue, nullptr, "", Shape::Bars,
+        "Done: all added, the largest few taken out."}},
+      {"data_structures/non-linear/Priority_Queue/HeapPriorityQueue",
+       {"O(log n)", "max-heap in an array", "largest", RecordHeapPriorityQueue, nullptr, "",
+        Shape::Bars, "Done: all added, the largest few taken out."}},
+      {"data_structures/non-linear/Priority_Queue/BSTPriorityQueue",
+       {"O(h)", "tree of height h, O(n) if sorted", "node being visited",
+        RecordBstPriorityQueue, nullptr, "", Shape::Tree,
+        "Done: all added, the largest few taken out."}},
   };
   return all;
 }

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -212,6 +213,292 @@ Ends EndsOf(Shape shape) {
   return {"", "", "─▶"};
 }
 
+std::string Padded(int value) { return (value < 10 ? " " : "") + std::to_string(value); }
+
+// A grid of coloured glyphs, one per cell, for what is drawn with lines rather than bars.
+class Canvas {
+ public:
+  Canvas(int width, int height)
+      : cells_(static_cast<std::size_t>(std::max(0, height)),
+               std::vector<Cell>(static_cast<std::size_t>(std::max(0, width)))) {}
+
+  // Writes `glyphs` from (x, y) to the right, one code point per cell.
+  void Put(int x, int y, std::string_view glyphs, Color colour, bool strong = false, bool invert = false) {
+    for (std::size_t k = 0; k < glyphs.size(); ++x) {
+      const auto lead = static_cast<unsigned char>(glyphs[k]);
+      const std::size_t length = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
+      if (y >= 0 && y < static_cast<int>(cells_.size()) && x >= 0 &&
+          x < static_cast<int>(cells_[0].size())) {
+        cells_[static_cast<std::size_t>(y)][static_cast<std::size_t>(x)] = {
+            std::string(glyphs.substr(k, length)), colour, strong, invert};
+      }
+      k += length;
+    }
+  }
+
+  Element Render() const {
+    Elements rows;
+    for (const auto& row : cells_) {
+      Elements runs;
+      std::string run;
+      const Cell* style = nullptr;
+      const auto flush = [&] {
+        if (!style) return;
+        Element piece = text(run) | color(style->colour);
+        if (style->strong) piece = piece | bold;
+        if (style->invert) piece = piece | inverted;
+        runs.push_back(std::move(piece));
+        run.clear();
+      };
+      for (const Cell& cell : row) {
+        if (!style || cell.colour != style->colour || cell.strong != style->strong ||
+            cell.invert != style->invert) {
+          flush();
+          style = &cell;
+        }
+        run += cell.glyph;
+      }
+      flush();
+      rows.push_back(hbox(std::move(runs)));
+    }
+    return vbox(std::move(rows));
+  }
+
+ private:
+  struct Cell {
+    std::string glyph = " ";
+    Color colour = theme::Dim();
+    bool strong = false;
+    bool invert = false;
+  };
+  std::vector<std::vector<Cell>> cells_;
+};
+
+// In the middle of the panel, both ways.
+Element Centred(Element body) { return vbox({filler(), std::move(body) | hcenter, filler()}) | flex; }
+
+// A linked list as boxed nodes in rows, with the pointers named above them. A node that was just
+// taken out stays one step as a faded ghost; a ring draws its last link back to the head.
+Element Nodes(const Player& player, Shape shape, int width, int height) {
+  const Ends ends = EndsOf(shape);
+  const Step* step = player.Current();
+  const bool ring = shape == Shape::Ring;
+  struct Item {
+    int value;
+    bool ghost;
+  };
+  std::vector<Item> items;
+  for (int v : player.Values()) items.push_back({v, false});
+  const bool removed = step && step->op == Op::Remove && player.Position() < player.Total();
+  if (removed) items.insert(items.begin() + step->i, {step->value, true});
+  const int count = static_cast<int>(items.size());
+  if (count == 0) return Centred(text(ring ? "empty ring" : "empty: NULL") | color(theme::Dim()));
+
+  // first and last real node, which get the names of the ends
+  int first = 0, last = count - 1;
+  if (removed && step->i == 0) first = std::min(1, count - 1);
+  if (removed && step->i == count - 1) last = std::max(0, count - 2);
+
+  // what each node is called, and how it is drawn
+  struct Look {
+    std::string label;
+    Color label_colour;
+    Color colour;
+    bool heavy;
+  };
+  std::vector<Look> looks;
+  for (int k = 0; k < count; ++k) {
+    const Item& item = items[static_cast<std::size_t>(k)];
+    const bool visiting = !item.ghost && k == player.Mark() + (removed && step->i <= player.Mark());
+    const bool added = step && step->op == Op::Insert && k == step->i;
+    Look look{"", theme::Accent(),
+              item.ghost ? theme::Dim() : visiting ? theme::Mark() : added ? theme::Swap() : theme::Bar(item.value),
+              visiting || added};
+    if (item.ghost) {
+      look.label = "out";
+      look.label_colour = theme::Swap();
+    } else {
+      if (k == first) look.label = ends.head;
+      if (k == last && *ends.tail) look.label += (look.label.empty() ? "" : "/") + std::string(ends.tail);
+      if (visiting) {  // temp: the name Queue.c gives the pointer that walks to the end
+        look.label += look.label.empty() ? "temp" : "·temp";
+        look.label_colour = theme::Mark();
+      } else if (added && look.label.empty()) {
+        look.label = "new";
+        look.label_colour = theme::Swap();
+      }
+    }
+    looks.push_back(std::move(look));
+  }
+
+  const int margin = ring ? 2 : 0;  // room for the way back to the head
+  const int tail = ring ? 2 : 3;    // "─╮" or "─▶∅" after the last node
+  const int per_row = std::clamp((width - margin - tail + 2) / 6, 1, count);
+  const int rows = (count + per_row - 1) / per_row;
+  // a row gets a line above it only if one of its nodes has a name
+  std::vector<bool> named(static_cast<std::size_t>(rows), false);
+  for (int k = 0; k < count; ++k) {
+    if (!looks[static_cast<std::size_t>(k)].label.empty()) named[static_cast<std::size_t>(k / per_row)] = true;
+  }
+  const auto layout = [&](int box_height, std::vector<int>& top) {
+    int y = 0;
+    top.clear();
+    for (int r = 0; r < rows; ++r) {
+      top.push_back(y + (named[static_cast<std::size_t>(r)] ? 1 : 0));  // where the box starts
+      y = top.back() + box_height;
+    }
+    return y + (ring ? 1 : 0);
+  };
+  std::vector<int> top;
+  const bool boxed = layout(3, top) <= height;  // else one line a node
+  const int lines = boxed ? layout(3, top) : layout(1, top);
+  const int mid = boxed ? 1 : 0;  // the line of a box the links are on, from its top
+  int canvas_width = margin + 6 * per_row - 2 + tail;
+  for (int k = 0; k < count; ++k) {  // a long name may stick out past the last node
+    const auto& label = looks[static_cast<std::size_t>(k)].label;
+    const auto glyphs = std::count_if(label.begin(), label.end(), [](char c) { return (c & 0xC0) != 0x80; });
+    canvas_width = std::max(canvas_width, margin + 6 * (k % per_row) + static_cast<int>(glyphs));
+  }
+  Canvas canvas(canvas_width, lines);
+
+  for (int k = 0; k < count; ++k) {
+    const int x = margin + 6 * (k % per_row);
+    const int y = top[static_cast<std::size_t>(k / per_row)];
+    const Item& item = items[static_cast<std::size_t>(k)];
+    const Look& look = looks[static_cast<std::size_t>(k)];
+    canvas.Put(x, y - 1, look.label, look.label_colour, true);
+    if (boxed) {
+      const char* side = look.heavy ? "┃" : item.ghost ? "╎" : "│";
+      canvas.Put(x, y, item.ghost ? "╭╌╌╮" : look.heavy ? "┏━━┓" : "╭──╮", look.colour, look.heavy);
+      canvas.Put(x, y + 1, side, look.colour, look.heavy);
+      canvas.Put(x + 1, y + 1, Padded(item.value), look.colour, !item.ghost);
+      canvas.Put(x + 3, y + 1, side, look.colour, look.heavy);
+      canvas.Put(x, y + 2, item.ghost ? "╰╌╌╯" : look.heavy ? "┗━━┛" : "╰──╯", look.colour, look.heavy);
+    } else {
+      canvas.Put(x, y, "[" + Padded(item.value) + "]", look.colour, !item.ghost, look.heavy);
+    }
+    if (k + 1 < count) canvas.Put(x + 4, y + mid, ends.link, theme::Dim());
+    else canvas.Put(x + 4, y + mid, ring ? "─╮" : "─▶∅", theme::Dim());
+  }
+
+  if (ring) {  // down from the last node, under everything, and up the left into the head
+    const int x = margin + 6 * ((count - 1) % per_row) + 5;
+    const int bottom = lines - 1, entry = top[0] + mid;
+    for (int y = top[static_cast<std::size_t>((count - 1) / per_row)] + mid + 1; y < bottom; ++y) {
+      canvas.Put(x, y, "│", theme::Dim());
+    }
+    canvas.Put(0, bottom, "╰", theme::Dim());
+    for (int i = 1; i < x; ++i) canvas.Put(i, bottom, "─", theme::Dim());
+    canvas.Put(x, bottom, "╯", theme::Dim());
+    for (int y = entry + 1; y < bottom; ++y) canvas.Put(0, y, "│", theme::Dim());
+    canvas.Put(0, entry, "╭▶", theme::Dim());
+  }
+  return Centred(canvas.Render());
+}
+
+// The node of the tree a step is about, and how to show it.
+struct TreeFocus {
+  int compared = -1;  // checked against the value going in
+  int added = -1;     // just made or just linked in
+};
+
+TreeFocus FocusOf(const Step* step) {
+  TreeFocus focus;
+  if (!step) return focus;
+  if (step->op == Op::CompareValues) focus.compared = step->i;
+  if (step->op == Op::Grow) focus.added = step->i;
+  if (step->op == Op::Link && step->old < 0) focus.added = step->j;
+  return focus;
+}
+
+// When the tree is too tall to stand up: on its side, the root at the left, larger values above.
+Element SidewaysTree(const Player& player) {
+  enum class Side { Root, Right, Left };
+  const auto& values = player.Values();
+  const TreeFocus focus = FocusOf(player.Current());
+  Elements lines;
+  const auto show = [&](const auto& self, int node, const std::string& prefix, Side side) -> void {
+    if (node < 0) return;
+    const std::string below = side == Side::Root ? "" : prefix + (side == Side::Right ? "│   " : "    ");
+    const std::string above = side == Side::Root ? "" : prefix + (side == Side::Left ? "│   " : "    ");
+    self(self, player.Right(node), above, Side::Right);
+    const int value = values[static_cast<std::size_t>(node)];
+    const bool lit = node == player.Mark() || node == focus.compared || node == focus.added;
+    const Color colour = node == player.Mark() ? theme::Mark()
+                         : node == focus.compared ? theme::Compare()
+                         : node == focus.added    ? theme::Swap()
+                                                  : theme::Bar(value);
+    const char* branch = side == Side::Root ? "" : side == Side::Right ? "┌── " : "└── ";
+    Element number = text(Padded(value)) | bold | color(colour);
+    if (lit) number = number | inverted;
+    lines.push_back(hbox({text(prefix + branch) | color(theme::Dim()), number}));
+    self(self, player.Left(node), below, Side::Left);
+  };
+  show(show, player.Root(), "", Side::Root);
+  return Centred(vbox(std::move(lines)));
+}
+
+// A binary tree standing up, as in a textbook: each node above its children, every node in its own
+// column in sorted order. The way down from the root to the node being looked at is lit.
+Element TreeView(const Player& player, int width, int height) {
+  if (player.Root() < 0) return Centred(text("empty tree") | color(theme::Dim()));
+  const auto& values = player.Values();
+  std::vector<int> column(values.size(), -1), depth(values.size(), -1), parent(values.size(), -1);
+  int count = 0, deepest = 0;
+  const auto place = [&](const auto& self, int node, int d) -> void {
+    if (node < 0) return;
+    const auto n = static_cast<std::size_t>(node);
+    for (int child : {player.Left(node), player.Right(node)})
+      if (child >= 0) parent[static_cast<std::size_t>(child)] = node;
+    self(self, player.Left(node), d + 1);
+    column[n] = count++;
+    depth[n] = d;
+    deepest = std::max(deepest, d);
+    self(self, player.Right(node), d + 1);
+  };
+  place(place, player.Root(), 0);
+
+  const int spacing = count * 4 <= width ? 4 : 3;
+  if (2 * deepest + 1 > height || count * spacing > width) return SidewaysTree(player);
+
+  std::vector<bool> lit_path(values.size(), false);  // root to the node being looked at
+  for (int node = player.Mark(); node >= 0; node = parent[static_cast<std::size_t>(node)]) {
+    lit_path[static_cast<std::size_t>(node)] = true;
+  }
+  const TreeFocus focus = FocusOf(player.Current());
+  const auto centre = [&](int node) { return column[static_cast<std::size_t>(node)] * spacing + 1; };
+
+  Canvas canvas(count * spacing, 2 * deepest + 1);
+  for (std::size_t n = 0; n < values.size(); ++n) {
+    if (column[n] < 0) continue;  // taken out of the tree
+    const int node = static_cast<int>(n), y = 2 * depth[n], x = centre(node);
+    const bool lit = node == player.Mark() || node == focus.compared || node == focus.added;
+    const Color colour = node == player.Mark() ? theme::Mark()
+                         : node == focus.compared ? theme::Compare()
+                         : node == focus.added    ? theme::Swap()
+                                                  : theme::Bar(values[n]);
+    canvas.Put(x - 1, y, Padded(values[n]), colour, true, lit);
+
+    const int left = player.Left(node), right = player.Right(node);
+    if (left < 0 && right < 0) continue;
+    // the line under a node: ┌──┴──┐ out to its children
+    const auto edge = [&](int child, const char* corner) {
+      const bool on_path = lit_path[static_cast<std::size_t>(child)];
+      const Color line = on_path ? theme::Mark() : theme::Dim();
+      const int from = std::min(x, centre(child)), to = std::max(x, centre(child));
+      for (int i = from; i <= to; ++i) canvas.Put(i, y + 1, "─", line, on_path);
+      canvas.Put(centre(child), y + 1, corner, line, on_path);
+    };
+    if (left >= 0) edge(left, "┌");
+    if (right >= 0) edge(right, "┐");
+    const bool down_lit = (left >= 0 && lit_path[static_cast<std::size_t>(left)]) ||
+                          (right >= 0 && lit_path[static_cast<std::size_t>(right)]);
+    canvas.Put(x, y + 1, left >= 0 && right >= 0 ? "┴" : left >= 0 ? "┘" : "└",
+               down_lit ? theme::Mark() : theme::Dim(), down_lit);
+  }
+  return Centred(canvas.Render());
+}
+
 // which digit a radix pass is looking at
 const char* Place(int exp) { return exp == 1 ? "ones " : exp == 10 ? "tens " : ""; }
 
@@ -304,12 +591,18 @@ Element AnimationPage(const View& view, int width, int height) {
   const Entry& entry = view.catalog[view.open];
   const Player& p = view.player;
   // height - footer(1) - info panel(5) - bars border(2) - marker(1)
+  const Animation& animation = *entry.animation;
+  const bool bars = animation.shape == Shape::Bars;
   const std::string looking =
       p.Target() == kEmpty ? "" : " · looking for " + std::to_string(p.Target());
-  Element bars = Panel("² " + entry.name + " · n=" + std::to_string(p.Values().size()) + " · " +
-                           std::string(Name(view.input)) + looking,
-                       theme::Accent(), Charts(p, entry.animation->aux, width - 2, height - 9)) |
-                 flex;
+  const std::string size = bars ? " · n=" + std::to_string(p.Values().size()) : "";
+  // the panel holds height - 8 lines: what the bars and their marker line take
+  Element chart = animation.shape == Shape::Tree ? TreeView(p, width - 2, height - 8)
+                  : bars                         ? Charts(p, animation.aux, width - 2, height - 9)
+                                                 : Nodes(p, animation.shape, width - 2, height - 8);
+  Element bars_panel = Panel("² " + entry.name + size + " · " + std::string(Name(view.input)) + looking,
+                             theme::Accent(), std::move(chart)) |
+                       flex;
   Element status = hbox({
       text(p.Playing() ? " ▶ " : " ‖ ") | color(p.Playing() ? theme::Sorted() : theme::Dim()),
       text(std::to_string(p.Position()) + "/" + std::to_string(p.Total())),
@@ -317,15 +610,20 @@ Element AnimationPage(const View& view, int width, int height) {
       text(std::to_string(p.Speed()) + " steps/s "),
   });
   Elements tally{text(" compares " + std::to_string(p.Compares())) | color(theme::Compare())};
-  if (p.Target() == kEmpty) {  // a search only looks, so there is nothing to move or write
+  if (!bars) {  // a list or a tree: how many nodes, and how often a pointer changed
+    if (animation.shape != Shape::Tree) {
+      tally = {text(" nodes " + std::to_string(p.Values().size())) | color(theme::Compare())};
+    }
+    tally.push_back(text("  changes " + std::to_string(p.Writes())) | color(theme::Mark()));
+  } else if (p.Target() == kEmpty) {  // a search only looks, so there is nothing to move or write
     tally.push_back(text("  swaps " + std::to_string(p.Swaps())) | color(theme::Swap()));
     tally.push_back(text("  writes " + std::to_string(p.Writes())) | color(theme::Mark()));
   }
   Element counts = hbox(std::move(tally));
-  Element info = Panel(std::string("³ ") + entry.animation->big_o + " · " + entry.animation->traits,
+  Element info = Panel(std::string("³ ") + animation.big_o + " · " + animation.traits,
                        theme::InfoBox(),
-                       vbox({text(" " + Caption(p, *entry.animation)), status, counts}));
-  return vbox({bars, info});
+                       vbox({text(" " + Caption(p, animation)), status, counts}));
+  return vbox({bars_panel, info});
 }
 
 Element SourcePage(const View& view, int height) {

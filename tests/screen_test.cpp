@@ -8,6 +8,7 @@
 #include <map>
 #include <regex>
 
+#include "recorders/structures/structures.hpp"
 #include "ui/screen.hpp"
 
 namespace algoviz {
@@ -45,7 +46,7 @@ TEST(Catalog, ListsEveryProgramInBothLanguages) {
     EXPECT_FALSE(ReadLines(entry.c_file).empty()) << entry.c_file;
     animated += entry.animation != nullptr;
   }
-  EXPECT_EQ(animated, 20);
+  EXPECT_EQ(animated, 27);
 }
 
 TEST(Catalog, NamesAreSplitIntoWords) {
@@ -115,6 +116,163 @@ TEST(Screen, SecondArrayIsDrawn) {
     EXPECT_TRUE(Has(out, "Put ")) << name;
     EXPECT_TRUE(Has(out, "◆")) << name;
     EXPECT_TRUE(Has(out, "[q] quit")) << name;
+  }
+}
+
+// The seven stacks, queues and priority queues.
+const char* const kStructureNames[] = {"Stack",  "Queue",
+                                       "Circular Queue", "Deque",
+                                       "Array Priority Queue", "Heap Priority Queue",
+                                       "BST Priority Queue"};
+
+// The line of `out` that holds `needle`, or "" if none does.
+std::string LineWith(const std::string& out, const char* needle) {
+  const auto at = out.find(needle);
+  if (at == std::string::npos) return "";
+  const auto begin = out.rfind('\n', at) + 1;
+  return out.substr(begin, out.find('\n', at) - begin);
+}
+
+TEST(Screen, ListsAreBoxedNodesWithTheirEndsNamedInTheMiddle) {
+  using Kind = Action::Kind;
+  const int entry = Find("Queue");
+  ASSERT_GE(entry, 0);
+  Player p;
+  p.Load(QueueRun({{Kind::Add, 4}, {Kind::Add, 17}, {Kind::Add, 9}}));
+  p.ToEnd();
+  const auto out = Draw(Page::Animation, entry, p);
+  const std::string row = LineWith(out, "│ 4│─▶│17│─▶│ 9│─▶∅");
+  ASSERT_FALSE(row.empty()) << out;
+  EXPECT_TRUE(Has(out, "╭──╮  ╭──╮  ╭──╮"));
+  EXPECT_TRUE(Has(LineWith(out, "front"), "back"));
+  // centred: well away from the panel's left edge, and not on the top line of the panel
+  EXPECT_GT(row.find("│ 4│") - row.find("││"), 12u);
+  EXPECT_FALSE(Has(LineWith(out, "² Queue"), "front"));
+  EXPECT_TRUE(Has(out, "nodes 3"));
+  EXPECT_FALSE(Has(out, "compares"));  // nothing is compared in a list
+}
+
+TEST(Screen, ATakenNodeFadesOutAndTheQueueWalkShowsTemp) {
+  using Kind = Action::Kind;
+  const int entry = Find("Queue");
+  Player p;
+  p.Load(QueueRun({{Kind::Add, 4}, {Kind::Add, 17}, {Kind::Add, 9}, {Kind::Remove}}));
+  while (p.Forward() && !(p.Current()->op == Op::Mark && p.Mark() == 1)) {}
+  EXPECT_TRUE(Has(Draw(Page::Animation, entry, p), "back·temp"));  // walked to the end
+  EXPECT_TRUE(Has(Draw(Page::Animation, entry, p), "┃17┃"));  // and in heavy lines
+  Player q;
+  q.Load(QueueRun({{Kind::Add, 4}, {Kind::Add, 17}, {Kind::Remove}, {Kind::Add, 9}}));
+  while (q.Forward() && q.Current()->op != Op::Remove) {}
+  const auto out = Draw(Page::Animation, entry, q);
+  EXPECT_TRUE(Has(out, "╎ 4╎")) << out;  // the ghost of what was taken
+  EXPECT_TRUE(Has(out, "out"));
+  EXPECT_TRUE(Has(LineWith(out, "out"), "front"));  // and the next node is the front now
+}
+
+TEST(Screen, ARingLoopsBackToItsHeadAndADequeIsLinkedBothWays) {
+  using Kind = Action::Kind;
+  Player ring, deque;
+  ring.Load(CircularQueueRun({{Kind::Add, 4}, {Kind::Add, 17}, {Kind::Remove}, {Kind::Add, 9}}));
+  ring.ToEnd();
+  deque.Load(DequeRun({{Kind::Add, 4}, {Kind::Add, 17}, {Kind::Add, 9, true}}));
+  deque.ToEnd();
+  const auto out = Draw(Page::Animation, Find("Circular Queue"), ring);
+  EXPECT_TRUE(Has(out, "╭▶│17│─▶┃ 9┃─╮")) << out;  // 9 was just added: heavy lines
+  EXPECT_TRUE(Has(out, "╰────────────╯")) << out;  // the way back, under the nodes
+  EXPECT_TRUE(Has(Draw(Page::Animation, Find("Deque"), deque), "┃ 9┃◀▶│ 4│◀▶│17│─▶∅"));
+}
+
+TEST(Screen, LongListsStayBoxedInTheSmallestWindow) {
+  for (const char* name : {"Stack", "Circular Queue"}) {
+    const int entry = Find(name);
+    Player p;
+    p.Load(Catalog()[entry].animation->record(MakeInput(InputKind::Random, kMaxBars, 6)));
+    p.ToEnd();  // 32 nodes
+    const auto out = Draw(Page::Animation, entry, p);
+    EXPECT_TRUE(Has(out, "╭──╮")) << name << "\n" << out;
+    EXPECT_TRUE(Has(out, "nodes 32")) << name;
+  }
+}
+
+TEST(Screen, ATreeStandsUpWithEachNodeAboveItsChildren) {
+  using Kind = Action::Kind;
+  Player p;  // 5 with 3 on its left and 8 on its right
+  p.Load(BstPriorityQueueRun({{Kind::Add, 5}, {Kind::Add, 3}, {Kind::Add, 8}}));
+  p.ToEnd();
+  const auto out = Draw(Page::Animation, Find("BST Priority Queue"), p);
+  const std::string root = LineWith(out, " 5 "), branches = LineWith(out, "┴"),
+                    leaves = LineWith(out, " 3 ");
+  ASSERT_FALSE(branches.empty()) << out;
+  EXPECT_TRUE(Has(branches, "┌───┴───┐"));
+  EXPECT_TRUE(Has(leaves, " 8"));  // the children share a line
+  EXPECT_LT(out.find(root), out.find(branches));
+  EXPECT_LT(out.find(branches), out.find(leaves));
+}
+
+TEST(Screen, ATreeTooTallToStandLiesOnItsSide) {
+  std::vector<int> ascending(12);
+  for (int i = 0; i < 12; ++i) ascending[static_cast<std::size_t>(i)] = i + 1;
+  const int entry = Find("BST Priority Queue");
+  Player p;
+  p.Load(RecordBstPriorityQueue(ascending));
+  while (p.Forward() && p.Current()->op != Op::CompareValues) {}
+  while (p.Forward() && !(p.Current()->op == Op::Link && p.Current()->j == 11)) {}  // all twelve in
+  const auto small = Draw(Page::Animation, entry, p);  // a chain of 12 needs 23 lines standing
+  EXPECT_TRUE(Has(small, "└── 12") || Has(small, "┌── 12")) << small;
+  const auto big = Draw(Page::Animation, entry, p, 120, 40);
+  EXPECT_TRUE(Has(big, "└───┐")) << big;  // room to stand up
+}
+
+TEST(Screen, FreeSlotsOfAQueueAreBlankAndTheFirstFrameDraws) {
+  for (const char* name : {"Array Priority Queue", "Heap Priority Queue"}) {
+    const int entry = Find(name);
+    Player p;
+    p.Load(Catalog()[entry].animation->record(MakeInput(InputKind::Random, 12, 1)));
+    EXPECT_TRUE(Has(Draw(Page::Animation, entry, p), name)) << name;  // all twelve slots free
+    p.Forward();
+    const auto out = Draw(Page::Animation, entry, p);
+    EXPECT_TRUE(Has(out, "Put ")) << name;
+    EXPECT_TRUE(Has(out, "◆")) << name;  // marks the slot that was written
+  }
+}
+
+TEST(Screen, FinishedStructuresSayWhatTheyDid) {
+  for (const char* name : kStructureNames) {
+    const int entry = Find(name);
+    ASSERT_GE(entry, 0) << name;
+    Player p;
+    p.Load(Catalog()[entry].animation->record(MakeInput(InputKind::Random, 24, 2)));
+    p.ToEnd();
+    const auto out = Draw(Page::Animation, entry, p);
+    EXPECT_TRUE(Has(out, "Done: ")) << name;
+    EXPECT_FALSE(Has(out, "the array is sorted")) << name;  // that is what a sort says
+    EXPECT_TRUE(Has(out, Catalog()[entry].animation->done)) << name;  // not cut off
+  }
+}
+
+TEST(Screen, InfoPanelTitlesOfTheStructuresAreNotCut) {
+  for (const char* name : kStructureNames) {
+    const int entry = Find(name);
+    const auto& animation = *Catalog()[entry].animation;
+    Player p;
+    p.Load(animation.record(MakeInput(InputKind::Random, 24, 2)));
+    const std::string title = std::string("³ ") + animation.big_o + " · " + animation.traits + " ─";
+    EXPECT_TRUE(Has(Draw(Page::Animation, entry, p), title.c_str())) << title;
+  }
+}
+
+TEST(Screen, StructuresDrawAtEveryStageInTheSmallestWindow) {
+  for (const char* name : kStructureNames) {
+    const int entry = Find(name);
+    for (auto kind : {InputKind::Random, InputKind::NearlySorted}) {
+      Player p;
+      p.Load(Catalog()[entry].animation->record(MakeInput(kind, kMaxBars, 4)));
+      for (bool more = true; more; more = p.Forward()) {
+        if (p.Position() % 31 == 0 || p.Position() == p.Total()) {  // drawing is slow under the sanitizers
+          EXPECT_TRUE(Has(Draw(Page::Animation, entry, p), "[q] quit")) << name << " step " << p.Position();
+        }
+      }
+    }
   }
 }
 
