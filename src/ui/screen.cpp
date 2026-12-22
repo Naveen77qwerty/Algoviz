@@ -58,7 +58,7 @@ Element Sidebar(const View& view, std::vector<Box>* boxes) {
         // only the chosen one is filled in; green means it has an animation
         text(chosen ? "● " : "○ ") |
             color(chosen ? theme::Mark() : entry.animation ? theme::Sorted() : theme::Dim()),
-        text(entry.name) | flex,
+        paragraph(entry.name) | flex,  // a long name carries on below instead of being cut
     });
     if (chosen) line = line | bgcolor(theme::Selected()) | bold | focus;
     if (boxes) line = line | reflect((*boxes)[i]);

@@ -83,23 +83,39 @@ struct Recorder {
   }
   int lowest = 0;  // counting sort shifts values down by this
 
+  // Merges the sorted runs [left, mid) and [mid, right) of the array, working on copies of
+  // both runs like the C code does.
+  void MergeRuns(int left, int mid, int right) {
+    Range(left, right - 1);
+    const std::vector<int> l(a.begin() + left, a.begin() + mid);
+    const std::vector<int> r(a.begin() + mid, a.begin() + right);
+    std::size_t i = 0, j = 0;
+    int k = left;
+    while (i < l.size() && j < r.size()) {
+      CompareValues(k, l[i], r[j]);
+      Write(k++, l[i] <= r[j] ? l[i++] : r[j++]);
+    }
+    while (i < l.size()) Write(k++, l[i++]);
+    while (j < r.size()) Write(k++, r[j++]);
+  }
+
   // merge_sort works on copies of each half; `lo` is where the copy sits on screen.
   void Merge(int lo, int size) {
     if (size <= 1) return;
     const int mid = size / 2;
     Merge(lo, mid);
     Merge(lo + mid, size - mid);
-    Range(lo, lo + size - 1);
-    const std::vector<int> left(a.begin() + lo, a.begin() + lo + mid);
-    const std::vector<int> right(a.begin() + lo + mid, a.begin() + lo + size);
-    std::size_t i = 0, j = 0;
-    int k = lo;
-    while (i < left.size() && j < right.size()) {
-      CompareValues(k, left[i], right[j]);
-      Write(k++, left[i] <= right[j] ? left[i++] : right[j++]);
-    }
-    while (i < left.size()) Write(k++, left[i++]);
-    while (j < right.size()) Write(k++, right[j++]);
+    MergeRuns(lo, lo + mid, lo + size);
+  }
+
+  // MultithreadedMergeSort.c: the left half goes to a thread. Threads can't be drawn running
+  // side by side, so the halves are shown one after the other.
+  void ThreadedMerge(int left, int right) {
+    if (left >= right) return;
+    const int mid = left + (right - left) / 2;
+    ThreadedMerge(left, mid);
+    ThreadedMerge(mid + 1, right);
+    MergeRuns(left, mid + 1, right + 1);
   }
 
   void Quick(int start, int end) {
@@ -120,6 +136,86 @@ struct Recorder {
     Sorted(i);
     Quick(start, i - 1);
     Quick(i + 1, end);
+  }
+
+  // IterativeQuickSort.c: a stack of ranges instead of recursion, bigger half pushed first.
+  void IterativeQuick() {
+    std::vector<std::pair<int, int>> stack{{0, Size() - 1}};
+    while (!stack.empty()) {
+      const auto [low, high] = stack.back();
+      stack.pop_back();
+      if (low >= high) {
+        if (low == high) Sorted(low);
+        continue;
+      }
+      Range(low, high);
+      Mark(high);
+      int i = low - 1;
+      for (int j = low; j < high; ++j) {
+        Compare(j, high);
+        if (a[j] < a[high]) Swap(++i, j);
+      }
+      const int p = ++i;
+      Swap(p, high);
+      Mark(-1);
+      Sorted(p);
+      if (p - low > high - p) {
+        stack.push_back({low, p - 1});
+        stack.push_back({p + 1, high});
+      } else {
+        stack.push_back({p + 1, high});
+        stack.push_back({low, p - 1});
+      }
+    }
+    Range(-1, -1);
+  }
+
+  // TreeSort.c: every element is a tree node that stays in its own slot; the tree is read
+  // back in order into the second array.
+  void TreeSort() {
+    struct Node {
+      int left = -1;
+      int right = -1;
+    };
+    std::vector<Node> tree(a.size());
+    for (int i = 1; i < Size(); ++i) {
+      int at = 0;  // the first element is the root
+      while (true) {
+        Compare(i, at);
+        int& next = a[i] < a[at] ? tree[at].left : tree[at].right;  // equal keys go right
+        if (next == -1) {
+          next = i;
+          break;
+        }
+        at = next;
+      }
+    }
+    int out = 0;
+    const auto inorder = [&](const auto& self, int node) -> void {
+      if (node == -1) return;
+      self(self, tree[node].left);
+      Put(out++, a[node], node);
+      self(self, tree[node].right);
+    };
+    if (Size() > 0) inorder(inorder, 0);
+    for (int i = 0; i < Size(); ++i) Take(i);
+  }
+
+  // RecursiveSimpleSorts.c, insertion_sort: sort the first n - 1 elements, then place the
+  // last one. The sorted prefix is the active range.
+  void RecursiveInsertion(int n) {
+    if (n <= 1) return;
+    RecursiveInsertion(n - 1);
+    Range(0, n - 1);
+    const int last = a[n - 1];
+    int j = n - 2;
+    while (j >= 0) {
+      CompareValues(j, a[j], last);
+      if (a[j] <= last) break;
+      Write(j + 1, a[j]);
+      --j;
+    }
+    if (j + 1 != n - 1) Write(j + 1, last);
   }
 
   void Heapify(int size, int root) {
@@ -265,6 +361,45 @@ Trace RecordBucketSort(std::vector<int> input) {
     }
   }
   for (int i = 0; i < size; ++i) r.Take(i);
+  r.AllSorted();
+  return r.trace;
+}
+
+Trace RecordBottomUpMergeSort(std::vector<int> input) {
+  Recorder r(std::move(input));
+  const int size = r.Size();
+  for (int width = 1; width < size; width *= 2) {
+    for (int left = 0; left < size - width; left += 2 * width) {
+      r.MergeRuns(left, left + width, std::min(left + 2 * width, size));
+    }
+  }
+  r.AllSorted();
+  return r.trace;
+}
+
+Trace RecordIterativeQuickSort(std::vector<int> input) {
+  Recorder r(std::move(input));
+  r.IterativeQuick();
+  return r.trace;
+}
+
+Trace RecordMultithreadedMergeSort(std::vector<int> input) {
+  Recorder r(std::move(input));
+  r.ThreadedMerge(0, r.Size() - 1);
+  r.AllSorted();
+  return r.trace;
+}
+
+Trace RecordTreeSort(std::vector<int> input) {
+  Recorder r(std::move(input));
+  r.TreeSort();
+  r.AllSorted();
+  return r.trace;
+}
+
+Trace RecordRecursiveSimpleSorts(std::vector<int> input) {
+  Recorder r(std::move(input));
+  r.RecursiveInsertion(r.Size());
   r.AllSorted();
   return r.trace;
 }

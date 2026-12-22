@@ -17,6 +17,11 @@ void heap_sort(int*, int);
 void counting_sort(int*, int);
 void radix_sort(int*, int);
 void bucket_sort(float*, int);
+void treeSort(int*, int);
+void bottomUpMergeSort(int*, int);
+void iterativeQuickSort(int*, int);
+void* threaded_c_merge_sort(void*);
+void insertionSort(int*, int);
 }
 // your C++ files, renamed at compile time
 void bubble_sort_cpp(int*, int);
@@ -28,6 +33,11 @@ void heap_sort_cpp(int*, int);
 void counting_sort_cpp(int*, int);
 void radix_sort_cpp(int*, int);
 void bucket_sort_cpp(std::vector<float>&);
+void tree_sort_cpp(std::vector<int>&);
+void bottom_up_merge_sort_cpp(std::vector<int>&);
+void iterative_quick_sort_cpp(std::vector<int>&);
+void threaded_merge_sort_cpp(std::vector<int>&, int, int, int);
+void insertion_sort_rec_cpp(std::vector<int>&, int);
 
 namespace algoviz {
 namespace {
@@ -52,6 +62,18 @@ void BucketC(std::vector<int>& v) {
 }
 void BucketCpp(std::vector<int>& v) { Bucketed(v, bucket_sort_cpp); }
 
+// MultithreadedMergeSort.c takes a task describing the range, and starts at depth 0
+struct ThreadedTask {
+  int* arr;
+  int left, right, depth;
+};
+void ThreadedC(std::vector<int>& v) {
+  ThreadedTask task{v.data(), 0, static_cast<int>(v.size()) - 1, 0};
+  threaded_c_merge_sort(&task);
+}
+void ThreadedCpp(std::vector<int>& v) { threaded_merge_sort_cpp(v, 0, static_cast<int>(v.size()) - 1, 0); }
+
+#define REF_VEC(fn) [](std::vector<int>& v) { fn(v); }
 #define REF(fn) [](std::vector<int>& v) { fn(v.data(), static_cast<int>(v.size())); }
 #define REF_RANGE(fn) [](std::vector<int>& v) { fn(v.data(), 0, static_cast<int>(v.size()) - 1); }
 const Sort kSorts[] = {
@@ -64,6 +86,12 @@ const Sort kSorts[] = {
     {"Counting", RecordCountingSort, REF(counting_sort), REF(counting_sort_cpp)},
     {"Radix", RecordRadixSort, REF(radix_sort), REF(radix_sort_cpp), false},
     {"Bucket", RecordBucketSort, BucketC, BucketCpp, false},
+    {"Tree", RecordTreeSort, REF(treeSort), REF_VEC(tree_sort_cpp)},
+    {"BottomUpMerge", RecordBottomUpMergeSort, REF(bottomUpMergeSort), REF_VEC(bottom_up_merge_sort_cpp)},
+    {"IterativeQuick", RecordIterativeQuickSort, REF(iterativeQuickSort), REF_VEC(iterative_quick_sort_cpp)},
+    {"MultithreadedMerge", RecordMultithreadedMergeSort, ThreadedC, ThreadedCpp},
+    {"RecursiveInsertion", RecordRecursiveSimpleSorts, REF(insertionSort),
+     [](std::vector<int>& v) { insertion_sort_rec_cpp(v, static_cast<int>(v.size())); }},
 };
 
 class Sorts : public testing::TestWithParam<Sort> {
@@ -143,6 +171,35 @@ TEST(Steps, KnownCounts) {
   EXPECT_EQ(Finished(RecordSelectionSort(ordered)).Compares(), 10);
   EXPECT_EQ(Finished(RecordQuickSort(ordered)).Compares(), 10);  // worst case
   EXPECT_EQ(Finished(RecordMergeSort(ordered)).Writes(), 12);
+}
+
+TEST(Steps, TreeSortWalksTheTreeThenReadsItInOrder) {
+  const auto steps = RecordTreeSort({2, 1, 3}).steps;
+  // 1 goes left of 2; 3 goes right of 2, so it is compared with the root only
+  EXPECT_EQ(steps[0], (Step{Op::Compare, 1, 0}));
+  EXPECT_EQ(steps[1], (Step{Op::Compare, 2, 0}));
+  // in order: 1 (slot 1), 2 (slot 0), 3 (slot 2) go to output positions 0, 1, 2
+  EXPECT_EQ(steps[2], (Step{Op::Aux, 0, 1, 1, kEmpty}));
+  EXPECT_EQ(steps[3], (Step{Op::Aux, 1, 0, 2, kEmpty}));
+  EXPECT_EQ(steps[4], (Step{Op::Aux, 2, 2, 3, kEmpty}));
+}
+
+TEST(Steps, NewSortsKnownCounts) {
+  const std::vector<int> ordered{1, 2, 3, 4, 5};
+  EXPECT_EQ(Finished(RecordTreeSort(ordered)).Compares(), 10);  // worst case: a list
+  EXPECT_EQ(Finished(RecordIterativeQuickSort(ordered)).Compares(), 10);
+  EXPECT_EQ(Finished(RecordBottomUpMergeSort(ordered)).Writes(), 13);  // 2 + 2 + 4 + 5, not top-down's 12
+  EXPECT_EQ(Finished(RecordRecursiveSimpleSorts(ordered)).Writes(), 0);
+}
+
+TEST(Steps, BottomUpMergesNeighboursOfEqualWidth) {
+  Player player;
+  player.Load(RecordBottomUpMergeSort({4, 3, 2, 1}));
+  std::vector<std::pair<int, int>> ranges;
+  while (player.Forward())
+    if (player.Current()->op == Op::Range && player.Current()->i >= 0)
+      ranges.push_back({player.Current()->i, player.Current()->j});
+  EXPECT_EQ(ranges, (std::vector<std::pair<int, int>>{{0, 1}, {2, 3}, {0, 3}}));
 }
 
 TEST(Steps, HeapSortBuildsAHeapFirst) {

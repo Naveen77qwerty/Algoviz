@@ -26,6 +26,15 @@ const std::map<std::string, Animation>& Animations() {
        {"O(d(n + k))", "stable", "largest so far", RecordRadixSort, "output", "digit"}},
       {"sorting_algorithms/non-linear/Bucket_sort",
        {"O(n + k) average", "stable", "", RecordBucketSort, "buckets", "bucket"}},
+      {"sorting_algorithms/non-linear/TreeSort",
+       {"O(n log n) average", "stable", "", RecordTreeSort, "output"}},
+      {"sorting_algorithms/non-linear/BottomUpMergeSort", {"O(n log n)", "stable", "", RecordBottomUpMergeSort}},
+      {"sorting_algorithms/non-linear/IterativeQuickSort",
+       {"O(n log n) average", "not stable", "pivot", RecordIterativeQuickSort}},
+      {"sorting_algorithms/non-linear/MultithreadedMergeSort",
+       {"O(n log n)", "stable, threads shown one after another", "", RecordMultithreadedMergeSort}},
+      {"sorting_algorithms/linear/RecursiveSimpleSorts",
+       {"O(n²)", "stable, recursive insertion shown", "", RecordRecursiveSimpleSorts}},
   };
   return all;
 }
@@ -35,18 +44,25 @@ std::string Family(const std::string& folder) {
       {"sorting_algorithms", "Sorting"}, {"Searching_algorithms", "Searching"},
       {"linked_lists", "Linked lists"},  {"stack_&_queues", "Stacks & queues"},
       {"Priority_Queue", "Priority queues"}, {"BranchAndBound", "Branch & bound"},
-      {"DivideAndConquer", "Divide & conquer"}, {"DP", "Dynamic programming"}};
+      {"DivideAndConquer", "Divide & conquer"}, {"DP", "Dynamic programming"},
+      {"DisjointSet", "Disjoint set"}};
   const auto it = names.find(folder);
   return it == names.end() ? folder : it->second;
 }
 
-// "InsertionSort" and "Bubble_sort" become "Insertion Sort" and "Bubble Sort".
+// "InsertionSort" and "Bubble_sort" become "Insertion Sort" and "Bubble Sort". A capital also
+// starts a new word after a digit ("Knapsack01Variants") and at the end of a run of capitals
+// ("BSPTree" is "BSP Tree").
 std::string Pretty(const std::string& stem) {
+  const auto upper = [](char c) { return std::isupper(static_cast<unsigned char>(c)) != 0; };
+  const auto lower = [](char c) { return std::islower(static_cast<unsigned char>(c)) != 0; };
+  const auto digit = [](char c) { return std::isdigit(static_cast<unsigned char>(c)) != 0; };
   std::string out;
   for (std::size_t i = 0; i < stem.size(); ++i) {
     const char c = stem[i];
-    if (i && std::isupper(static_cast<unsigned char>(c)) &&
-        std::islower(static_cast<unsigned char>(stem[i - 1])))
+    if (i && upper(c) &&
+        (lower(stem[i - 1]) || digit(stem[i - 1]) ||
+         (upper(stem[i - 1]) && i + 1 < stem.size() && lower(stem[i + 1]))))
       out += ' ';
     if (c == '_') out += ' ';
     else if (i && stem[i - 1] == '_') out += static_cast<char>(std::toupper(static_cast<unsigned char>(c)));

@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+
 #include <ftxui/screen/screen.hpp>
 
 #include <filesystem>
@@ -36,14 +38,35 @@ std::string Draw(Page page, int open, const Player& player, int width = 80, int 
 bool Has(const std::string& out, const char* needle) { return out.find(needle) != std::string::npos; }
 
 TEST(Catalog, ListsEveryProgramInBothLanguages) {
-  ASSERT_EQ(Catalog().size(), 79u);
+  ASSERT_EQ(Catalog().size(), 113u);
   int animated = 0;
   for (const auto& entry : Catalog()) {
     EXPECT_TRUE(std::filesystem::exists(entry.cpp_file)) << entry.cpp_file;
     EXPECT_FALSE(ReadLines(entry.c_file).empty()) << entry.c_file;
     animated += entry.animation != nullptr;
   }
-  EXPECT_EQ(animated, 9);
+  EXPECT_EQ(animated, 14);
+}
+
+TEST(Catalog, NamesAreSplitIntoWords) {
+  std::vector<std::string> names;
+  for (const auto& entry : Catalog()) names.push_back(entry.name);
+  for (const char* wanted : {"Knapsack01 Variants", "BSP Tree", "AVL Tree", "N Queens Bitmask",
+                             "Longest Common Subsequence Variants", "Topological Sort DFS"}) {
+    EXPECT_NE(std::find(names.begin(), names.end(), wanted), names.end()) << wanted;
+  }
+}
+
+TEST(Screen, LongNamesWrapInsteadOfBeingCut) {
+  const std::vector<std::string> source;
+  const Player player;
+  const int open = Find("Longest Common Subsequence Variants");
+  auto screen = ftxui::Screen::Create(ftxui::Dimension::Fixed(80), ftxui::Dimension::Fixed(24));
+  ftxui::Render(screen, RenderScreen({Catalog(), open, open, Page::Library, player,
+                                      InputKind::Random, source, 0, false},
+                                     80, 24));
+  const auto out = std::regex_replace(screen.ToString(), std::regex("\x1b\\[[0-9;]*m"), "");
+  EXPECT_TRUE(Has(out, "Subsequence Variants"));  // the end of the name is on screen
 }
 
 TEST(Screen, HomeShowsOnlyTheNameAndKeys) {
@@ -101,8 +124,8 @@ TEST(Catalog, FindsByNameOrCategory) {
     for (int i : Matches(Catalog(), query)) out.push_back(Catalog()[i].name);
     return out;
   };
-  EXPECT_EQ(names("merge so"), std::vector<std::string>{"Merge Sort"});
-  EXPECT_EQ(names("SORTING").size(), 9u);  // a category brings all of its entries
+  EXPECT_EQ(names("merge so"), (std::vector<std::string>{"Bottom Up Merge Sort", "Merge Sort", "Multithreaded Merge Sort"}));
+  EXPECT_EQ(names("SORTING").size(), 14u);  // a category brings all of its entries
   EXPECT_EQ(names("").size(), Catalog().size());
   EXPECT_TRUE(names("zzz").empty());
 }
