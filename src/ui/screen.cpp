@@ -1,6 +1,7 @@
 #include "ui/screen.hpp"
 
 #include <algorithm>
+#include <filesystem>
 #include <string>
 #include <utility>
 #include <vector>
@@ -294,7 +295,10 @@ Element SourcePage(const View& view, int height) {
         text(view.source[i]) | color(comment ? theme::Dim() : theme::Text()),
     }));
   }
-  if (lines.empty()) lines.push_back(text(" Could not read the file."));
+  if (lines.empty()) {
+    const bool there = std::filesystem::exists(cpp ? entry.cpp_file : entry.c_file);
+    lines.push_back(text(there ? " This file is empty." : " Could not read the file."));
+  }
   lines.push_back(filler());
   lines.push_back(text(entry.animation ? " k: back to the animation"
                                        : " No animation yet for this one: source only.") |

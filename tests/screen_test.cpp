@@ -118,6 +118,19 @@ TEST(Screen, SecondArrayIsDrawn) {
   }
 }
 
+TEST(Screen, AnEmptyFileIsSaidToBeEmptyNotUnreadable) {
+  const int entry = Find("Deque");  // Deque.cpp has nothing in it
+  ASSERT_GE(entry, 0);
+  const std::vector<std::string> nothing;
+  auto screen = ftxui::Screen::Create(ftxui::Dimension::Fixed(80), ftxui::Dimension::Fixed(24));
+  ftxui::Render(screen, RenderScreen({Catalog(), entry, entry, Page::CppSource, Player{},
+                                      InputKind::Random, nothing, 0, false},
+                                     80, 24));
+  const auto out = std::regex_replace(screen.ToString(), std::regex("\x1b\\[[0-9;]*m"), "");
+  EXPECT_TRUE(Has(out, "This file is empty."));
+  EXPECT_FALSE(Has(out, "Could not read"));
+}
+
 TEST(Catalog, FindsByNameOrCategory) {
   const auto names = [](const std::string& query) {
     std::vector<std::string> out;
