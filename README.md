@@ -5,7 +5,8 @@
 A terminal app that visualizes my DSA code, step by step.
 
 It lists all 113 programs from my [DSA-C-family](https://github.com/Naveen77qwerty/DSA-C-family)
-repo, shows their C and C++ source, and animates the sorting and searching algorithms.
+repo, shows their C and C++ source, and animates the sorts, searches, stacks, queues and
+priority queues.
 
 ## Features
 
@@ -16,13 +17,19 @@ repo, shows their C and C++ source, and animates the sorting and searching algor
 - **Searches** (6): Linear, Binary, Jump, Order Agnostic and two recursive Binary Searches. They
   show the target, the range still in play and the probe, and end on where it was found or that it
   is not there. About one search in five looks for a value that is not in the array.
+- **Stacks, queues and priority queues** (7): Stack, Queue, Circular Queue, Deque, and the Array,
+  Heap and BST Priority Queues. Each runs a script made from the input: every value is added, some
+  are taken out, and the priority queues also peek and extract the largest. Linked lists are drawn
+  as nodes with their ends named, the heap and array queues as bars with free slots left blank, and
+  the BST as a tree lying on its side (it uses the first 12 values, one line each). Sorted input
+  shows the BST turning into a chain.
 - **Step controls:** play, pause, step forward and back, and change the speed.
 - **Inputs:** random, reversed, nearly sorted or few unique values, 4 to 48 of them.
 - **Source view** for every program, in both C and C++.
 - **Find** by name or category.
 - Keyboard and mouse.
 
-The other 93 programs are source only for now.
+The other 86 programs are source only for now.
 
 ## Build and run
 
@@ -73,8 +80,11 @@ cmake --build --preset debug
 ctest --preset debug
 ```
 
-This builds with AddressSanitizer and UBSan. Each animated sort is checked against my own C and
-C++ implementations on 1,000 random inputs.
+This builds with AddressSanitizer and UBSan. Each animated sort and search is checked against my
+own C and C++ implementations on 1,000 random inputs. Each stack, queue and priority queue is
+checked against them after every action of random scripts, down to the shape of the BST. Four of
+my C++ files (Stack, Queue, Circular Queue and Deque) are empty, so those four are only checked
+against the C.
 
 ## Layout
 
