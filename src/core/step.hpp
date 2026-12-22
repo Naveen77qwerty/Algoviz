@@ -18,9 +18,13 @@ enum class Op {
   Aux,           // second array slot i goes from old to value; j = source slot, or -1
   CompareAux,    // two held values (value, old); i is the second array slot being decided
   Take,          // value leaves second array slot i and replaces old in the first
+  // for searches
+  Target,        // the value being looked for is now `value`; old = the previous one
+  Found,         // the search ended: slot i, or -1 if the target is not there; old = previous
 };
 
 inline constexpr int kEmpty = INT_MIN;  // a slot of the second array with nothing in it
+inline constexpr int kNotYet = -2;      // Player::Found() before a search has ended
 
 struct Step {
   Op op;

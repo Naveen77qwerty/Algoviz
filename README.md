@@ -5,7 +5,7 @@
 A terminal app that visualizes my DSA code, step by step.
 
 It lists all 113 programs from my [DSA-C-family](https://github.com/Naveen77qwerty/DSA-C-family)
-repo, shows their C and C++ source, and animates the sorting algorithms.
+repo, shows their C and C++ source, and animates the sorting and searching algorithms.
 
 ## Features
 
@@ -13,13 +13,16 @@ repo, shows their C and C++ source, and animates the sorting algorithms.
   Radix, Bucket, Tree, Bottom Up Merge, Iterative Quick, Multithreaded Merge and Recursive
   Simple Sorts (which shows the recursive insertion sort). Counting, radix, bucket and tree
   sort show their output array or buckets under the input.
+- **Searches** (6): Linear, Binary, Jump, Order Agnostic and two recursive Binary Searches. They
+  show the target, the range still in play and the probe, and end on where it was found or that it
+  is not there. About one search in five looks for a value that is not in the array.
 - **Step controls:** play, pause, step forward and back, and change the speed.
 - **Inputs:** random, reversed, nearly sorted or few unique values, 4 to 48 of them.
 - **Source view** for every program, in both C and C++.
 - **Find** by name or category.
 - Keyboard and mouse.
 
-The other 99 programs are source only for now.
+The other 93 programs are source only for now.
 
 ## Build and run
 

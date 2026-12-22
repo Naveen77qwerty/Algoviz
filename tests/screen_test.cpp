@@ -45,7 +45,7 @@ TEST(Catalog, ListsEveryProgramInBothLanguages) {
     EXPECT_FALSE(ReadLines(entry.c_file).empty()) << entry.c_file;
     animated += entry.animation != nullptr;
   }
-  EXPECT_EQ(animated, 14);
+  EXPECT_EQ(animated, 20);
 }
 
 TEST(Catalog, NamesAreSplitIntoWords) {

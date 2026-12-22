@@ -48,6 +48,12 @@ void Player::Apply(const Step& step, int direction) {
       aux_[step.i] = direction > 0 ? kEmpty : step.value;
       writes_ += direction;
       break;
+    case Op::Target:
+      target_ = direction > 0 ? step.value : step.old;
+      break;
+    case Op::Found:
+      found_ = direction > 0 ? step.i : step.old;
+      break;
   }
 }
 
@@ -70,6 +76,8 @@ void Player::ToStart() {
   position_ = 0;
   compares_ = swaps_ = writes_ = 0;
   mark_ = first_ = last_ = -1;
+  target_ = kEmpty;
+  found_ = kNotYet;
   owed_ = 0;
   playing_ = false;
 }

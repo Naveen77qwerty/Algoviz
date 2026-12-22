@@ -6,6 +6,7 @@
 #include <tuple>
 #include <map>
 
+#include "recorders/searching/searches.hpp"
 #include "recorders/sorting/sorts.hpp"
 
 namespace algoviz {
@@ -35,6 +36,15 @@ const std::map<std::string, Animation>& Animations() {
        {"O(n log n)", "stable, threads shown one after another", "", RecordMultithreadedMergeSort}},
       {"sorting_algorithms/linear/RecursiveSimpleSorts",
        {"O(n²)", "stable, recursive insertion shown", "", RecordRecursiveSimpleSorts}},
+      {"Searching_algorithms/LinearSearch", {"O(n)", "any order", "", RecordLinearSearch}},
+      {"Searching_algorithms/BinarySearch", {"O(log n)", "sorted first", "middle", RecordBinarySearch}},
+      {"Searching_algorithms/JumpSearch", {"O(√n)", "sorted first", "current value", RecordJumpSearch}},
+      {"Searching_algorithms/OrderAgnosticBinarySearch",
+       {"O(log n)", "sorted up or down", "middle", RecordOrderAgnosticSearch}},
+      {"Searching_algorithms/RecursiveSearch",
+       {"O(log n)", "sorted first, recursive binary shown", "middle", RecordRecursiveBinarySearch}},
+      {"Algorithms/DivideAndConquer/BinarySearch",
+       {"O(log n)", "sorted first, recursive", "middle", RecordRecursiveBinarySearch}},
   };
   return all;
 }

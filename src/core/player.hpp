@@ -33,6 +33,8 @@ class Player {
   int Mark() const { return mark_; }  // -1 if none
   int RangeFirst() const { return first_; }  // -1 if none
   int RangeLast() const { return last_; }
+  int Target() const { return target_; }  // kEmpty if this is not a search
+  int Found() const { return found_; }    // kNotYet while searching, -1 if absent, else the slot
   // The last applied step, or nullptr at the start.
   const Step* Current() const { return position_ ? &trace_.steps[position_ - 1] : nullptr; }
   int Compares() const { return compares_; }
@@ -57,6 +59,8 @@ class Player {
   int mark_ = -1;
   int first_ = -1;
   int last_ = -1;
+  int target_ = kEmpty;
+  int found_ = kNotYet;
 };
 
 }  // namespace algoviz

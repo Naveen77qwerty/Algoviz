@@ -27,6 +27,7 @@ add_library(algoviz_lib
   src/core/catalog.cpp
   src/core/input.cpp
   src/core/player.cpp
+  src/recorders/searching/searches.cpp
   src/recorders/sorting/bubble.cpp
   src/recorders/sorting/sorts.cpp
   src/ui/screen.cpp

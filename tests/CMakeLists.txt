@@ -48,9 +48,27 @@ add_reference(iterative_quick_cpp C++/${n}/IterativeQuickSort.cpp
 add_reference(threaded_cpp C++/${n}/MultithreadedMergeSort.cpp mergeSort=threaded_merge_sort_cpp)
 add_reference(recursive_cpp C++/${l}/RecursiveSimpleSorts.cpp insertionSort=insertion_sort_rec_cpp)
 
+# Searches. Names are renamed so that the several binarySearch and linearSearch can all be linked.
+set(c Searching_algorithms)
+add_reference(linear_search_c C/${c}/LinearSearch.c linearSearch=linear_search_c_fn)
+add_reference(binary_search_c C/${c}/BinarySearch.c binarySearch=binary_search_c_fn)
+add_reference(jump_search_c C/${c}/JumpSearch.c jumpSearch=jump_search_c_fn)
+add_reference(order_agnostic_c C/${c}/OrderAgnosticBinarySearch.c orderAgnosticSearch=order_agnostic_c_fn)
+add_reference(recursive_search_c C/${c}/RecursiveSearch.c binarySearch=recursive_binary_c_fn
+              linearSearch=recursive_linear_c_fn)
+add_reference(divide_search_c C/Algorithms/DivideAndConquer/BinarySearch.c binarySearch=divide_binary_c_fn)
+add_reference(linear_search_cpp C++/${c}/LinearSearch.cpp linearSearch=linear_search_cpp_fn)
+add_reference(binary_search_cpp C++/${c}/BinarySearch.cpp binarySearch=binary_search_cpp_fn)
+add_reference(jump_search_cpp C++/${c}/JumpSearch.cpp jumpSearch=jump_search_cpp_fn)
+add_reference(order_agnostic_cpp C++/${c}/OrderAgnosticBinarySearch.cpp orderAgnosticSearch=order_agnostic_cpp_fn)
+add_reference(recursive_search_cpp C++/${c}/RecursiveSearch.cpp binarySearch=recursive_binary_cpp_fn
+              linearSearch=recursive_linear_cpp_fn)
+add_reference(divide_search_cpp C++/Algorithms/DivideAndConquer/BinarySearch.cpp
+              binarySearch=divide_binary_cpp_fn)
+
 find_package(Threads REQUIRED)
-add_executable(algoviz_tests sort_test.cpp player_test.cpp screen_test.cpp)
-target_link_libraries(algoviz_tests PRIVATE algoviz_lib ${refs} Threads::Threads GTest::gtest_main)
+add_executable(algoviz_tests sort_test.cpp search_test.cpp player_test.cpp screen_test.cpp)
+target_link_libraries(algoviz_tests PRIVATE algoviz_lib ${refs} Threads::Threads m GTest::gtest_main)
 target_compile_options(algoviz_tests PRIVATE ${ALGOVIZ_WARNINGS})
 target_compile_definitions(algoviz_tests PRIVATE ALGOVIZ_SOURCE_DIR="${dsa}")
 gtest_discover_tests(algoviz_tests)

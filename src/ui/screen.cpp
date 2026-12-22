@@ -166,8 +166,11 @@ Element Charts(const Player& player, const char* aux_name, int width, int rows) 
     if (player.IsSorted(i)) colour = theme::Sorted();
     if (i == player.Mark()) colour = theme::Mark();
     if (touched) colour = moving ? theme::Swap() : theme::Compare();
+    const bool found = i == player.Found();
+    if (found) colour = theme::Sorted();
     // shape as well as colour, for terminals and eyes without colour
-    const char* mark = touched               ? (moving ? "◆" : "▲")
+    const char* mark = found                 ? "✓"
+                       : touched             ? (moving ? "◆" : "▲")
                        : i == player.Mark()  ? "P"
                        : player.IsSorted(i)  ? "─"
                                              : " ";
@@ -195,6 +198,12 @@ const char* Place(int exp) { return exp == 1 ? "ones " : exp == 10 ? "tens " : "
 std::string Caption(const Player& player, const Animation& animation) {
   const Step* step = player.Current();
   if (!step) return "Press space to play, or → for one step.";
+  if (player.Target() != kEmpty && player.Position() == player.Total()) {  // a finished search
+    const std::string target = std::to_string(player.Target());
+    return player.Found() >= 0
+               ? "Found " + target + " at position " + std::to_string(player.Found() + 1) + "."
+               : target + " is not in the array.";
+  }
   if (player.Position() == player.Total()) return "Done: the array is sorted.";
   const auto& v = player.Values();
   const auto at = [&](int i) { return std::to_string(v[i]); };
@@ -231,6 +240,11 @@ std::string Caption(const Player& player, const Animation& animation) {
     case Op::Take:
       return "Copy " + std::to_string(step->value) + " back to position " +
              std::to_string(step->i + 1) + ".";
+    case Op::Target:
+      return "Looking for " + std::to_string(step->value) + ".";
+    case Op::Found:
+      return step->i >= 0 ? "Found it at position " + std::to_string(step->i + 1) + "."
+                          : "It is not in the array.";
   }
   return "";
 }
@@ -239,8 +253,10 @@ Element AnimationPage(const View& view, int width, int height) {
   const Entry& entry = view.catalog[view.open];
   const Player& p = view.player;
   // height - footer(1) - info panel(5) - bars border(2) - marker(1)
+  const std::string looking =
+      p.Target() == kEmpty ? "" : " · looking for " + std::to_string(p.Target());
   Element bars = Panel("² " + entry.name + " · n=" + std::to_string(p.Values().size()) + " · " +
-                           std::string(Name(view.input)),
+                           std::string(Name(view.input)) + looking,
                        theme::Accent(), Charts(p, entry.animation->aux, width - 2, height - 9)) |
                  flex;
   Element status = hbox({
@@ -249,11 +265,12 @@ Element AnimationPage(const View& view, int width, int height) {
       filler(),
       text(std::to_string(p.Speed()) + " steps/s "),
   });
-  Element counts = hbox({
-      text(" compares " + std::to_string(p.Compares())) | color(theme::Compare()),
-      text("  swaps " + std::to_string(p.Swaps())) | color(theme::Swap()),
-      text("  writes " + std::to_string(p.Writes())) | color(theme::Mark()),
-  });
+  Elements tally{text(" compares " + std::to_string(p.Compares())) | color(theme::Compare())};
+  if (p.Target() == kEmpty) {  // a search only looks, so there is nothing to move or write
+    tally.push_back(text("  swaps " + std::to_string(p.Swaps())) | color(theme::Swap()));
+    tally.push_back(text("  writes " + std::to_string(p.Writes())) | color(theme::Mark()));
+  }
+  Element counts = hbox(std::move(tally));
   Element info = Panel(std::string("³ ") + entry.animation->big_o + " · " + entry.animation->traits,
                        theme::InfoBox(),
                        vbox({text(" " + Caption(p, *entry.animation)), status, counts}));
