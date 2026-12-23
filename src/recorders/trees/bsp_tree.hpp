@@ -9,7 +9,8 @@
 // sorted into a binary space partitioning tree, then painted back to front from two places.
 namespace algoviz {
 
-// A wall from (x1, y1) to (x2, y2), level or upright. Its front is on its left.
+// A wall from (x1, y1) to (x2, y2) on the 8 by 8 map (0 to 7 each way), level or upright, its two
+// ends apart. Its front is on its left.
 struct BspWall {
   int x1 = 0, y1 = 0, x2 = 0, y2 = 0;
   char name = 'A';
@@ -21,6 +22,13 @@ struct BspScript {
   std::vector<std::pair<int, int>> views = {};
 };
 BspScript MakeBspScript(const std::vector<int>& input);
+// How many pieces build() makes of these walls (a wall cut in two is two), and how many leaves wide
+// its tree is drawn, an empty side under a splitter taking a place too.
+struct BspSize {
+  int pieces = 0;
+  int places = 0;
+};
+BspSize SizeOf(const std::vector<BspWall>& walls);
 // `printed` receives the tree as "(splitter front back)", with "-" for NULL and each splitter in
 // backToFront()'s format, then for each view a header and what backToFront() prints.
 Trace FilmBsp(const BspScript& script, std::string* printed = nullptr);

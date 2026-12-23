@@ -2,12 +2,14 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <random>
 #include <sstream>
 #include <string>
 #include <vector>
 
 #include "capture.hpp"
 #include "core/input.hpp"
+#include "fits.hpp"
 #include "recorders/trees/bsp_tree.hpp"
 
 // Your BSP tree file, renamed so it can be linked (see tests/CMakeLists.txt).
@@ -44,11 +46,7 @@ std::string Shape(const CBspNode* node) {
   return "(" + std::string(line) + " " + Shape(node->front) + " " + Shape(node->back) + ")";
 }
 
-TEST(BspTree, MatchesYourCode) {
-  for (const auto& input : Inputs()) {
-    const BspScript script = MakeBspScript(input);
-    std::string ours;
-    FilmBsp(script, &ours);
+std::string Theirs(const BspScript& script) {
     std::vector<CSegment> segs;
     for (const BspWall& w : script.walls) segs.push_back({double(w.x1), double(w.y1), double(w.x2), double(w.y2), w.name});
     CBspNode* root = bsp_build(segs.data(), static_cast<int>(segs.size()));
@@ -58,7 +56,39 @@ TEST(BspTree, MatchesYourCode) {
       theirs += Captured([&] { bsp_backToFront(root, x, y); });
     }
     bsp_freeTree(root);
-    EXPECT_EQ(ours, theirs);
+    return theirs;
+}
+
+TEST(BspTree, MatchesYourCode) {
+  for (const auto& input : Inputs()) {
+    const BspScript script = MakeBspScript(input);
+    std::string ours;
+    FilmBsp(script, &ours);
+    EXPECT_EQ(ours, Theirs(script));
+  }
+}
+
+// Your own walls: anywhere on the map, touching, crossing, lying on one line or on top of each
+// other; viewers anywhere, on a wall's line or on a wall too.
+TEST(BspTree, MatchesYourCodeOnAnyWalls) {
+  std::mt19937 rng(51);
+  const auto pick = [&](int below) { return static_cast<int>(rng() % static_cast<unsigned>(below)); };
+  for (int round = 0; round < 400; ++round) {
+    BspScript script;
+    for (int k = 1 + pick(7); k > 0; --k) {
+      BspWall w;
+      w.x1 = pick(8), w.y1 = pick(8);
+      do {
+        w.x2 = pick(2) ? w.x1 : pick(8);
+        w.y2 = w.x2 == w.x1 ? pick(8) : w.y1;
+      } while (w.x2 == w.x1 && w.y2 == w.y1);
+      w.name = static_cast<char>('A' + script.walls.size());
+      script.walls.push_back(w);
+    }
+    for (int k = 1 + pick(3); k > 0; --k) script.views.emplace_back(pick(8), pick(8));
+    std::string ours;
+    EXPECT_EQ(BadCaption(FilmBsp(script, &ours)), "") << "round " << round;
+    EXPECT_EQ(ours, Theirs(script)) << "round " << round;
   }
 }
 

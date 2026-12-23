@@ -119,6 +119,14 @@ std::string Ordinal(int k) { return S(k) + (k == 1 ? "st" : k == 2 ? "nd" : k ==
 
 }  // namespace
 
+BspSize SizeOf(const std::vector<BspWall>& walls) {
+  std::vector<Piece> pieces = PiecesOf(walls);
+  std::vector<int> ids(walls.size());
+  for (std::size_t k = 0; k < ids.size(); ++k) ids[k] = static_cast<int>(k);
+  const Growth grown = Grow(pieces, ids);
+  return {grown.pieces, grown.places};
+}
+
 BspScript MakeBspScript(const std::vector<int>& input) {
   auto rng = Seeded(input);
   const auto n = static_cast<std::size_t>(Sized(input, 3, 5));
@@ -316,7 +324,9 @@ Trace FilmBsp(const BspScript& script, std::string* printed) {
     };
     walk(walk, tree.root);
     settle();
-    picture((v + 1 == script.views.size() ? "Done: from " : "From ") + at + ": " + order + ", far to near.");
+    const std::string from = (v + 1 == script.views.size() ? "Done: from " : "From ") + at + ": ";
+    const std::string said = from + order + ", far to near.";
+    picture(said.size() <= 49 ? said : from + S(count) + " pieces, far to near.");
   }
   return film.Take();
 }
