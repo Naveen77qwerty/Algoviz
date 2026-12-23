@@ -7,6 +7,7 @@
 #include <map>
 
 #include "recorders/backtracking/backtracking.hpp"
+#include "recorders/branch_bound/branch_bound.hpp"
 #include "recorders/dp/dp.hpp"
 #include "recorders/graphs/disjoint_set.hpp"
 #include "recorders/graphs/representations.hpp"
@@ -124,6 +125,15 @@ const std::map<std::string, Animation>& Animations() {
       {"Algorithms/Backtracking/NQueens", Picture("O(n!)", "a queen per row, first safe column", RecordNQueens)},
       {"Algorithms/Backtracking/NQueensBitmask", Picture("O(n!)", "counts them all with bit masks", RecordNQueensBitmask)},
       {"Algorithms/Backtracking/SudokuSolver", Picture("O(9ᵏ), k blanks", "first digit that fits", RecordSudoku)},
+      {"Algorithms/BranchAndBound/AStar", Picture("O(cells²)", "smallest g + h opens first", RecordAStar)},
+      {"Algorithms/BranchAndBound/JobAssignmentProblem",
+       Picture("O(n!) worst", "cheapest bound expands first", RecordJobAssignment)},
+      {"Algorithms/BranchAndBound/KnapsackBranchAndBound",
+       Picture("O(2ⁿ) worst", "drop what cannot beat the best", RecordKnapsackBranchAndBound)},
+      {"Algorithms/BranchAndBound/NQueensBranchAndBound",
+       Picture("O(n!)", "used flags: three lookups a check", RecordNQueensBranchAndBound)},
+      {"Algorithms/BranchAndBound/TravelingSalesmanProblem",
+       Picture("O(n!) worst", "cut tours that cannot win", RecordTravelingSalesman)},
       {"Algorithms/Greedy/ActivitySelection",
        Picture("O(n log n)", "earliest finish first", RecordActivitySelection)},
       {"Algorithms/Greedy/CoinChange", Picture("O(n log n + coins)", "biggest coin that fits", RecordGreedyCoinChange)},

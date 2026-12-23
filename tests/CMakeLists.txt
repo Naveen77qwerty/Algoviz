@@ -193,12 +193,23 @@ add_renamed(nqueens_c ${b}/NQueens.c nq isSafe solveNQueens printSolution)
 add_renamed(nqueens_bitmask_c ${b}/NQueensBitmask.c nqb solve)
 add_renamed(sudoku_c ${b}/SudokuSolver.c sud isSafe solveSudoku printGrid)
 
+# Branch and bound.
+set(bb C/Algorithms/BranchAndBound)
+add_renamed(astar_c ${bb}/AStar.c astar heuristic isValid printPath aStar)
+add_renamed(job_assignment_c ${bb}/JobAssignmentProblem.c job calculateCost newNode jobAssignment)
+add_renamed(knapsack_bb_c ${bb}/KnapsackBranchAndBound.c kbb items n sortItems bound knapsack)
+add_renamed(nqueens_bb_c ${bb}/NQueensBranchAndBound.c nqbb board colUsed diag1Used diag2Used solveNQueens
+            printSolution)
+add_renamed(tsp_c ${bb}/TravelingSalesmanProblem.c tsp finalRes finalPath visited firstMin secondMin copyToFinal
+            tspRec tsp)
+
 add_executable(algoviz_tests sort_test.cpp search_test.cpp player_test.cpp screen_test.cpp
                structure_test.cpp scene_test.cpp
                string_test.cpp picture_test.cpp
                matrix_search_test.cpp dp_test.cpp traversal_test.cpp
                representation_test.cpp disjoint_set_test.cpp
-               greedy_test.cpp backtracking_test.cpp)
+               greedy_test.cpp backtracking_test.cpp
+               branch_bound_test.cpp)
 target_link_libraries(algoviz_tests PRIVATE algoviz_lib ${refs} pq_cpp Threads::Threads m
                       GTest::gtest_main)
 target_compile_options(algoviz_tests PRIVATE ${ALGOVIZ_WARNINGS})
