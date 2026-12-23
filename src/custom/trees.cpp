@@ -7,6 +7,7 @@
 #include "ui/canvas.hpp"
 #include "custom/registry.hpp"
 #include "recorders/hashing/hashes.hpp"
+#include "recorders/trees/bsp_tree.hpp"
 #include "recorders/trees/multiway_trees.hpp"
 #include "recorders/trees/range_trees.hpp"
 #include "recorders/trees/search_trees.hpp"
@@ -695,6 +696,85 @@ Outcome RunMerkle(const std::string& text) {
   return f.Run(std::move(trace));
 }
 
+// ---- BSP tree: walls on a map, then where they are looked at from ----
+
+constexpr int kSide = 8;         // the map, 0 to 7 each way
+constexpr int kMostWalls = 10;   // A to J
+constexpr int kMostPlaces = 7;   // a tree 8 leaves wide no longer stands beside the map
+const char* kOnTheMap = "the map is 8 by 8, 0 to 7 each way (BSPTree.c itself takes any coordinates)";
+
+std::string Point(int x, int y) { return "(" + std::to_string(x) + "," + std::to_string(y) + ")"; }
+
+std::string BspText(const std::vector<int>& input) {
+  const BspScript s = MakeBspScript(input);
+  std::string walls = "walls:", views = "views:";
+  for (const BspWall& w : s.walls)
+    walls += (walls == "walls:" ? " " : "\n       ") + Join({w.x1, w.y1, w.x2, w.y2});
+  for (const auto& [x, y] : s.views) views += (views == "views:" ? " " : ", ") + Join({x, y});
+  return walls + "\n" + views;
+}
+
+Outcome RunBsp(const std::string& text) {
+  Form f(text, {{"walls", "x1 y1 x2 y2 for each wall, in the order build() takes them"},
+                {"views", "x y for each place backToFront() is called from"}});
+  const auto numbers = f.Ints("walls", 0, kSide - 1, kOnTheMap, 1, 4 * kMostWalls, "10 walls, A to J, are plenty");
+  const auto places = f.Ints("views", 0, kSide - 1, kOnTheMap, 1, 6, "three places to look from are plenty");
+  if (!numbers || !places) return f.Refused();
+  const int line = LineOf(f, "walls"), view_line = LineOf(f, "views");
+  if (numbers->size() % 4 != 0)
+    f.Refuse(line, "`walls` has " + std::to_string(numbers->size()) + " numbers; each wall takes 4: x1 y1 x2 y2.");
+  if (places->size() % 2 != 0)
+    f.Refuse(view_line, "`views` has " + std::to_string(places->size()) + " numbers; each place takes 2: x y.");
+  if (!f.Ok()) return f.Refused();
+  BspScript script;
+  for (std::size_t k = 0; k < numbers->size(); k += 4) {
+    const BspWall w{(*numbers)[k], (*numbers)[k + 1], (*numbers)[k + 2], (*numbers)[k + 3],
+                    static_cast<char>('A' + script.walls.size())};
+    const std::string name = std::string("Wall ") + w.name + " ";
+    if (w.x1 == w.x2 && w.y1 == w.y2)
+      f.Refuse(line, name + "starts and ends at " + Point(w.x1, w.y1) + ": a point has no line, so side() would be 0 "
+                     "everywhere and every wall would land in front of it.");
+    else if (w.x1 != w.x2 && w.y1 != w.y2)
+      f.Refuse(line, name + "from " + Point(w.x1, w.y1) + " to " + Point(w.x2, w.y2) + " is slanted; the map draws "
+                     "walls along its rows and columns. (BSPTree.c itself takes walls at any angle.)");
+    script.walls.push_back(w);
+  }
+  for (std::size_t k = 0; k < places->size(); k += 2) script.views.emplace_back((*places)[k], (*places)[k + 1]);
+  if (!f.Ok()) return f.Refused();
+  const BspSize size = SizeOf(script.walls);
+  if (size.places > kMostPlaces) {
+    f.Refuse(line, "These walls make a tree " + std::to_string(size.places) + " leaves wide (an empty side under a "
+                   "splitter takes a place too); 7 stand beside the map. Put first a wall that splits the rest "
+                   "evenly, or use fewer.");
+    return f.Refused();
+  }
+  // a wall on another's line, the earlier one being the splitter it meets first
+  const auto on_line = [](const BspWall& a, int x, int y) {
+    return (a.x2 - a.x1) * (y - a.y1) - (a.y2 - a.y1) * (x - a.x1) == 0;
+  };
+  for (std::size_t a = 0; a < script.walls.size(); ++a)
+    for (std::size_t b = a + 1; b < script.walls.size(); ++b) {
+      const BspWall &wa = script.walls[a], &wb = script.walls[b];
+      if (on_line(wa, wb.x1, wb.y1) && on_line(wa, wb.x2, wb.y2)) {
+        f.Note(line, std::string(1, wb.name) + " lies on " + wa.name + "'s line. build() sends a piece on the "
+                     "splitter's line to the front, as side() is 0 for both its ends.");
+        a = b = script.walls.size();
+      }
+    }
+  if (size.pieces == static_cast<int>(script.walls.size()) && script.walls.size() > 1)
+    f.Note(line, "No wall crosses the line of one split before it, so nothing is cut: " +
+                     std::to_string(size.pieces) + " walls, " + std::to_string(size.pieces) + " pieces.");
+  for (const auto& [x, y] : script.views) {
+    const auto wall = std::ranges::find_if(script.walls, [&](const BspWall& w) { return on_line(w, x, y); });
+    if (wall != script.walls.end()) {
+      f.Note(view_line, "The view at " + Point(x, y) + " is on " + wall->name + "'s line: side() is 0 there, which "
+                        "backToFront() counts as in front.");
+      break;
+    }
+  }
+  return f.Run(FilmBsp(script));
+}
+
 }  // namespace
 
 void AddTrees(Customs& all) {
@@ -796,6 +876,16 @@ void AddTrees(Customs& all) {
        {"forge the real block", "blocks: tx-a tx-b tx-c\nprove: 1\nforge: tx-b\ntamper: 2 tx-c"},
        {"the most: 10 blocks", "blocks: b0 b1 b2 b3 b4 b5 b6 b7 b8 b9\nprove: 9\nforge: b10\ntamper: 4 B4"},
        {"prove block 5 of 3 (refused)", "blocks: a b c\nprove: 5\nforge: x\ntamper: 0 y"}}};
+  all[t + "BSPTree"] = {
+      "walls: x1 y1 x2 y2 each, level or upright, 0 to 7; views: x y each",
+      BspText, RunBsp,
+      {{"a wall cut in two", "walls: 0 3 7 3\n       2 5 6 5\n       1 1 5 1\n       4 0 4 6\nviews: 4 7, 2 0"},
+       {"nothing is cut", "walls: 0 0 0 7\n       3 0 3 7\n       6 0 6 7\nviews: 7 3"},
+       {"walls on one line", "walls: 0 2 3 2\n       5 2 7 2\n       2 4 2 7\nviews: 1 6, 6 0"},
+       {"the view on a wall's line", "walls: 0 4 7 4\n       3 0 3 3\nviews: 5 4"},
+       {"the most: a tree 7 wide", "walls: 0 3 7 3\n       3 0 3 7\n       0 5 7 5\n       0 1 7 1\n"
+                                   "       5 0 5 7\nviews: 6 6, 1 2"},
+       {"a slanted wall (refused)", "walls: 0 0 3 3\nviews: 5 5"}}};
   all[t + "Rope"] = {
       "pieces: 1 to 4, quoted if they have spaces; char: i; insert: place \"text\"; erase: place length",
       RopeText, RunRope,
