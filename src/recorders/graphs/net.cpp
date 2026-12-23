@@ -52,7 +52,7 @@ Net MakeNet(std::mt19937& rng, int n, const NetShape& shape) {
     const auto [r, c] = grid[static_cast<std::size_t>(k)];
     if (at(r, c + 1) >= 0) near.emplace_back(k, at(r, c + 1));
     if (at(r + 1, c) >= 0) near.emplace_back(k, at(r + 1, c));
-    if (at(r + 1, c + 1) >= 0 && rng() % 2) {
+    if (shape.diagonals && at(r + 1, c + 1) >= 0 && rng() % 2) {
       if (rng() % 2) near.emplace_back(k, at(r + 1, c + 1));
       else near.emplace_back(at(r, c + 1), at(r + 1, c));
     }

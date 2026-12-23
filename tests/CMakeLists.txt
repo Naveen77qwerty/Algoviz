@@ -135,10 +135,34 @@ add_reference(boyer_moore_cpp C++/${s}/BoyerMoore.cpp boyerMoore=boyer_moore_cpp
 add_reference(rabin_karp_cpp C++/${s}/RabinKarp.cpp rabinKarp=rabin_karp_cpp)
 
 find_package(Threads REQUIRED)
+# Graph and tree traversals. Every file has its own addEdge, adj, V and so on, so each gets a prefix.
+set(t C/Algorithms/Traversal)
+add_renamed(bfs_c ${t}/BFS.c bfs addEdge BFS createAdjNode createGraph dequeue display enqueue initQueue
+            isQueueEmpty)
+add_renamed(dfs_c ${t}/DFS.c dfs addEdge createAdjNode createGraph DFS DFSUtil display)
+add_renamed(iterative_dfs_c ${t}/IterativeDFS.c idfs addEdge createAdjNode createGraph DFS display)
+add_renamed(bipartite_c ${t}/BipartiteCheck.c bip addEdge adj color isBipartite V)
+add_renamed(directed_cycle_c ${t}/DirectedCycleDetection.c dcyc addEdge adj color hasCycle hasCycleFrom V)
+add_renamed(undirected_cycle_c ${t}/UndirectedCycleDetection.c ucyc addEdge adj bfsCycle dfsCycle hasCycleBFS
+            hasCycleDFS V visited)
+add_renamed(kosaraju_c ${t}/Kosaraju.c kos addEdge adj collect fillOrder order orderCount V visited)
+add_renamed(tarjan_c ${t}/Tarjan.c tar addEdge adj dfs disc low onStack sccCount stack timer top V)
+add_renamed(topological_c ${t}/TopologicalSort.c topo addEdge createAdjNode createGraph dequeue enqueue
+            initQueue isQueueEmpty topologicalSort)
+add_renamed(topological_dfs_c ${t}/TopologicalSortDFS.c topod addEdge createAdjNode createGraph topologicalSort
+            topologicalSortUtil)
+add_renamed(recursive_tree_c ${t}/RecursiveBinaryTreeTraversal.c rtree createNode freeTree inOrder
+            levelOrderRecursive postOrder preOrder printCurrentLevel treeHeight)
+add_renamed(iterative_tree_c ${t}/IterativeBinaryTreeTraversal.c itree createNode createQueue createStack
+            dequeue enqueue freeQueue freeStack freeTree inOrderIterative isQueueEmpty isStackEmpty
+            levelOrderIterative morrisInOrder morrisPreOrder peek pop postOrderIterativeOneStack
+            postOrderIterativeTwoStacks preOrderIterative push)
+add_renamed(morris_c ${t}/MorrisTraversal.c morris freeTree morrisInorder morrisPreorder newNode)
+
 add_executable(algoviz_tests sort_test.cpp search_test.cpp player_test.cpp screen_test.cpp
                structure_test.cpp scene_test.cpp
                string_test.cpp picture_test.cpp
-               matrix_search_test.cpp dp_test.cpp)
+               matrix_search_test.cpp dp_test.cpp traversal_test.cpp)
 target_link_libraries(algoviz_tests PRIVATE algoviz_lib ${refs} pq_cpp Threads::Threads m
                       GTest::gtest_main)
 target_compile_options(algoviz_tests PRIVATE ${ALGOVIZ_WARNINGS})

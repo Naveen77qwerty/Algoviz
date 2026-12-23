@@ -7,6 +7,8 @@
 #include <map>
 
 #include "recorders/dp/dp.hpp"
+#include "recorders/graphs/traversal.hpp"
+#include "recorders/graphs/tree_walks.hpp"
 #include "recorders/searching/matrix_search.hpp"
 #include "recorders/searching/searches.hpp"
 #include "recorders/sorting/sorts.hpp"
@@ -102,6 +104,24 @@ const std::map<std::string, Animation>& Animations() {
        Picture("O(n³)", "top-down with a memo", RecordMatrixChainVariants)},
       {"Algorithms/DP/BellmanFord", Picture("O(V · E)", "negative weights allowed", RecordBellmanFord)},
       {"Algorithms/DP/FloydWarshall", Picture("O(V³)", "every pair, one node at a time", RecordFloydWarshall)},
+      {"Algorithms/Traversal/BFS", Picture("O(V + E)", "a queue: nearest first", RecordBfs)},
+      {"Algorithms/Traversal/DFS", Picture("O(V + E)", "recursive: deepest first", RecordDfs)},
+      {"Algorithms/Traversal/IterativeDFS", Picture("O(V + E)", "a stack instead of recursion", RecordIterativeDfs)},
+      {"Algorithms/Traversal/BipartiteCheck", Picture("O(V²)", "two colours, breadth first", RecordBipartite)},
+      {"Algorithms/Traversal/DirectedCycleDetection",
+       Picture("O(V²)", "white, gray and black", RecordDirectedCycle)},
+      {"Algorithms/Traversal/UndirectedCycleDetection",
+       Picture("O(V²)", "DFS then BFS, with parents", RecordUndirectedCycle)},
+      {"Algorithms/Traversal/Kosaraju", Picture("O(V²)", "two passes, arcs turned round", RecordKosaraju)},
+      {"Algorithms/Traversal/Tarjan", Picture("O(V²)", "one pass, disc and low", RecordTarjan)},
+      {"Algorithms/Traversal/TopologicalSort", Picture("O(V + E)", "Kahn: arcs in drop to 0", RecordTopologicalSort)},
+      {"Algorithms/Traversal/TopologicalSortDFS",
+       Picture("O(V + E)", "finished nodes on a stack", RecordTopologicalSortDfs)},
+      {"Algorithms/Traversal/RecursiveBinaryTreeTraversal",
+       Picture("O(n)", "pre, in, post and level order", RecordRecursiveTraversals)},
+      {"Algorithms/Traversal/IterativeBinaryTreeTraversal",
+       Picture("O(n)", "stacks and a queue by hand", RecordIterativeTraversals)},
+      {"Algorithms/Traversal/MorrisTraversal", Picture("O(n), O(1) space", "threads, no stack", RecordMorrisTraversal)},
       {"Algorithms/Strings/KMP", Picture("O(n + m)", "never steps back in the text", RecordKmp)},
       {"Algorithms/Strings/BoyerMoore",
        Picture("O(n/m) to O(nm)", "compares right to left", RecordBoyerMoore)},

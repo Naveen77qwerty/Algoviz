@@ -36,6 +36,7 @@ struct NetShape {
   int heaviest = 9;
   int extra = 40;       // percent of the other near pairs that get an arc too
   bool acyclic = false; // directed: arcs only go forward in some order, so there is no cycle
+  bool diagonals = true; // without them a grid has no odd cycle, so it is bipartite
 };
 
 // `n` nodes on a grid, three rows at most. Arcs only join near neighbours, so lines seldom cross,
