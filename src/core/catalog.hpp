@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "core/step.hpp"
+#include "custom/custom.hpp"
 
 namespace algoviz {
 
@@ -28,6 +29,7 @@ struct Entry {
   std::filesystem::path c_file;
   std::filesystem::path cpp_file;
   const Animation* animation = nullptr;  // null: source only, for now
+  const Custom* custom = nullptr;        // null: only generated input
 };
 
 // Indices of the entries whose name or family contains `query`, ignoring case, spaces and

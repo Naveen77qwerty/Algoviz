@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -85,7 +86,8 @@ constexpr std::pair<const char*, const char*> kKeys[] = {
     {"space", "play / pause"},      {"← → a d", "back / next"},
     {"Home End", "start / end"},    {"r R", "new, restart"},
     {"+ -", "speed"},               {"[ ]", "bar count"},
-    {"i", "input type"},            {"esc", "back"},
+    {"i", "input type"},            {"e", "your own input"},
+    {"esc", "back"},
     {"/", "find"},              {"q", "quit"}};
 
 // btop style: keys right-aligned, a bar, then what they do.
@@ -547,7 +549,8 @@ Element AnimationPage(const View& view, int width, int height) {
                   : animation.shape == Shape::Tree  ? TreeView(p, width - 2, height - 8)
                   : bars                            ? Charts(p, animation.aux, width - 2, height - 9)
                                                     : Nodes(p, animation.shape, width - 2, height - 8);
-  Element bars_panel = Panel("² " + entry.name + size + " · " + std::string(Name(view.input)) + looking,
+  const std::string input = view.yours ? "yours" : std::string(Name(view.input));
+  Element bars_panel = Panel("² " + entry.name + size + " · " + input + looking,
                              theme::Accent(), std::move(chart)) |
                        flex;
   Element status = hbox({
@@ -572,7 +575,79 @@ Element AnimationPage(const View& view, int width, int height) {
   Element info = Panel(std::string("³ ") + animation.big_o + " · " + animation.traits,
                        theme::InfoBox(),
                        vbox({text(" " + Caption(p, animation)), status, counts}));
-  return vbox({bars_panel, info});
+  Element page = vbox({bars_panel, info});
+  if (view.notes.empty()) return page;
+  // what to notice about your input, over the first frame until a key is pressed
+  Elements lines;
+  for (const Lesson& note : view.notes)
+    lines.push_back(hbox({text(" ⚑ ") | color(theme::Compare()), paragraph(note.text) | flex}));
+  lines.push_back(text(" any key: carry on   e: change it") | color(theme::Dim()));
+  Element box = Panel("worth knowing", theme::Compare(), vbox(std::move(lines))) |
+                ftxui::size(WIDTH, EQUAL, std::min(48, width - 4)) | clear_under | center;
+  return dbox({page, box});
+}
+
+// The text, with line numbers, wrapped to the pane. Lines a lesson is about are numbered in red.
+Element TextArea(const EditView& edit, int room) {
+  std::set<int> marked;
+  for (const Lesson& lesson : edit.refused) marked.insert(lesson.line);
+  const auto& lines = edit.editor.Lines();
+  Elements rows;
+  for (int r = 0; r < static_cast<int>(lines.size()); ++r) {
+    const std::string& line = lines[r];
+    const int size = static_cast<int>(line.size());
+    const bool here = r == edit.editor.Row();
+    // the cursor may stand just after the last character, so it needs a cell of its own
+    const int pieces = std::max(1, (size + (here ? 1 : 0) + room - 1) / room);
+    for (int c = 0; c < pieces; ++c) {
+      const std::string number = c == 0 ? std::to_string(r + 1) : "";
+      Element gutter = text(std::string(3 - std::min<std::size_t>(3, number.size()), ' ') + number + " ") |
+                       color(marked.count(r + 1) ? theme::Swap() : theme::Dim());
+      const int from = c * room;
+      const std::string piece = from < size ? line.substr(from, room) : "";
+      const int column = edit.editor.Column();
+      if (!here || column / room != c) {
+        rows.push_back(hbox({gutter, text(piece)}));
+        continue;
+      }
+      const int at = column - from;
+      const std::string under = at < static_cast<int>(piece.size()) ? piece.substr(at, 1) : " ";
+      const std::string after = at + 1 < static_cast<int>(piece.size()) ? piece.substr(at + 1) : "";
+      rows.push_back(hbox({gutter, text(piece.substr(0, at)), text(under) | inverted, text(after)}) | focus);
+    }
+  }
+  return vbox(std::move(rows)) | yframe | flex;
+}
+
+// Why the last run was refused, else what to notice about the one running now.
+Element Lessons(const EditView& edit) {
+  constexpr std::size_t kShown = 3;  // the rest wait until these are fixed
+  const bool refused = !edit.refused.empty();
+  const auto& list = refused ? edit.refused : edit.notes;
+  Elements out;
+  for (std::size_t i = 0; i < list.size() && i < kShown; ++i) {
+    const std::string where = list[i].line > 0 ? "line " + std::to_string(list[i].line) + ": " : "";
+    out.push_back(hbox({text(refused ? " ✗ " : " ⚑ ") | color(refused ? theme::Swap() : theme::Compare()),
+                        paragraph(where + list[i].text) | flex}));
+  }
+  if (list.size() > kShown)
+    out.push_back(text(" and " + std::to_string(list.size() - kShown) + " more") | color(theme::Dim()));
+  if (list.empty())
+    out.push_back(hbox({text(" "), paragraph("ctrl+s runs it. If it cannot run, the reason shows here.") | flex}) |
+                  color(theme::Dim()));
+  return vbox(std::move(out));
+}
+
+Element EditPage(const View& view, int width) {
+  const Entry& entry = view.catalog[view.open];
+  const EditView& edit = *view.edit;
+  constexpr int kGutter = 4;
+  Elements top{hbox({text(" "), paragraph(entry.custom->help) | flex}) | color(theme::Dim())};
+  if (!edit.example.empty()) top.push_back(text(" example: " + edit.example) | color(theme::Accent()));
+  const int room = std::max(8, width - 2 - kGutter);
+  return Panel("² your input · " + entry.name, theme::Accent(),
+               vbox({vbox(std::move(top)), separator(), TextArea(edit, room), separator(), Lessons(edit)})) |
+         flex;
 }
 
 Element SourcePage(const View& view, int height) {
@@ -635,14 +710,21 @@ Element RenderScreen(const View& view, int width, int height, std::vector<Box>* 
       bar = {{{{"w s", "choose"}, {"enter", "open"}, {"tab", "code"}, {"/", "find"}}},
              {{{"?", "keys"}, {"esc", "home"}, {"q", "quit"}}}};
       break;
-    case Page::Animation:
+    case Page::Animation: {
       right = AnimationPage(view, pane, body);
+      std::vector<std::pair<const char*, const char*>> go{{"tab", "code"}, {"/", "find"}};
+      if (view.catalog[view.open].custom) go.insert(go.begin() + 1, {"e", "edit"});
       bar = {{{{"space", "play"}, {"a d", "step"}, {"r", "new"}},
               {{"+ -", "speed"},
                {"[ ]", view.catalog[view.open].animation->shape == Shape::Bars ? "bars" : "size"},
                {"i", "input"}}},
-             {{{"tab", "code"}, {"/", "find"}},
-              {{"esc", "back"}, {"?", "keys"}, {"q", "quit"}}}};
+             {go, {{"esc", "back"}, {"?", "keys"}, {"q", "quit"}}}};
+      break;
+    }
+    case Page::Edit:
+      right = EditPage(view, pane);
+      bar = {{{{"ctrl+s", "run"}, {"tab", "example"}}, {{"esc", "cancel"}}},
+             {{{"← → ↑ ↓", "move"}, {"enter", "new line"}}}};
       break;
     case Page::CSource:
     case Page::CppSource:

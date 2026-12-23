@@ -79,11 +79,21 @@ again opens the highlighted program. In the list, the highlighted program has a 
 | `+` `-` | faster or slower |
 | `[` `]` | a smaller or bigger input |
 | `i` | change the input type |
+| `e` | type your own input (see below) |
 | `?` | show the keys |
 | `esc` | go back |
 | `q` or `Q` | quit |
 
 With the mouse, click a program to open it and use the wheel to move through the list or the code.
+
+### Your own input
+
+`e` opens the problem on screen as text, such as `values: 5 3 8 1`, to change as you like.
+`ctrl+s` runs it, `tab` puts in the next example (sorted, reversed, all the same, and inputs that
+are refused on purpose), and `esc` goes back. Text that cannot run is refused with its line and
+the reason, such as a bar too tall to draw. Text that runs but defeats the algorithm runs anyway,
+with a note on what to watch: sorted input for quick sort is its worst case. `r`, `[` `]` and `i`
+go back to generated input.
 
 ## Tests
 

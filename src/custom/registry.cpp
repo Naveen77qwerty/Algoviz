@@ -1,0 +1,15 @@
+#include "custom/registry.hpp"
+
+namespace algoviz {
+
+const Custom* CustomFor(const std::string& path) {
+  static const Customs all = [] {
+    Customs made;
+    AddSorting(made);
+    return made;
+  }();
+  const auto found = all.find(path);
+  return found == all.end() ? nullptr : &found->second;
+}
+
+}  // namespace algoviz

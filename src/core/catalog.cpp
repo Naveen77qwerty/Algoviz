@@ -6,6 +6,7 @@
 #include <tuple>
 #include <map>
 
+#include "custom/registry.hpp"
 #include "recorders/backtracking/backtracking.hpp"
 #include "recorders/branch_bound/branch_bound.hpp"
 #include "recorders/divide/divide.hpp"
@@ -291,6 +292,7 @@ std::vector<Entry> LoadCatalog(const fs::path& root) {
     entry.cpp_file += ".cpp";
     const auto found = Animations().find(relative.generic_string());
     if (found != Animations().end()) entry.animation = &found->second;
+    if (entry.animation) entry.custom = CustomFor(relative.generic_string());
     entries.push_back(std::move(entry));
   }
   // Sorting first (it is animated), then the rest by family and name.

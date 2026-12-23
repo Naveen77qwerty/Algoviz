@@ -22,6 +22,7 @@ enum class Tone : unsigned char {
 struct Cell {
   std::string text = {};
   Tone tone = Tone::Plain;
+  bool operator==(const Cell&) const = default;
 };
 
 // A table: a DP table, a board, a matrix, or arrays and strings lined up by index.
@@ -31,6 +32,7 @@ struct GridPanel {
   std::vector<std::string> rows = {};         // names left of the rows; may be empty
   std::vector<std::vector<Cell>> cells = {};  // [row][column]; a row may be shorter than the others
   int box = 0;                           // a line between every `box` rows and columns (sudoku)
+  bool operator==(const GridPanel&) const = default;
 };
 
 // A graph with its nodes at fixed places. x and y run from 0 to 100, y downwards.
@@ -40,17 +42,20 @@ struct GraphPanel {
     int x = 0;
     int y = 0;
     Tone tone = Tone::Plain;
+    bool operator==(const Node&) const = default;
   };
   struct Edge {
     int from = 0;
     int to = 0;
     std::string label = {};  // a weight; may be empty
     Tone tone = Tone::Plain;
+    bool operator==(const Edge&) const = default;
   };
   std::string title = {};
   std::vector<Node> nodes = {};
   std::vector<Edge> edges = {};
   bool directed = false;
+  bool operator==(const GraphPanel&) const = default;
 };
 
 // A tree with any number of children. A child of -1 keeps its place empty, so a binary tree's
@@ -60,10 +65,12 @@ struct TreePanel {
     std::string label = {};
     Tone tone = Tone::Plain;
     std::vector<int> children = {};
+    bool operator==(const Node&) const = default;
   };
   std::string title = {};
   std::vector<Node> nodes = {};
   int root = -1;
+  bool operator==(const TreePanel&) const = default;
 };
 
 // A linked list as boxed nodes, with the names of the pointers to a node above it.
@@ -72,11 +79,13 @@ struct ListPanel {
     std::string label = {};
     Tone tone = Tone::Plain;
     std::string names = {};  // "head", "slow/fast"; may be empty
+    bool operator==(const Node&) const = default;
   };
   std::string title = {};
   std::vector<Node> nodes = {};
   std::string link = "─▶";  // two cells between two nodes; "◀▶" for a doubly linked list
   int back = -1;            // the last node points back to this one: 0 for a ring; -1 for NULL
+  bool operator==(const ListPanel&) const = default;
 };
 
 using Panel = std::variant<GridPanel, GraphPanel, TreePanel, ListPanel>;
@@ -85,6 +94,7 @@ struct Scene {
   std::vector<Panel> panels = {};
   std::string caption = {};  // what just happened, in one line
   std::string tally = {};    // counts so far, such as "compares 4  writes 2"
+  bool operator==(const Scene&) const = default;
 };
 
 }  // namespace algoviz

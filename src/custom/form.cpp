@@ -1,0 +1,197 @@
+#include "custom/form.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <climits>
+#include <sstream>
+
+namespace algoviz {
+namespace {
+
+constexpr std::size_t kLongest = 4000;  // characters; far more than any program here can show
+
+std::string Trim(const std::string& s) {
+  const auto first = s.find_first_not_of(" \t\r");
+  if (first == std::string::npos) return "";
+  return s.substr(first, s.find_last_not_of(" \t\r") - first + 1);
+}
+
+std::string Lower(std::string s) {
+  for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+  return s;
+}
+
+// "values" from "values: 5 3", if the line starts with a word and a colon.
+std::optional<std::string> KeyOf(const std::string& line, std::size_t* after) {
+  std::size_t i = line.find_first_not_of(" \t");
+  if (i == std::string::npos || !(std::isalpha(static_cast<unsigned char>(line[i])) || line[i] == '_'))
+    return std::nullopt;
+  const std::size_t start = i;
+  while (i < line.size() && (std::isalnum(static_cast<unsigned char>(line[i])) || line[i] == '_')) ++i;
+  const std::size_t end = i;
+  while (i < line.size() && (line[i] == ' ' || line[i] == '\t')) ++i;
+  if (i >= line.size() || line[i] != ':') return std::nullopt;
+  *after = i + 1;
+  return Lower(line.substr(start, end - start));
+}
+
+std::string Shown(const std::string& token) {  // a long token is cut, so a lesson stays short
+  return token.size() <= 12 ? token : token.substr(0, 10) + "..";
+}
+
+}  // namespace
+
+Form::Form(const std::string& text, std::vector<Key> keys) : keys_(std::move(keys)) {
+  if (text.size() > kLongest) {
+    Refuse(0, "That is " + std::to_string(text.size()) + " characters; nothing here can show more than " +
+                  std::to_string(kLongest) + ".");
+    return;
+  }
+  std::istringstream in(text);
+  std::string raw;
+  int number = 0;
+  Field* current = nullptr;
+  bool skipping = false;  // the lines after a key that was refused, or a line with no key, say nothing more
+  while (std::getline(in, raw)) {
+    ++number;
+    const auto hash = raw.find('#');
+    std::string line = hash == std::string::npos ? raw : raw.substr(0, hash);
+    for (char& c : line)
+      if (c == '\t') c = ' ';
+    std::size_t after = 0;
+    if (const auto key = KeyOf(line, &after)) {
+      const auto known = std::find_if(keys_.begin(), keys_.end(), [&](const Key& k) { return *key == k.name; });
+      if (known == keys_.end()) {
+        std::string names;
+        for (const Key& k : keys_) names += (names.empty() ? "" : ", ") + std::string(k.name);
+        Refuse(number, "`" + Shown(*key) + "` is not something this program reads. It reads: " + names + ".");
+        current = nullptr;
+        skipping = true;
+        continue;
+      }
+      if (const Field* before = Find(key->c_str())) {
+        Refuse(number, "`" + *key + "` was already given on line " + std::to_string(before->line) +
+                           ". Keep one of them.");
+        current = nullptr;
+        skipping = true;
+        continue;
+      }
+      fields_.push_back({*key, number, {}, {}});
+      current = &fields_.back();
+      skipping = false;
+      line = line.substr(after);
+    } else if (Trim(line).empty()) {
+      continue;
+    } else if (!current) {
+      if (!skipping) {
+        const std::string hint = keys_.empty() ? "values" : std::string(keys_.front().name);
+        Refuse(number, "`" + Shown(Trim(line)) + "` has no name in front. Start the line with one, like `" +
+                           hint + ": " + Shown(Trim(line)) + "`.");
+      }
+      skipping = true;
+      continue;
+    }
+    const std::string kept = Trim(line);
+    if (kept.empty()) continue;
+    current->lines.push_back({number, kept});
+    std::string word;
+    for (char c : kept + " ") {
+      if (c == ' ' || c == ',') {
+        if (!word.empty()) current->tokens.push_back({word, number});
+        word.clear();
+      } else {
+        word += c;
+      }
+    }
+  }
+}
+
+const Form::Field* Form::Find(const char* key) const {
+  for (const Field& f : fields_)
+    if (f.key == key) return &f;
+  return nullptr;
+}
+
+const Form::Field* Form::Need(const char* key) {
+  if (const Field* f = Find(key)) return f;
+  const auto known = std::find_if(keys_.begin(), keys_.end(), [&](const Key& k) { return std::string(k.name) == key; });
+  Refuse(0, "Add a line `" + std::string(key) + ": ...` with " +
+                (known == keys_.end() ? std::string("its values") : std::string(known->holds)) + ".");
+  return nullptr;
+}
+
+std::optional<int> Form::Number(const Token& token, int lo, int hi, const std::string& why) {
+  const std::string& t = token.text;
+  std::size_t i = (t[0] == '-' || t[0] == '+') ? 1 : 0;
+  const bool digits = i < t.size() && std::all_of(t.begin() + static_cast<long>(i), t.end(),
+                                                  [](char c) { return std::isdigit(static_cast<unsigned char>(c)); });
+  if (!digits) {
+    const bool decimal = t.find('.') != std::string::npos &&
+                         std::any_of(t.begin(), t.end(), [](char c) { return std::isdigit(static_cast<unsigned char>(c)); });
+    Refuse(token.line, decimal ? "`" + Shown(t) + "` is not a whole number. Only whole numbers are used here."
+                               : "`" + Shown(t) + "` is not a number.");
+    return std::nullopt;
+  }
+  long long value = 0;
+  for (; i < t.size(); ++i) {
+    value = value * 10 + (t[i] - '0');
+    if (value > INT_MAX) break;
+  }
+  if (t[0] == '-') value = -value;
+  if (value < lo || value > hi) {
+    Refuse(token.line, Shown(t) + " is not between " + std::to_string(lo) + " and " + std::to_string(hi) + ": " +
+                           why + ".");
+    return std::nullopt;
+  }
+  return static_cast<int>(value);
+}
+
+std::optional<int> Form::Int(const char* key, int lo, int hi, const std::string& why) {
+  const Field* f = Need(key);
+  if (!f) return std::nullopt;
+  if (f->tokens.size() != 1) {
+    Refuse(f->line, "`" + std::string(key) + "` takes one number, not " + std::to_string(f->tokens.size()) + ".");
+    return std::nullopt;
+  }
+  return Number(f->tokens[0], lo, hi, why);
+}
+
+std::optional<std::vector<int>> Form::Ints(const char* key, int lo, int hi, const std::string& why, int fewest,
+                                           int most, const std::string& why_count) {
+  const Field* f = Need(key);
+  if (!f) return std::nullopt;
+  const int count = static_cast<int>(f->tokens.size());
+  if (count < fewest || count > most) {
+    const std::string limit = count < fewest ? "at least " + std::to_string(fewest) : "at most " + std::to_string(most);
+    Refuse(f->line, std::to_string(count) + (count == 1 ? " value" : " values") + " given, " + limit + " needed: " +
+                        why_count + ".");
+    return std::nullopt;
+  }
+  std::vector<int> out;
+  bool all = true;
+  for (const Token& t : f->tokens) {
+    const auto v = Number(t, lo, hi, why);
+    if (v) out.push_back(*v);
+    all = all && v.has_value();
+  }
+  if (!all) return std::nullopt;
+  return out;
+}
+
+void Form::Refuse(int line, std::string text) { refused_.push_back({line, std::move(text)}); }
+void Form::Note(int line, std::string text) { notes_.push_back({line, std::move(text)}); }
+
+Outcome Form::Run(Trace trace) const {
+  if (!Ok()) return Refused();
+  return {std::move(trace), {}, notes_};
+}
+
+Outcome Form::Refused() const { return {std::nullopt, refused_, {}}; }
+
+std::string Join(const std::vector<int>& values) {
+  std::string out;
+  for (int v : values) out += (out.empty() ? "" : " ") + std::to_string(v);
+  return out;
+}
+
+}  // namespace algoviz

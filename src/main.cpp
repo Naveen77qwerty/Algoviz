@@ -36,10 +36,20 @@ int main() {
   std::vector<std::string> source;
   std::vector<Box> rows;
   std::random_device device;
+  std::vector<int> input;          // what the animation was made from
+  bool yours = false;              // it runs your text instead
+  std::string your_text;           // the text it runs
+  std::vector<Lesson> refused, notes;
+  bool notes_shown = false;        // the notes are over the first frame of a fresh run
+  Editor editor;
+  int example = -1;                // the example last put in the editor
 
   const auto reload = [&] {
-    if (catalog[open].animation)
-      player.Load(catalog[open].animation->record(MakeInput(kind, size, device())));
+    yours = false;
+    notes.clear();
+    if (!catalog[open].animation) return;
+    input = MakeInput(kind, size, device());
+    player.Load(catalog[open].animation->record(input));
   };
   const auto show = [&](Page next) {
     page = next;
@@ -67,12 +77,32 @@ int main() {
     const auto shown = Matches(catalog, query);
     if (!shown.empty()) selected = shown.front();
   };
+  const auto start_editing = [&] {  // the problem on screen, as text
+    const Custom& custom = *catalog[open].custom;
+    editor.Set(yours ? your_text : custom.text(input));
+    refused.clear();
+    example = -1;
+    show(Page::Edit);
+  };
+  const auto run_text = [&] {
+    Outcome outcome = catalog[open].custom->run(editor.Text());
+    refused = outcome.refused;
+    if (!outcome.trace) return;
+    player.Load(*outcome.trace);
+    yours = true;
+    your_text = editor.Text();
+    notes = outcome.notes;
+    notes_shown = !notes.empty();
+    show(Page::Animation);
+  };
 
   auto app = App::Fullscreen();
   auto component = Renderer([&] {
     const auto terminal = Terminal::Size();
-    return RenderScreen({catalog, selected, open, page, player, kind, source, scroll, help,
-                         searching, query},
+    const auto& examples = catalog[open].custom ? catalog[open].custom->examples : std::vector<Example>{};
+    const EditView edit{editor, refused, notes, example >= 0 ? examples[example].name : ""};
+    return RenderScreen({catalog, selected, open, page, player, kind, source, scroll, help, searching, query,
+                         &edit, yours, notes_shown ? notes : std::vector<Lesson>{}},
                         terminal.dimx, terminal.dimy, &rows);
   });
   component |= CatchEvent([&](Event event) {
@@ -120,6 +150,31 @@ int main() {
       return true;
     }
 
+    if (page == Page::Edit) {  // every letter goes into the text, q and ? included
+      if (event == Event::Escape) show(Page::Animation);
+      else if (event == Event::CtrlS) run_text();
+      else if (event == Event::Tab) {
+        const auto& examples = catalog[open].custom->examples;
+        if (examples.empty()) return true;
+        example = (example + 1) % static_cast<int>(examples.size());
+        editor.Set(examples[example].text);
+        refused.clear();
+      }
+      else if (event == Event::Return) editor.Enter();
+      else if (event == Event::Backspace) editor.Backspace();
+      else if (event == Event::Delete) editor.Delete();
+      else if (event == Event::ArrowLeft) editor.Left();
+      else if (event == Event::ArrowRight) editor.Right();
+      else if (event == Event::ArrowUp) editor.Up();
+      else if (event == Event::ArrowDown) editor.Down();
+      else if (event == Event::Home) editor.Home();
+      else if (event == Event::End) editor.End();
+      else if (event.is_character()) { for (char c : event.character()) editor.Type(c); }
+      else return false;
+      return true;
+    }
+    notes_shown = false;  // any key carries on from the notes
+
     if (key("q") || key("Q")) app.Exit();
     else if (key("?")) help = !help;
     else if (key("/") && page != Page::Home) {
@@ -145,6 +200,7 @@ int main() {
       else show(catalog[open].animation ? Page::Animation : Page::CSource);
     }
     else if (key("k") && page != Page::Library && catalog[open].animation) show(Page::Animation);
+    else if (key("e") && animating && catalog[open].custom) start_editing();
     else if (event == Event::PageDown) scroll_by(page_lines);
     else if (event == Event::PageUp) scroll_by(-page_lines);
     else if (!animating) return false;

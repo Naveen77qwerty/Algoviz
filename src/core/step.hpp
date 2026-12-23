@@ -48,6 +48,7 @@ struct Trace {
   std::vector<int> input;
   std::vector<Step> steps;
   std::vector<Scene> scenes = {};  // for pictures: scene 0 is shown at the start, then one per Show step
+  bool operator==(const Trace&) const = default;
 };
 
 }  // namespace algoviz

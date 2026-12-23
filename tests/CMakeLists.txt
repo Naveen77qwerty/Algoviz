@@ -268,7 +268,7 @@ add_executable(algoviz_tests sort_test.cpp search_test.cpp player_test.cpp scree
                greedy_test.cpp backtracking_test.cpp
                branch_bound_test.cpp divide_test.cpp list_test.cpp
                search_tree_test.cpp multiway_tree_test.cpp range_tree_test.cpp
-               text_tree_test.cpp hash_test.cpp bsp_tree_test.cpp)
+               text_tree_test.cpp hash_test.cpp bsp_tree_test.cpp custom_test.cpp)
 target_link_libraries(algoviz_tests PRIVATE algoviz_lib ${refs} cpp_refs Threads::Threads m
                       GTest::gtest_main)
 target_compile_options(algoviz_tests PRIVATE ${ALGOVIZ_WARNINGS})

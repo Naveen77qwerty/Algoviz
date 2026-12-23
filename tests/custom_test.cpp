@@ -1,0 +1,317 @@
+// Your own input: the text it is read from, the editor it is typed in, and every program that takes it.
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <random>
+#include <regex>
+#include <string>
+
+#include <ftxui/screen/screen.hpp>
+
+#include "custom/form.hpp"
+#include "ui/canvas.hpp"
+#include "ui/editor.hpp"
+#include "ui/screen.hpp"
+
+namespace algoviz {
+
+void PrintTo(const Lesson& l, std::ostream* os) { *os << "{line " << l.line << ": " << l.text << "}"; }
+
+namespace {
+
+const std::vector<Entry>& Catalog() {
+  static const auto catalog = LoadCatalog(ALGOVIZ_SOURCE_DIR);
+  return catalog;
+}
+
+std::vector<int> WithCustom() {
+  std::vector<int> found;
+  for (std::size_t i = 0; i < Catalog().size(); ++i)
+    if (Catalog()[i].custom) found.push_back(static_cast<int>(i));
+  return found;
+}
+
+int Find(const std::string& name) {
+  for (std::size_t i = 0; i < Catalog().size(); ++i)
+    if (Catalog()[i].name == name) return static_cast<int>(i);
+  return -1;
+}
+
+bool Has(const std::string& out, const std::string& needle) { return out.find(needle) != std::string::npos; }
+
+std::string Lessons(const std::vector<Lesson>& lessons) {
+  std::string out;
+  for (const Lesson& l : lessons) out += "[line " + std::to_string(l.line) + "] " + l.text + "\n";
+  return out;
+}
+
+// ---- the form ----
+
+TEST(Form, ReadsKeysValuesCommentsAndValuesCarriedOnToTheNextLines) {
+  Form f("# a comment\nvalues: 5 3,8 # and one here\n  1\n\nfind: 3\n", {{"values", "numbers"}, {"find", "one"}});
+  EXPECT_EQ(f.Ints("values", 0, 99, "why", 1, 9, "why"), (std::vector<int>{5, 3, 8, 1}));
+  EXPECT_EQ(f.Int("find", 0, 99, "why"), 3);
+  EXPECT_EQ(f.Find("values")->line, 2);
+  EXPECT_TRUE(f.Ok());
+}
+
+TEST(Form, KeysIgnoreCaseAndSpacesBeforeTheColon) {
+  Form f("  Values : 1 2", {{"values", "numbers"}});
+  EXPECT_EQ(f.Ints("values", 0, 99, "why", 1, 9, "why"), (std::vector<int>{1, 2}));
+}
+
+TEST(Form, SaysWhichLineIsWrongAndWhy) {
+  const auto refused = [](const std::string& text) {
+    Form f(text, {{"values", "the numbers to sort"}, {"find", "the number to look for", false}});
+    f.Ints("values", 0, 99, "bars are drawn 0 to 99 tall", 1, 4, "4 fit");
+    return f.Refused().refused;
+  };
+  EXPECT_EQ(refused("values: 5 x 7"), (std::vector<Lesson>{{1, "`x` is not a number."}}));
+  EXPECT_EQ(refused("values: 5 2.5"), (std::vector<Lesson>{{1, "`2.5` is not a whole number. Only whole numbers are used here."}}));
+  EXPECT_EQ(refused("values: 5\n -3"), (std::vector<Lesson>{{2, "-3 is not between 0 and 99: bars are drawn 0 to 99 tall."}}));
+  EXPECT_EQ(refused("values: 99999999999"),
+            (std::vector<Lesson>{{1, "99999999999 is not between 0 and 99: bars are drawn 0 to 99 tall."}}));
+  EXPECT_EQ(refused("values: 1 2 3 4 5"), (std::vector<Lesson>{{1, "5 values given, at most 4 needed: 4 fit."}}));
+  EXPECT_EQ(refused("values:"), (std::vector<Lesson>{{1, "0 values given, at least 1 needed: 4 fit."}}));
+  EXPECT_EQ(refused(""), (std::vector<Lesson>{{0, "Add a line `values: ...` with the numbers to sort."}}));
+  EXPECT_EQ(refused("5 3 8"), (std::vector<Lesson>{{1, "`5 3 8` has no name in front. Start the line with one, "
+                                                       "like `values: 5 3 8`."},
+                                                   {0, "Add a line `values: ...` with the numbers to sort."}}));
+  EXPECT_EQ(refused("values: 1\nvalue: 2").front(),
+            (Lesson{2, "`value` is not something this program reads. It reads: values, find."}));
+  EXPECT_EQ(refused("values: 1\nvalues: 2").front(), (Lesson{2, "`values` was already given on line 1. Keep one of them."}));
+}
+
+TEST(Form, AWrongKeyDoesNotAlsoComplainAboutTheLinesUnderIt) {
+  Form f("valuez: 1\n 2\n 3\nvalues: 4", {{"values", "numbers"}});
+  f.Ints("values", 0, 99, "why", 1, 9, "why");
+  EXPECT_EQ(f.Refused().refused.size(), 1u) << Lessons(f.Refused().refused);
+}
+
+TEST(Form, RefusesHugeTextAtOnce) {
+  Form f(std::string(100000, '1'), {{"values", "numbers"}});
+  EXPECT_FALSE(f.Ok());
+}
+
+// ---- the editor ----
+
+TEST(Editor, TypesSplitsAndJoinsLines) {
+  Editor e;
+  e.Set("ab");
+  e.Type('c');
+  EXPECT_EQ(e.Text(), "abc");
+  e.Left();
+  e.Enter();
+  EXPECT_EQ(e.Text(), "ab\nc");
+  EXPECT_EQ(e.Row(), 1);
+  EXPECT_EQ(e.Column(), 0);
+  e.Backspace();  // joins them again
+  EXPECT_EQ(e.Text(), "abc");
+  EXPECT_EQ(e.Column(), 2);
+  e.End();
+  e.Enter();
+  e.Type('d');
+  e.Up();
+  e.End();
+  e.Delete();  // pulls the line below up
+  EXPECT_EQ(e.Text(), "abcd");
+}
+
+TEST(Editor, ArrowsWrapAtTheEndsOfLinesAndStopAtTheEndsOfTheText) {
+  Editor e;
+  e.Set("ab\nc");
+  e.Home();
+  e.Left();  // to the end of the line above
+  EXPECT_EQ(e.Row(), 0);
+  EXPECT_EQ(e.Column(), 2);
+  e.Right();
+  EXPECT_EQ(e.Row(), 1);
+  EXPECT_EQ(e.Column(), 0);
+  e.Down();
+  EXPECT_EQ(e.Column(), 1);  // the last line: to its end
+  e.Up();
+  e.Up();
+  EXPECT_EQ(e.Column(), 0);  // the first line: to its start
+  e.Backspace();             // nothing before the start
+  EXPECT_EQ(e.Text(), "ab\nc");
+}
+
+TEST(Editor, TakesOnlyPlainCharacters) {
+  Editor e;
+  EXPECT_FALSE(e.Type('\t'));
+  EXPECT_FALSE(e.Type('\x7f'));
+  EXPECT_FALSE(e.Type(static_cast<char>(0xc3)));
+  EXPECT_TRUE(e.Type('#'));
+  e.Set("a\tb\r\nc");
+  EXPECT_EQ(e.Text(), "ab\nc");
+}
+
+// ---- every program that takes your input ----
+
+std::vector<std::vector<int>> Inputs() {
+  std::vector<std::vector<int>> all;
+  for (auto kind : {InputKind::Random, InputKind::Reversed, InputKind::NearlySorted, InputKind::FewUnique})
+    for (int size : {4, 12, 24, 48})
+      for (std::uint32_t seed : {1u, 2u, 3u}) all.push_back(MakeInput(kind, size, seed * 7 + static_cast<std::uint32_t>(size)));
+  return all;
+}
+
+// What any run must look like, whatever was typed.
+void ExpectSound(const Entry& entry, const std::string& text, const Outcome& outcome) {
+  const int lines = static_cast<int>(std::count(text.begin(), text.end(), '\n')) + 1;
+  ASSERT_NE(outcome.trace.has_value(), !outcome.refused.empty()) << entry.name << "\n" << text;
+  for (const auto* list : {&outcome.refused, &outcome.notes}) {
+    for (const Lesson& l : *list) {
+      EXPECT_FALSE(l.text.empty()) << entry.name;
+      EXPECT_LE(l.text.size(), 220u) << entry.name << ": " << l.text;
+      EXPECT_GE(l.line, 0) << entry.name;
+      EXPECT_LE(l.line, lines) << entry.name << ": " << l.text << "\n" << text;
+    }
+  }
+  if (!outcome.trace) return;
+  const Trace& trace = *outcome.trace;
+  Player p;
+  p.Load(trace);
+  EXPECT_LE(p.Total(), 4000u) << entry.name << "\n" << text;
+  if (entry.animation->shape == Shape::Picture) {
+    ASSERT_NE(p.Picture(), nullptr) << entry.name;
+    for (bool more = true; more; more = p.Forward()) {
+      EXPECT_LE(Glyphs(p.Picture()->caption), 49) << entry.name << ": " << p.Picture()->caption;
+      EXPECT_FALSE(p.Picture()->caption.empty()) << entry.name;
+    }
+    EXPECT_EQ(p.Picture()->caption.rfind("Done", 0), 0u) << entry.name << " ends on: " << p.Picture()->caption;
+  } else {
+    p.ToEnd();
+  }
+}
+
+TEST(Custom, TheTextOfAnyProblemPlaysTheSameAnimation) {
+  for (int i : WithCustom()) {
+    const Entry& entry = Catalog()[i];
+    for (const auto& input : Inputs()) {
+      const std::string text = entry.custom->text(input);
+      const Outcome outcome = entry.custom->run(text);
+      ASSERT_TRUE(outcome.trace) << entry.name << "\n" << text << "\n" << Lessons(outcome.refused);
+      EXPECT_TRUE(*outcome.trace == entry.animation->record(input)) << entry.name << "\n" << text;
+    }
+  }
+}
+
+TEST(Custom, ExamplesRunUnlessTheyAreMeantToBeRefused) {
+  for (int i : WithCustom()) {
+    const Entry& entry = Catalog()[i];
+    EXPECT_GE(entry.custom->examples.size(), 3u) << entry.name;
+    for (const Example& example : entry.custom->examples) {
+      const Outcome outcome = entry.custom->run(example.text);
+      const bool meant = std::string(example.name).ends_with("(refused)");
+      EXPECT_EQ(!outcome.trace, meant) << entry.name << ": " << example.name << "\n" << Lessons(outcome.refused);
+      ExpectSound(entry, example.text, outcome);
+    }
+  }
+}
+
+// Text a learner might type: the problem on screen with some of it broken.
+std::string Mutated(std::string text, std::mt19937& rng) {
+  static const std::string kTyped = "0123456789-+.,: #\nabxyz";
+  static const char* kNumbers[] = {"0", "-1", "-999999", "100", "1000", "2147483647", "99999999999", "1.5", "007"};
+  const int changes = 1 + static_cast<int>(rng() % 4);
+  for (int k = 0; k < changes; ++k) {
+    const std::size_t at = text.empty() ? 0 : rng() % (text.size() + 1);
+    switch (rng() % 7) {
+      case 0: if (!text.empty() && at < text.size()) text.erase(at, 1); break;
+      case 1: text.insert(at, 1, kTyped[rng() % kTyped.size()]); break;
+      case 2: text.insert(at, std::string(" ") + kNumbers[rng() % std::size(kNumbers)] + " "); break;
+      case 3: {  // drop a line
+        const auto start = text.rfind('\n', at == 0 ? 0 : at - 1);
+        const auto from = start == std::string::npos ? 0 : start;
+        const auto end = text.find('\n', at);
+        text.erase(from, (end == std::string::npos ? text.size() : end) - from);
+        break;
+      }
+      case 4: text += "\n" + text.substr(0, rng() % (text.size() + 1)); break;  // a line twice
+      case 5: text = text.substr(0, at); break;                                // cut short
+      case 6: text.insert(at, "\nnope: 1\n"); break;
+    }
+  }
+  return text;
+}
+
+TEST(Custom, AnythingTypedRunsOrIsRefusedWithAReason) {
+  for (int i : WithCustom()) {
+    const Entry& entry = Catalog()[i];
+    std::mt19937 rng(static_cast<std::uint32_t>(i));
+    for (int k = 0; k < 150; ++k) {
+      const auto input = MakeInput(static_cast<InputKind>(k % 4), 4 + static_cast<int>(rng() % 45), rng());
+      const std::string text = Mutated(entry.custom->text(input), rng);
+      ExpectSound(entry, text, entry.custom->run(text));
+    }
+    for (const char* text : {"", "\n\n", "# only a comment", ":", "::::", "x:", "-", "\x7f"})
+      ExpectSound(entry, text, entry.custom->run(text));
+  }
+}
+
+// ---- on screen ----
+
+std::string Draw(const View& view) {
+  auto screen = ftxui::Screen::Create(ftxui::Dimension::Fixed(80), ftxui::Dimension::Fixed(24));
+  ftxui::Render(screen, RenderScreen(view, 80, 24));
+  return std::regex_replace(screen.ToString(), std::regex("\x1b\\[[0-9;]*m"), "");
+}
+
+TEST(CustomScreen, TheEditPageShowsTheTextTheRulesAndWhyItWasRefused) {
+  const int open = Find("Bubble Sort");
+  ASSERT_GE(open, 0);
+  Editor editor;
+  editor.Set("values: 5 -3 8");
+  const std::vector<Lesson> refused = Catalog()[open].custom->run(editor.Text()).refused;
+  const std::vector<Lesson> notes;
+  const EditView edit{editor, refused, notes, "already sorted"};
+  Player player;
+  const std::vector<std::string> source;
+  const std::string out =
+      Draw({Catalog(), open, open, Page::Edit, player, InputKind::Random, source, 0, false, false, "", &edit});
+  EXPECT_TRUE(Has(out, "your input · Bubble Sort")) << out;
+  EXPECT_TRUE(Has(out, "values: 1 to 48 numbers, each 0 to 99")) << out;
+  EXPECT_TRUE(Has(out, "example: already sorted")) << out;
+  EXPECT_TRUE(Has(out, "  1 values: 5 -3 8")) << out;
+  EXPECT_TRUE(Has(out, "✗ line 1: -3 is not between 0 and 99")) << out;
+  EXPECT_TRUE(Has(out, "[ctrl+s] run")) << out;
+  EXPECT_TRUE(Has(out, "[esc] cancel")) << out;
+}
+
+TEST(CustomScreen, LongLinesWrapAndTheCursorLineStaysInView) {
+  const int open = Find("Bubble Sort");
+  Editor editor;
+  std::string text = "values:";
+  for (int k = 0; k < 48; ++k) text += " " + std::to_string(10 + k);
+  for (int k = 0; k < 30; ++k) text += "\n# line " + std::to_string(k + 2);
+  editor.Set(text);  // the cursor is on the last line
+  const std::vector<Lesson> none;
+  const EditView edit{editor, none, none};
+  Player player;
+  const std::vector<std::string> source;
+  const std::string out =
+      Draw({Catalog(), open, open, Page::Edit, player, InputKind::Random, source, 0, false, false, "", &edit});
+  EXPECT_TRUE(Has(out, " 31 # line 31")) << out;
+  EXPECT_FALSE(Has(out, "  1 values")) << out;  // scrolled away
+}
+
+TEST(CustomScreen, YourRunIsCalledYoursAndItsNotesShowOverTheFirstFrame) {
+  const int open = Find("Quick Sort");
+  ASSERT_GE(open, 0);
+  const Outcome outcome = Catalog()[open].custom->run("values: 1 2 3 4 5 6");
+  ASSERT_TRUE(outcome.trace);
+  ASSERT_FALSE(outcome.notes.empty());
+  Player player;
+  player.Load(*outcome.trace);
+  const std::vector<std::string> source;
+  const std::string out = Draw({Catalog(), open, open, Page::Animation, player, InputKind::Random, source, 0, false,
+                                false, "", nullptr, true, outcome.notes});
+  EXPECT_TRUE(Has(out, "· yours")) << out;
+  EXPECT_TRUE(Has(out, "worth knowing")) << out;
+  EXPECT_TRUE(Has(out, "worst case")) << out;
+  EXPECT_TRUE(Has(out, "[e] edit")) << out;
+}
+
+}  // namespace
+}  // namespace algoviz

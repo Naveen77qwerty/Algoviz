@@ -27,6 +27,9 @@ add_library(algoviz_lib
   src/core/catalog.cpp
   src/core/input.cpp
   src/core/player.cpp
+  src/custom/form.cpp
+  src/custom/registry.cpp
+  src/custom/sorting.cpp
   src/recorders/backtracking/backtracking.cpp
   src/recorders/branch_bound/branch_bound.cpp
   src/recorders/divide/divide.cpp
@@ -54,6 +57,7 @@ add_library(algoviz_lib
   src/recorders/trees/range_trees.cpp
   src/recorders/trees/search_trees.cpp
   src/recorders/trees/text_trees.cpp
+  src/ui/editor.cpp
   src/ui/scene_view.cpp
   src/ui/screen.cpp
 )
