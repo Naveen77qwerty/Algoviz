@@ -325,3 +325,20 @@ void inorder(struct RBTree *tree, struct Node *node) {
   printf("%d(%s) ", node->data, node->color == RED ? "R" : "B");
   inorder(tree, node->right);
 }
+
+// frees every real node below `node`; the shared nil sentinel is left
+// for freeTree
+void freeNodes(struct RBTree *tree, struct Node *node) {
+  if (node == tree->nil)
+    return;
+  freeNodes(tree, node->left);
+  freeNodes(tree, node->right);
+  free(node);
+}
+
+// frees the nodes, then the sentinel and the tree itself
+void freeTree(struct RBTree *tree) {
+  freeNodes(tree, tree->root);
+  free(tree->nil);
+  free(tree);
+}

@@ -1,7 +1,7 @@
 find_package(GTest REQUIRED)
 include(GoogleTest)
 
-# Your unmodified files. Names are renamed per file so they can all be linked together.
+# Your files. Names are renamed per file so they can all be linked together.
 set(dsa ${PROJECT_SOURCE_DIR}/third_party/dsa)
 set(refs)
 function(add_reference name file)
@@ -79,22 +79,19 @@ endfunction()
 
 set(q C/data_structures/linear/stack_&_queues)
 set(p C/data_structures/non-linear/Priority_Queue)
-add_renamed(stack_c ${q}/Stack.c stack createNode push pop isEmpty getSize top display)
-add_renamed(queue_c ${q}/Queue.c queue createNode enqueue dequeue getSize front display isEmpty)
+add_renamed(stack_c ${q}/Stack.c stack createNode push pop isEmpty getSize top display freeStack)
+add_renamed(queue_c ${q}/Queue.c queue createNode enqueue dequeue getSize front display isEmpty
+            freeQueue)
 add_renamed(circular_queue_c ${q}/CircularQueue.c ring initQueue createNode enqueue dequeue display
-            front back getSize isEmpty)
+            front back getSize isEmpty freeQueue)
 add_renamed(deque_c ${q}/Deque.c deque initList createNode insertFront insertRear deleteFront
-            deleteRear traverseForward traverseBackward getSize getfront getRear)
+            deleteRear traverseForward traverseBackward getSize getfront getRear isEmpty freeDeque)
 add_renamed(array_pq_c ${q}/ArrayPriorityQueue.c array_pq initQueue isEmpty isFull insert peekMax
             extractMax display)
 add_renamed(heap_pq_c ${p}/HeapPriorityQueue.c heap_pq initQueue isEmpty isFull swap heapifyUp
             heapifyDown insert peekMax extractMax display)
 add_renamed(bst_pq_c ${p}/BSTPriorityQueue.c bst_pq initQueue isEmpty newNode insertNode insert
-            findMax deleteMax peekMax extractMax inorder display)
-# Deque.c has `return;` in a function that returns int, which GCC 14 and Clang 16 refuse by default.
-# -Wno-return-mismatch, not -Wno-error=return-mismatch: GCC 13 has no such warning, and it ignores an
-# unknown -Wno- but stops on an unknown -Wno-error=.
-target_compile_options(deque_c PRIVATE -Wno-return-mismatch -Wno-error=return-type)
+            findMax deleteMax peekMax extractMax inorder display freeTree)
 
 # The C++ priority queues are classes with the same names (PriorityQueue, Node), so each is built
 # in a file of its own with the classes renamed, behind a small interface.
@@ -140,9 +137,10 @@ find_package(Threads REQUIRED)
 # Graph and tree traversals. Every file has its own addEdge, adj, V and so on, so each gets a prefix.
 set(t C/Algorithms/Traversal)
 add_renamed(bfs_c ${t}/BFS.c bfs addEdge BFS createAdjNode createGraph dequeue display enqueue initQueue
-            isQueueEmpty)
-add_renamed(dfs_c ${t}/DFS.c dfs addEdge createAdjNode createGraph DFS DFSUtil display)
-add_renamed(iterative_dfs_c ${t}/IterativeDFS.c idfs addEdge createAdjNode createGraph DFS display)
+            isQueueEmpty freeGraph)
+add_renamed(dfs_c ${t}/DFS.c dfs addEdge createAdjNode createGraph DFS DFSUtil display freeGraph)
+add_renamed(iterative_dfs_c ${t}/IterativeDFS.c idfs addEdge createAdjNode createGraph DFS display
+            freeGraph)
 add_renamed(bipartite_c ${t}/BipartiteCheck.c bip addEdge adj color isBipartite V)
 add_renamed(directed_cycle_c ${t}/DirectedCycleDetection.c dcyc addEdge adj color hasCycle hasCycleFrom V)
 add_renamed(undirected_cycle_c ${t}/UndirectedCycleDetection.c ucyc addEdge adj bfsCycle dfsCycle hasCycleBFS
@@ -150,9 +148,9 @@ add_renamed(undirected_cycle_c ${t}/UndirectedCycleDetection.c ucyc addEdge adj 
 add_renamed(kosaraju_c ${t}/Kosaraju.c kos addEdge adj collect fillOrder order orderCount V visited)
 add_renamed(tarjan_c ${t}/Tarjan.c tar addEdge adj dfs disc low onStack sccCount stack timer top V)
 add_renamed(topological_c ${t}/TopologicalSort.c topo addEdge createAdjNode createGraph dequeue enqueue
-            initQueue isQueueEmpty topologicalSort)
+            initQueue isQueueEmpty topologicalSort freeGraph)
 add_renamed(topological_dfs_c ${t}/TopologicalSortDFS.c topod addEdge createAdjNode createGraph topologicalSort
-            topologicalSortUtil)
+            topologicalSortUtil freeGraph)
 add_renamed(recursive_tree_c ${t}/RecursiveBinaryTreeTraversal.c rtree createNode freeTree inOrder
             levelOrderRecursive postOrder preOrder printCurrentLevel treeHeight)
 add_renamed(iterative_tree_c ${t}/IterativeBinaryTreeTraversal.c itree createNode createQueue createStack
@@ -163,11 +161,11 @@ add_renamed(morris_c ${t}/MorrisTraversal.c morris freeTree morrisInorder morris
 
 # The five ways of keeping a graph. AdjacencyListGraph.c is also what BFS.c and DFS.c include.
 set(g C/data_structures/non-linear/Graphs)
-add_renamed(adjacency_list_c ${g}/AdjacencyListGraph.c alg addEdge createAdjNode createGraph display)
-add_renamed(adjacency_matrix_c ${g}/AdjacencyMatrixGraph.c amg addEdge createGraph display)
-add_renamed(edge_list_c ${g}/EdgeListGraph.c elg addEdge createGraph display)
-add_renamed(weighted_list_c ${g}/WeightedAdjacencyListGraph.c walg addEdge createAdjNode createGraph display)
-add_renamed(weighted_graph_c ${g}/WeightedGraph.c wg addEdge createGraph display)
+add_renamed(adjacency_list_c ${g}/AdjacencyListGraph.c alg addEdge createAdjNode createGraph display freeGraph)
+add_renamed(adjacency_matrix_c ${g}/AdjacencyMatrixGraph.c amg addEdge createGraph display freeGraph)
+add_renamed(edge_list_c ${g}/EdgeListGraph.c elg addEdge createGraph display freeGraph)
+add_renamed(weighted_list_c ${g}/WeightedAdjacencyListGraph.c walg addEdge createAdjNode createGraph display freeGraph)
+add_renamed(weighted_graph_c ${g}/WeightedGraph.c wg addEdge createGraph display freeGraph)
 
 add_renamed(disjoint_set_c C/data_structures/non-linear/DisjointSet/DisjointSet.c dsu createSet find unionSets
             connected freeSet)
@@ -180,12 +178,12 @@ add_renamed(fractional_c ${y}/FractionalKnapsack.c frac compareItems fractionalK
 add_renamed(kadane_c ${y}/Kadane.c kad kadane)
 add_renamed(gale_shapley_c ${y}/GaleShapley.c gale wPrefersM1OverM stableMarriage)
 add_renamed(huffman_c ${y}/HuffmanCoding.c huff createNode swapNodes heapifyDown heapifyUp insertHeap
-            extractMin printCodes huffmanCoding)
+            extractMin printCodes freeTree huffmanCoding)
 add_renamed(dijkstra_c ${y}/Dijkstra.c dij minDistance printSolution dijkstra addEdge createAdjNode
-            createGraph display)
-add_renamed(prim_c ${y}/Prim.c prim prim addEdge createGraph display)
-add_renamed(kruskal_c ${y}/Kruskal.c krus find unionSets compareEdges kruskal addEdge createGraph display)
-add_renamed(boruvka_c ${y}/Boruvka.c bor find unionSets boruvka addEdge createGraph display)
+            createGraph display freeGraph)
+add_renamed(prim_c ${y}/Prim.c prim prim addEdge createGraph display freeGraph)
+add_renamed(kruskal_c ${y}/Kruskal.c krus find unionSets compareEdges kruskal addEdge createGraph display freeGraph)
+add_renamed(boruvka_c ${y}/Boruvka.c bor find unionSets boruvka addEdge createGraph display freeGraph)
 
 # Backtracking.
 set(b C/Algorithms/Backtracking)
@@ -214,67 +212,49 @@ add_renamed(quickhull_c ${dc}/QuickHull.c qh sideOfLine distanceFromLine findHul
 add_renamed(strassen_c ${dc}/StrassenMatrixMultiplication.c str allocMatrix freeMatrix addMatrix strassen
             printMatrix)
 
-# Linked lists. Four of them call search() before declaring it, so a header declaring it is
-# included first (refs/list_search.h); SinglyLinkedList.c also has `return;` in findMiddle.
+# Linked lists.
 set(ll C/data_structures/linear/linked_lists)
 add_renamed(sll_c ${ll}/SinglyLinkedList.c sll createNode insertFirst insertLast insertAt insertAfter
             deleteFirst deleteLast deleteAt deleteKey getSize traverse update search getAtIndex isEmpty
-            reverse last copy findMiddle)
+            reverse last copy findMiddle freeList)
 add_renamed(dll_c ${ll}/DoublyLinkedList.c dll initList createNode insertFirst insertLast insertAfter
             insertAt deleteFirst deleteLast deleteAt deleteKey search update reverse copy traverseForward
-            traverseBackward isEmpty getSize)
+            traverseBackward isEmpty getSize freeList)
 add_renamed(csll_c ${ll}/CircularSinglyLinkedList.c csll initList createNode insertFirst insertLast
-            insertAt deleteFirst deleteLast deleteAt isEmpty traverse size update search)
+            insertAt deleteFirst deleteLast deleteAt isEmpty traverse size update search freeList)
 add_renamed(cdll_c ${ll}/CircularDoublyLinkedList.c cdll initList createNode insertFirst insertLast
             insertAt deleteFirst deleteLast deleteAt deleteKey traverseForward traverseBackward isEmpty
-            update search size reverse)
-foreach(list sll_c:Node dll_c:DoublyLinkedList csll_c:SinglyCircularLinkedList
-        cdll_c:DoublyCircularLinkedList)
-  string(REPLACE ":" ";" pair ${list})
-  list(GET pair 0 target)
-  list(GET pair 1 type)
-  target_compile_definitions(${target} PRIVATE LIST=${type})
-  target_compile_options(${target} PRIVATE -include ${CMAKE_CURRENT_SOURCE_DIR}/refs/list_search.h)
-endforeach()
-target_compile_options(sll_c PRIVATE -Wno-return-mismatch -Wno-error=return-type)
+            update search size reverse freeList)
 add_renamed(floyd_c ${ll}/FloydCycleDetection.c floyd createNode getCycleMeetingPoint hasCycle
             findCycleStart getCycleLength removeCycle printList freeList)
-add_renamed(skip_c ${ll}/SkipList.c skip createNode createSkipList randomLevel search insert delete display)
+add_renamed(skip_c ${ll}/SkipList.c skip createNode createSkipList randomLevel search insert delete display
+            freeSkipList)
 
-# Binary trees. BinarySearchTree.c spells sizeof as sizeOf and calls successor() and predecessor()
-# before declaring them; BinaryTree.c calls q_init(), which it never defines (initQueue is meant).
-# The definitions below make up for both without touching the files.
+# Binary trees.
 set(tr C/data_structures/non-linear/Trees)
 add_renamed(bst_c ${tr}/BinarySearchTree.c bst createQueue isEmpty enqueue dequeue createNode insert inOrder
-            preOrder postOrder levelOrder delete successor predecessor search findMin findMax height)
-target_compile_definitions(bst_c PRIVATE sizeOf=sizeof)
-target_compile_options(bst_c PRIVATE -include ${CMAKE_CURRENT_SOURCE_DIR}/refs/bst_prototypes.h)
+            preOrder postOrder levelOrder delete successor predecessor search findMin findMax height freeTree)
 add_renamed(avl_c ${tr}/AVLTree.c avl createNode max height getBalance updateHeight rotateRight rotateLeft
-            rebalance insert findMin deleteNode search inorder preorder)
+            rebalance insert findMin deleteNode search inorder preorder freeTree)
 add_renamed(rb_c ${tr}/RedBlackTree.c rb createTree createNode leftRotate rightRotate insertFixup insert
-            transplant minimum deleteFixup findNode search deleteKey inorder)
-add_renamed(pt_c ${tr}/BinaryTree.c pt initQueue isEmpty getSize enqueue dequeue newNode buildTree preOrder
-            postOrder inOrder levelOrder height depth findNode addChild findHeightSubtree findCommonAncestor
-            checkCompleteTree deleteNode)
-target_compile_definitions(pt_c PRIVATE q_init=pt_initQueue)
+            transplant minimum deleteFixup findNode search deleteKey inorder freeNodes freeTree)
+add_renamed(pt_c ${tr}/BinaryTree.c pt initQueue isEmpty getSize enqueue dequeue clearQueue newNode buildTree
+            preOrder postOrder inOrder levelOrder height depth findNode addChild findHeightSubtree
+            findCommonAncestor checkCompleteTree deleteNode freeTree)
 
 add_renamed(btree_c ${tr}/BTree.c btree createNode traverse search splitChild insertNonFull insert findKey
             getPredecessor getSuccessor merge borrowFromPrev borrowFromNext fill removeFromLeaf removeKey
-            removeFromNonLeaf deleteKey)
+            removeFromNonLeaf deleteKey freeTree)
 add_renamed(bplus_c ${tr}/B+Tree.c bplus createNode findLeaf search insertIntoNode splitInternal splitLeaf
-            insertRec insert traverseLeaves rangeQuery)
-# B+Tree.c lets a node reach ORDER keys before splitting it, one more than keys[] and children[] hold.
-# The extra key lands in padding and the extra child in the unused next, so it works, but the
-# sanitizer build would stop on it; the bounds check is off for this one file.
-target_compile_options(bplus_c PRIVATE -fno-sanitize=bounds)
+            insertRec insert traverseLeaves rangeQuery freeTree)
 
 add_renamed(fenwick_c ${tr}/FenwickTree.c fen createFenwick update prefixSum rangeSum)
 add_renamed(segment_c ${tr}/SegmentTree.c seg build createSegmentTree query update)
 
-add_renamed(patricia_c ${tr}/PatriciaTree.c pat createNode insert search display)
+add_renamed(patricia_c ${tr}/PatriciaTree.c pat createNode insert search display freeTree)
 add_renamed(rope_c ${tr}/Rope.c rope leaf isLeaf length concat charAt split insert erase freeRope)
 
-add_renamed(bsp_c ${tr}/BSPTree.c bsp side intersection build backToFront)
+add_renamed(bsp_c ${tr}/BSPTree.c bsp side intersection build backToFront freeTree)
 add_renamed(merkle_c ${tr}/MerkleTree.c mk fnv1a hashPair build root getProof verify)
 add_renamed(bloom_c C/data_structures/non-linear/Hashing/BloomFilter.c bloom hash1 hash2 setBit getBit add
             mightContain)

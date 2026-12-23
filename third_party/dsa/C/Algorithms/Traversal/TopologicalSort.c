@@ -120,6 +120,19 @@ void topologicalSort(struct Graph *graph) {
     printf("Graph has a cycle, no valid topological ordering exists\n");
 }
 
+// frees every edge list, then the graph itself
+void freeGraph(struct Graph *graph) {
+  for (int i = 0; i < graph->numVertices; i++) {
+    struct AdjNode *node = graph->adjLists[i];
+    while (node != NULL) {
+      struct AdjNode *next = node->next;
+      free(node);
+      node = next;
+    }
+  }
+  free(graph);
+}
+
 int main() {
   struct Graph *graph = createGraph(6);
   addEdge(graph, 5, 2);
@@ -130,5 +143,6 @@ int main() {
   addEdge(graph, 3, 1);
 
   topologicalSort(graph);
+  freeGraph(graph);
   return 0;
 }

@@ -157,6 +157,22 @@ void display(struct SkipList *sl) {
   }
 }
 
+/**
+ * Frees every node, including the head sentinel, and the list itself.
+ * Every node is on level 0, so walking that level reaches them all.
+ *
+ * @param sl the skip list
+ */
+void freeSkipList(struct SkipList *sl) {
+  struct Node *node = sl->head;
+  while (node != NULL) {
+    struct Node *next = node->next[0];
+    free(node);
+    node = next;
+  }
+  free(sl);
+}
+
 int main() {
   srand(time(NULL));
   struct SkipList *sl = createSkipList();
@@ -173,5 +189,6 @@ int main() {
   printf("After deleting 19:\n");
   display(sl);
   printf("Search 19: %s\n", search(sl, 19) ? "found" : "not found");
+  freeSkipList(sl);
   return 0;
 }

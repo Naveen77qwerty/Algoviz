@@ -134,6 +134,19 @@ void backToFront(struct BSPNode *node, double vx, double vy) {
   }
 }
 
+/**
+ * Frees the tree: both subtrees, then the node.
+ *
+ * @param node root of the (sub)tree, may be NULL
+ */
+void freeTree(struct BSPNode *node) {
+  if (!node)
+    return;
+  freeTree(node->front);
+  freeTree(node->back);
+  free(node);
+}
+
 int main() {
   struct Segment walls[] = {
       {0, 0, 10, 0, 'A'},  // splitter: the line y = 0, front is y > 0
@@ -147,5 +160,6 @@ int main() {
   backToFront(root, 5, 6);
   printf("Draw order viewed from (5, -6):\n");
   backToFront(root, 5, -6);
+  freeTree(root);
   return 0;
 }

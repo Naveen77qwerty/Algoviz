@@ -1,6 +1,5 @@
 #include <gtest/gtest.h>
 
-#include <cstdlib>
 #include <regex>
 #include <string>
 #include <vector>
@@ -19,10 +18,11 @@ struct CBTreeNode {
 };
 CBTreeNode* btree_insert(CBTreeNode*, int);
 CBTreeNode* btree_deleteKey(CBTreeNode*, int);
+void btree_freeTree(CBTreeNode*);
 
 struct CBPlusNode {
-  int keys[3];
-  CBPlusNode* children[4];
+  int keys[4];  // ORDER keys and ORDER + 1 children: one spare, filled just before a split
+  CBPlusNode* children[5];
   CBPlusNode* next;
   int numKeys;
   bool isLeaf;
@@ -31,6 +31,7 @@ CBPlusNode* bplus_insert(CBPlusNode*, int);
 bool bplus_search(CBPlusNode*, int);
 void bplus_traverseLeaves(CBPlusNode*);
 void bplus_rangeQuery(CBPlusNode*, int, int);
+void bplus_freeTree(CBPlusNode*);
 }
 
 namespace algoviz {
@@ -51,14 +52,13 @@ std::vector<int> Numbers(const std::string& text) {
   return out;
 }
 
-// node by node in preorder: how many keys, then the keys; and frees it
+// node by node in preorder: how many keys, then the keys
 template <class Node>
-void Write(Node* node, std::vector<int>& out) {
+void Write(const Node* node, std::vector<int>& out) {
   out.push_back(node->numKeys);
   out.insert(out.end(), node->keys, node->keys + node->numKeys);
   if (!node->isLeaf)
     for (int k = 0; k <= node->numKeys; ++k) Write(node->children[k], out);
-  std::free(node);
 }
 
 TEST(MultiwayTrees, BTreeMatchesYourCode) {
@@ -71,6 +71,7 @@ TEST(MultiwayTrees, BTreeMatchesYourCode) {
     for (int key : script.removed) root = btree_deleteKey(root, key);
     std::vector<int> theirs;
     Write(root, theirs);
+    btree_freeTree(root);
     EXPECT_EQ(ours, theirs);
   }
 }
@@ -87,6 +88,7 @@ TEST(MultiwayTrees, BPlusTreeMatchesYourCode) {
     for (int v : Numbers(Captured([&] { bplus_rangeQuery(root, script.low, script.high); }))) theirs.push_back(v);
     std::vector<int> tree;
     Write(root, tree);
+    bplus_freeTree(root);
     theirs.insert(theirs.begin(), tree.begin(), tree.end());
     EXPECT_EQ(ours, theirs);
   }

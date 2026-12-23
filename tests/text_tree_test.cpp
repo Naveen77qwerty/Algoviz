@@ -1,6 +1,5 @@
 #include <gtest/gtest.h>
 
-#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -19,6 +18,7 @@ CTrieNode* pat_createNode(const char*, int, int);
 void pat_insert(CTrieNode*, const char*);
 int pat_search(CTrieNode*, const char*);
 void pat_display(CTrieNode*, int);
+void pat_freeTree(CTrieNode*);
 
 struct CRope {
   CRope* left;
@@ -46,13 +46,6 @@ std::vector<std::vector<int>> Inputs() {
   return all;
 }
 
-void Free(CTrieNode* node) {
-  for (CTrieNode* child : node->child)
-    if (child) Free(child);
-  std::free(node->label);
-  std::free(node);
-}
-
 TEST(TextTrees, PatriciaMatchesYourCode) {
   for (const auto& input : Inputs()) {
     const WordScript script = MakeWordScript(input);
@@ -62,7 +55,7 @@ TEST(TextTrees, PatriciaMatchesYourCode) {
     for (const auto& word : script.words) pat_insert(root, word.c_str());
     std::string theirs = Captured([&] { pat_display(root, 0); });
     for (const auto& word : script.queries) theirs += word + " " + std::to_string(pat_search(root, word.c_str())) + "\n";
-    Free(root);
+    pat_freeTree(root);
     EXPECT_EQ(ours, theirs);
   }
 }

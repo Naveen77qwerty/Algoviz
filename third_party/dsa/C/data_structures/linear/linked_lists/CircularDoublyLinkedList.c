@@ -21,6 +21,9 @@ struct DoublyCircularLinkedList {
   int size;
 };
 
+// declared here because functions above its definition call it
+struct Node *search(struct DoublyCircularLinkedList *list, int searchData);
+
 struct DoublyCircularLinkedList initList() {
   struct DoublyCircularLinkedList list = {NULL, NULL, 0};
   return list;
@@ -70,6 +73,12 @@ struct Node *insertLast(struct DoublyCircularLinkedList *list, int value) {
 
 struct Node *insertAt(struct DoublyCircularLinkedList *list, int position,
                       int value) {
+  // checked before the walk: on an empty list head is NULL, so walking
+  // first would dereference it (insertAt(list, 2, x) on an empty list)
+  if (position < 0 || position > list->size) {
+    printf("Invalid position\n");
+    return list->head;
+  }
   if (position == 0) {
     return insertFirst(list, value);
   }
@@ -82,11 +91,6 @@ struct Node *insertAt(struct DoublyCircularLinkedList *list, int position,
   while (count < position - 1 && tempNode->next != list->head) {
     tempNode = tempNode->next;
     count++;
-  }
-
-  if (position < 0 || position > list->size) {
-    printf("Invalid position\n");
-    return list->head;
   }
 
   struct Node *newNode = createNode(value);
@@ -111,6 +115,7 @@ struct Node *deleteFirst(struct DoublyCircularLinkedList *list) {
     printf("Deleted value : %d\n", tempNode->data);
     free(tempNode);
     list->head = list->tail = NULL;
+    list->size--;
     return NULL;
   }
   printf("Deleted value : %d\n", tempNode->data);
@@ -132,6 +137,7 @@ struct Node *deleteLast(struct DoublyCircularLinkedList *list) {
     printf("Deleted value : %d\n", tempNode->data);
     free(tempNode);
     list->head = list->tail = NULL;
+    list->size--;
     return NULL;
   }
 
@@ -189,6 +195,7 @@ struct Node *deleteKey(struct DoublyCircularLinkedList *list, int deleteData) {
         printf("Deleted value: %d\n", tempNode->data);
         free(tempNode);
         list->head = list->tail = NULL;
+        list->size--;
         return NULL;
       } else if (tempNode == list->head)
         return deleteFirst(list);
@@ -292,4 +299,19 @@ struct Node *reverse(struct DoublyCircularLinkedList *list) {
   list->tail = tempNode;
 
   return list->head;
+}
+
+// frees every node: the ring is cut at the tail first, so the walk ends at NULL
+void freeList(struct DoublyCircularLinkedList *list) {
+  if (list->head == NULL)
+    return;
+  list->tail->next = NULL;
+  struct Node *node = list->head;
+  while (node != NULL) {
+    struct Node *next = node->next;
+    free(node);
+    node = next;
+  }
+  list->head = list->tail = NULL;
+  list->size = 0;
 }

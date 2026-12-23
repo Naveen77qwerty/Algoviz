@@ -25,19 +25,23 @@ extern "C" {
 CNode* stack_push(CNode*, int);
 CNode* stack_pop(CNode*);
 void stack_display(CNode*);
+void stack_freeStack(CNode*);
 CNode* queue_enqueue(CNode*, int);
 CNode* queue_dequeue(CNode*);
 void queue_display(CNode*);
+void queue_freeQueue(CNode*);
 CRing ring_initQueue();
 CNode* ring_enqueue(CRing*, int);
 CNode* ring_dequeue(CRing*);
 void ring_display(CRing*);
+void ring_freeQueue(CRing*);
 CDeque deque_initList();
 CNode* deque_insertFront(CDeque*, int);
 CNode* deque_insertRear(CDeque*, int);
 CNode* deque_deleteFront(CDeque*);
 CNode* deque_deleteRear(CDeque*);
 void deque_traverseForward(CDeque*);
+void deque_freeDeque(CDeque*);
 void array_pq_initQueue(CPq*);
 bool array_pq_insert(CPq*, int);
 int array_pq_peekMax(CPq*);
@@ -53,6 +57,7 @@ void bst_pq_insert(CBst*, int);
 int bst_pq_peekMax(CBst*);
 int bst_pq_extractMax(CBst*);
 void bst_pq_display(CBst*);
+void bst_pq_freeTree(CTreeNode*);
 }
 
 namespace algoviz {
@@ -88,7 +93,7 @@ class Reference {
 
 class StackRef : public Reference {
  public:
-  ~StackRef() override { while (head_) Printed([&] { head_ = stack_pop(head_); }); }
+  ~StackRef() override { stack_freeStack(head_); }
   void Add(int value, bool) override { head_ = stack_push(head_, value); }
   void Remove(bool) override { Printed([&] { head_ = stack_pop(head_); }); }
   std::vector<int> Contents() override { return Ints(Printed([&] { stack_display(head_); })); }
@@ -99,7 +104,7 @@ class StackRef : public Reference {
 
 class QueueRef : public Reference {
  public:
-  ~QueueRef() override { while (head_) Printed([&] { head_ = queue_dequeue(head_); }); }
+  ~QueueRef() override { queue_freeQueue(head_); }
   void Add(int value, bool) override { head_ = queue_enqueue(head_, value); }
   void Remove(bool) override { Printed([&] { head_ = queue_dequeue(head_); }); }
   std::vector<int> Contents() override { return Ints(Printed([&] { queue_display(head_); })); }
@@ -110,7 +115,7 @@ class QueueRef : public Reference {
 
 class RingRef : public Reference {
  public:
-  ~RingRef() override { while (ring_.head) Printed([&] { ring_dequeue(&ring_); }); }
+  ~RingRef() override { ring_freeQueue(&ring_); }
   void Add(int value, bool) override { ring_enqueue(&ring_, value); }
   void Remove(bool) override { Printed([&] { ring_dequeue(&ring_); }); }
   std::vector<int> Contents() override { return Ints(Printed([&] { ring_display(&ring_); })); }
@@ -121,9 +126,7 @@ class RingRef : public Reference {
 
 class DequeRef : public Reference {
  public:
-  // Deque.c leaves Front or Rear pointing at a freed node when the last one is deleted, so the
-  // tests never empty it that way, and this stops at the last delete instead of going on.
-  ~DequeRef() override { while (deque_.front) Printed([&] { deque_deleteFront(&deque_); }); }
+  ~DequeRef() override { deque_freeDeque(&deque_); }
   void Add(int value, bool front) override {
     front ? (void)deque_insertFront(&deque_, value) : (void)deque_insertRear(&deque_, value);
   }
@@ -181,7 +184,7 @@ void Preorder(const CTreeNode* node, std::vector<int>& out) {
 class BstRef : public Reference {
  public:
   BstRef() { bst_pq_initQueue(&pq_); }
-  ~BstRef() override { while (pq_.root) Printed([&] { bst_pq_extractMax(&pq_); }); }
+  ~BstRef() override { bst_pq_freeTree(pq_.root); }
   void Add(int value, bool) override { bst_pq_insert(&pq_, value); }
   void Remove(bool) override { Printed([&] { bst_pq_extractMax(&pq_); }); }
   void Peek() override { Printed([&] { bst_pq_peekMax(&pq_); }); }
@@ -256,7 +259,6 @@ struct Structure {
   std::unique_ptr<Reference> (*make)();
   Draws draws;
   bool priority;  // actions are add, remove the largest, peek; lists have no peek
-  bool keeps_one;  // never empty it (see DequeRef)
 };
 
 std::vector<Action> StackScript(const std::vector<int>& in) { return ListScript(in, Ends::Stack); }
@@ -266,23 +268,22 @@ std::vector<Action> AllScript(const std::vector<int>& in) { return PriorityScrip
 std::vector<Action> TwelveScript(const std::vector<int>& in) { return PriorityScript(in, 12); }
 
 const Structure kStructures[] = {
-    {"Stack", StackRun, RecordStack, StackScript, MakeStack, Draws::List, false, false},
-    {"Queue", QueueRun, RecordQueue, QueueScript, MakeQueue, Draws::List, false, false},
-    {"CircularQueue", CircularQueueRun, RecordCircularQueue, QueueScript, MakeRing, Draws::List,
-     false, false},
-    {"Deque", DequeRun, RecordDeque, DequeScript, MakeDeque, Draws::List, false, true},
+    {"Stack", StackRun, RecordStack, StackScript, MakeStack, Draws::List, false},
+    {"Queue", QueueRun, RecordQueue, QueueScript, MakeQueue, Draws::List, false},
+    {"CircularQueue", CircularQueueRun, RecordCircularQueue, QueueScript, MakeRing, Draws::List, false},
+    {"Deque", DequeRun, RecordDeque, DequeScript, MakeDeque, Draws::List, false},
     {"ArrayPqC", ArrayPriorityQueueRun, RecordArrayPriorityQueue, AllScript, MakeArrayPqC,
-     Draws::Slots, true, false},
+     Draws::Slots, true},
     {"ArrayPqCpp", ArrayPriorityQueueRun, RecordArrayPriorityQueue, AllScript, MakeArrayPqCpp_,
-     Draws::Slots, true, false},
+     Draws::Slots, true},
     {"HeapPqC", HeapPriorityQueueRun, RecordHeapPriorityQueue, AllScript, MakeHeapPqC, Draws::Slots,
-     true, false},
+     true},
     {"HeapPqCpp", HeapPriorityQueueRun, RecordHeapPriorityQueue, AllScript, MakeHeapPqCpp_,
-     Draws::Slots, true, false},
+     Draws::Slots, true},
     {"BstPqC", BstPriorityQueueRun, RecordBstPriorityQueue, TwelveScript, MakeBstPqC, Draws::Tree,
-     true, false},
+     true},
     {"BstPqCpp", BstPriorityQueueRun, RecordBstPriorityQueue, TwelveScript, MakeBstPqCpp_,
-     Draws::Tree, true, false},
+     Draws::Tree, true},
 };
 
 class Structures : public testing::TestWithParam<Structure> {
@@ -317,7 +318,7 @@ class Structures : public testing::TestWithParam<Structure> {
     const int spread = rng() % 2 ? 99 : 4;  // sometimes mostly ties
     for (int t = 0; t < length; ++t) {
       const bool front = rng() % 2;
-      if (rng() % 3 == 0 && live > (s.keeps_one ? 1 : 0)) {
+      if (rng() % 3 == 0 && live > 0) {
         script.push_back({Kind::Remove, 0, front});
         --live;
       } else if (s.priority && live > 0 && rng() % 5 == 0) {
@@ -367,17 +368,6 @@ TEST_P(Structures, EveryStepCanBeUndone) {
 
 INSTANTIATE_TEST_SUITE_P(All, Structures, testing::ValuesIn(kStructures),
                          [](const auto& info) { return std::string(info.param.name); });
-
-TEST(StructureScripts, NeverEmptyADeque) {  // Deque.c cannot take it, see DequeRef
-  for (std::uint32_t seed = 0; seed < 100; ++seed) {
-    int live = 0;
-    for (const Action& a : ListScript(MakeInput(InputKind::Random, 1 + static_cast<int>(seed % 48), seed),
-                                       Ends::Deque)) {
-      live += a.kind == Kind::Add ? 1 : -1;
-      EXPECT_GE(live, 1);
-    }
-  }
-}
 
 TEST(StructureScripts, ABstShowsTheWorstCaseOfSortedInput) {
   // the file says it degrades to O(n) on sorted input: nearly sorted input must give a tall tree

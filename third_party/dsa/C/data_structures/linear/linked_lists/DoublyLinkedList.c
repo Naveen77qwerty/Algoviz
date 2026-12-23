@@ -20,6 +20,9 @@ struct DoublyLinkedList {
   int size;
 };
 
+// declared here because functions above its definition call it
+struct Node *search(struct DoublyLinkedList *list, int value);
+
 struct DoublyLinkedList initList() {
   struct DoublyLinkedList list = {NULL, NULL, 0};
   return list;
@@ -285,3 +288,15 @@ void traverseBackward(struct DoublyLinkedList *list) {
 bool isEmpty(struct DoublyLinkedList *list) { return list->head == NULL; }
 
 int getSize(struct DoublyLinkedList *list) { return list->size; }
+
+// frees every node, front to back, and leaves the list empty
+void freeList(struct DoublyLinkedList *list) {
+  struct Node *node = list->head;
+  while (node != NULL) {
+    struct Node *next = node->next;
+    free(node);
+    node = next;
+  }
+  list->head = list->tail = NULL;
+  list->size = 0;
+}

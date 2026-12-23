@@ -23,6 +23,7 @@ struct CBspNode {
 };
 CBspNode* bsp_build(CSegment*, int);
 void bsp_backToFront(CBspNode*, double, double);
+void bsp_freeTree(CBspNode*);
 }
 
 namespace algoviz {
@@ -43,13 +44,6 @@ std::string Shape(const CBspNode* node) {
   return "(" + std::string(line) + " " + Shape(node->front) + " " + Shape(node->back) + ")";
 }
 
-void Free(CBspNode* node) {  // BSPTree.c has no function to free its tree
-  if (!node) return;
-  Free(node->front);
-  Free(node->back);
-  std::free(node);
-}
-
 TEST(BspTree, MatchesYourCode) {
   for (const auto& input : Inputs()) {
     const BspScript script = MakeBspScript(input);
@@ -63,7 +57,7 @@ TEST(BspTree, MatchesYourCode) {
       theirs += "Draw order viewed from (" + std::to_string(x) + ", " + std::to_string(y) + "):\n";
       theirs += Captured([&] { bsp_backToFront(root, x, y); });
     }
-    Free(root);
+    bsp_freeTree(root);
     EXPECT_EQ(ours, theirs);
   }
 }

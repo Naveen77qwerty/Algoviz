@@ -96,3 +96,18 @@ int back(struct CircularQueue *queue) {
 int getSize(struct CircularQueue *queue) { return queue->size; }
 
 bool isEmpty(struct CircularQueue *queue) { return queue->head == NULL; }
+
+// frees every node: the ring is cut at the tail first, so the walk ends at NULL
+void freeQueue(struct CircularQueue *queue) {
+  if (queue->head == NULL)
+    return;
+  queue->tail->next = NULL;
+  struct Node *node = queue->head;
+  while (node != NULL) {
+    struct Node *next = node->next;
+    free(node);
+    node = next;
+  }
+  queue->head = queue->tail = NULL;
+  queue->size = 0;
+}

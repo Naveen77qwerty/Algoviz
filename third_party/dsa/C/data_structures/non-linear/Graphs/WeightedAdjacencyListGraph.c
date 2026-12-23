@@ -58,3 +58,16 @@ void display(struct Graph *graph) {
     printf("\n");
   }
 }
+
+// frees every neighbor list, then the graph itself
+void freeGraph(struct Graph *graph) {
+  for (int i = 0; i < graph->numVertices; i++) {
+    struct AdjNode *node = graph->adjLists[i];
+    while (node != NULL) {
+      struct AdjNode *next = node->next;
+      free(node);
+      node = next;
+    }
+  }
+  free(graph);
+}

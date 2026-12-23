@@ -63,3 +63,12 @@ void display(struct Node *head) {
   }
   printf("NULL\n");
 }
+
+// frees every node, front to back
+void freeStack(struct Node *head) {
+  while (head != NULL) {
+    struct Node *next = head->next;
+    free(head);
+    head = next;
+  }
+}

@@ -72,3 +72,12 @@ void display(struct Node *head) {
 }
 
 bool isEmpty(struct Node *head) { return head == NULL; }
+
+// frees every node, front to back
+void freeQueue(struct Node *head) {
+  while (head != NULL) {
+    struct Node *next = head->next;
+    free(head);
+    head = next;
+  }
+}

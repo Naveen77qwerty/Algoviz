@@ -25,8 +25,12 @@ typedef struct Queue {
   QNode *rear;
 } Queue;
 
+// delete() below borrows from these before they are defined
+int successor(Node *root);
+int predecessor(Node *root);
+
 Queue *createQueue() {
-  Queue *q = (Queue *)malloc(sizeOf(Queue));
+  Queue *q = (Queue *)malloc(sizeof(Queue));
   q->front = q->rear = NULL;
   return q;
 }
@@ -34,7 +38,7 @@ Queue *createQueue() {
 bool isEmpty(Queue *q) { return q->front == NULL; }
 
 void enqueue(Queue *q, Node *data) {
-  QNode *temp = (QNode *)malloc(sizeOf(QNode));
+  QNode *temp = (QNode *)malloc(sizeof(QNode));
   temp->data = data;
   temp->next = NULL;
   if (q->rear == NULL) {
@@ -58,7 +62,7 @@ Node *dequeue(Queue *q) {
 }
 
 Node *createNode(int data) {
-  Node *n = (Node *)malloc(sizeOf(Node));
+  Node *n = (Node *)malloc(sizeof(Node));
   n->data = data;
   n->left = n->right = NULL;
   return n;
@@ -117,6 +121,7 @@ void levelOrder(Node *root) {
     if (node->right)
       enqueue(q, node->right);
   }
+  free(q);  // every node was dequeued (and freed), only the queue itself is left
   printf("\n");
 }
 
@@ -202,4 +207,13 @@ int height(Node *root) {
   int lh = height(root->left);
   int rh = height(root->right);
   return (lh > rh ? lh : rh) + 1;
+}
+
+// frees the tree, children before their parent
+void freeTree(Node *root) {
+  if (root == NULL)
+    return;
+  freeTree(root->left);
+  freeTree(root->right);
+  free(root);
 }

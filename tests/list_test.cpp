@@ -9,17 +9,6 @@
 #include "core/input.hpp"
 #include "recorders/lists/lists.hpp"
 
-#if defined(__SANITIZE_ADDRESS__)
-#define ALGOVIZ_LSAN 1
-#elif defined(__has_feature)
-#if __has_feature(address_sanitizer)
-#define ALGOVIZ_LSAN 1
-#endif
-#endif
-#ifdef ALGOVIZ_LSAN
-#include <sanitizer/lsan_interface.h>
-#endif
-
 // Your linked list files, renamed per file so they can all be linked (see tests/CMakeLists.txt).
 extern "C" {
 struct SNode {
@@ -29,13 +18,13 @@ struct SNode {
 SNode* sll_insertFirst(SNode*, int);
 SNode* sll_insertLast(SNode*, int);
 SNode* sll_insertAt(SNode*, int, int);
-SNode* sll_deleteFirst(SNode*);
 SNode* sll_deleteLast(SNode*);
 SNode* sll_deleteKey(SNode*, int);
 SNode* sll_search(SNode*, int);
 SNode* sll_reverse(SNode*);
 SNode* sll_findMiddle(SNode*);
 void sll_traverse(SNode*);
+void sll_freeList(SNode*);
 
 // The doubly and the two circular files all keep {head, tail, size}.
 struct CList {
@@ -51,7 +40,8 @@ struct CList {
   void* p##_deleteFirst(CList*);             \
   void* p##_deleteLast(CList*);              \
   void* p##_deleteAt(CList*, int);           \
-  void* p##_search(CList*, int);
+  void* p##_search(CList*, int);             \
+  void p##_freeList(CList*);
 LIST_API(dll)
 LIST_API(csll)
 LIST_API(cdll)
@@ -81,6 +71,7 @@ void skip_insert(CSkipList*, int);
 int skip_search(CSkipList*, int);
 int skip_delete(CSkipList*, int);
 void skip_display(CSkipList*);
+void skip_freeSkipList(CSkipList*);
 }
 
 namespace algoviz {
@@ -128,7 +119,7 @@ TEST(LinkedLists, SinglyPrintsWhatYourCodePrints) {
       }
       sll_traverse(head);
     });
-    Captured([&] { while (head) head = sll_deleteFirst(head); });
+    sll_freeList(head);
     EXPECT_EQ(Ours(ListKind::Singly, script), theirs);
     // findMiddle prints nothing, so its answer is read from the caption that shows it
     std::string shown;
@@ -150,6 +141,7 @@ struct Api {
   void* (*search)(CList*, int);
   void* (*reverse)(CList*);
   void (*traverse)(CList*);
+  void (*free_list)(CList*);
 };
 
 std::string Theirs(const Api& api, const std::vector<ListOp>& script) {
@@ -171,34 +163,37 @@ std::string Theirs(const Api& api, const std::vector<ListOp>& script) {
     }
     api.traverse(&list);
   });
-  Captured([&] { while (list.head) api.delete_first(&list); });
+  api.free_list(&list);
   return printed;
 }
 
+const Api kDoubly{dll_initList, dll_insertFirst, dll_insertLast, dll_insertAt, dll_deleteFirst, dll_deleteLast,
+                  dll_deleteAt, dll_deleteKey, dll_search, dll_reverse, dll_traverseForward, dll_freeList};
+const Api kCircularSingly{csll_initList, csll_insertFirst, csll_insertLast, csll_insertAt, csll_deleteFirst,
+                          csll_deleteLast, csll_deleteAt, nullptr, csll_search, nullptr, csll_traverse,
+                          csll_freeList};
+const Api kCircularDoubly{cdll_initList, cdll_insertFirst, cdll_insertLast, cdll_insertAt, cdll_deleteFirst,
+                          cdll_deleteLast, cdll_deleteAt, cdll_deleteKey, cdll_search, cdll_reverse,
+                          cdll_traverseForward, cdll_freeList};
+
 TEST(LinkedLists, DoublyPrintsWhatYourCodePrints) {
-  const Api api{dll_initList, dll_insertFirst, dll_insertLast, dll_insertAt, dll_deleteFirst, dll_deleteLast,
-                dll_deleteAt, dll_deleteKey, dll_search, dll_reverse, dll_traverseForward};
   for (const auto& input : Inputs()) {
     const auto script = MakeListScript(input, ListKind::Doubly);
-    EXPECT_EQ(Ours(ListKind::Doubly, script), Theirs(api, script));
+    EXPECT_EQ(Ours(ListKind::Doubly, script), Theirs(kDoubly, script));
   }
 }
 
 TEST(LinkedLists, CircularSinglyPrintsWhatYourCodePrints) {
-  const Api api{csll_initList, csll_insertFirst, csll_insertLast, csll_insertAt, csll_deleteFirst,
-                csll_deleteLast, csll_deleteAt, nullptr, csll_search, nullptr, csll_traverse};
   for (const auto& input : Inputs()) {
     const auto script = MakeListScript(input, ListKind::CircularSingly);
-    EXPECT_EQ(Ours(ListKind::CircularSingly, script), Theirs(api, script));
+    EXPECT_EQ(Ours(ListKind::CircularSingly, script), Theirs(kCircularSingly, script));
   }
 }
 
 TEST(LinkedLists, CircularDoublyPrintsWhatYourCodePrints) {
-  const Api api{cdll_initList, cdll_insertFirst, cdll_insertLast, cdll_insertAt, cdll_deleteFirst,
-                cdll_deleteLast, cdll_deleteAt, cdll_deleteKey, cdll_search, cdll_reverse, cdll_traverseForward};
   for (const auto& input : Inputs()) {
     const auto script = MakeListScript(input, ListKind::CircularDoubly);
-    EXPECT_EQ(Ours(ListKind::CircularDoubly, script), Theirs(api, script));
+    EXPECT_EQ(Ours(ListKind::CircularDoubly, script), Theirs(kCircularDoubly, script));
   }
 }
 
@@ -231,9 +226,6 @@ TEST(LinkedLists, SkipListPrintsWhatYourCodePrints) {
     const SkipScript script = MakeSkipScript(input);
     std::string ours;
     FilmSkipList(script, &ours);
-#ifdef ALGOVIZ_LSAN
-    __lsan_disable();  // SkipList.c has no way to free a list
-#endif
     std::srand(script.seed);
     CSkipList* list = skip_createSkipList();
     for (int key : script.keys) skip_insert(list, key);
@@ -242,9 +234,7 @@ TEST(LinkedLists, SkipListPrintsWhatYourCodePrints) {
       theirs += "search " + std::to_string(key) + ": " + std::to_string(skip_search(list, key)) + "\n";
     theirs += "delete " + std::to_string(script.removed) + ": " + std::to_string(skip_delete(list, script.removed)) + "\n";
     theirs += Captured([&] { skip_display(list); });
-#ifdef ALGOVIZ_LSAN
-    __lsan_enable();
-#endif
+    skip_freeSkipList(list);
     EXPECT_EQ(ours, theirs);
   }
 }

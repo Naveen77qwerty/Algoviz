@@ -67,11 +67,13 @@ struct Node *deleteFront(struct Deque *dq) {
   dq->Front = dq->Front->next;
 
   // if there's a new front, sever its prev link so it doesn't point
-  // at freed memory
-  if (dq->Front != NULL) {
-    printf("Deleted value: %d\n", tempNode->data);
+  // at freed memory; if not, the deque is now empty and Rear must not
+  // point at the freed node either
+  if (dq->Front != NULL)
     dq->Front->prev = NULL;
-  }
+  else
+    dq->Rear = NULL;
+  printf("Deleted value: %d\n", tempNode->data);
   free(tempNode);
   dq->size--;
   return dq->Front;
@@ -88,10 +90,11 @@ struct Node *deleteRear(struct Deque *dq) {
 
   // mirror of deleteFront - having prev pointers is what makes this
   // O(1) instead of having to walk from Front to find the new rear
-  if (dq->Rear != NULL) {
-    printf("Deleted value: %d\n", tempNode->data);
+  if (dq->Rear != NULL)
     dq->Rear->next = NULL;
-  }
+  else
+    dq->Front = NULL;
+  printf("Deleted value: %d\n", tempNode->data);
   free(tempNode);
   dq->size--;
   return dq->Rear;
@@ -120,7 +123,7 @@ int getSize(struct Deque *dq) { return dq->size; }
 int getfront(struct Deque *dq) {
   if (dq->Front == NULL) {
     printf("List empty\n");
-    return;
+    return -1;
   }
   return dq->Front->data;
 }
@@ -128,9 +131,21 @@ int getfront(struct Deque *dq) {
 int getRear(struct Deque *dq) {
   if (dq->Rear == NULL) {
     printf("List empty\n");
-    return;
+    return -1;
   }
   return dq->Rear->data;
 }
 
 bool isEmpty(struct Deque *dq) { return dq->Front == NULL; }
+
+// frees every node, front to back, and leaves the deque empty
+void freeDeque(struct Deque *dq) {
+  struct Node *node = dq->Front;
+  while (node != NULL) {
+    struct Node *next = node->next;
+    free(node);
+    node = next;
+  }
+  dq->Front = dq->Rear = NULL;
+  dq->size = 0;
+}

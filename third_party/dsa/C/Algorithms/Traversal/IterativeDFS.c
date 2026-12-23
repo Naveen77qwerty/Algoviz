@@ -44,5 +44,6 @@ int main() {
   addEdge(graph, 2, 4);
 
   DFS(graph, 0);
+  freeGraph(graph);
   return 0;
 }

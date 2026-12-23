@@ -35,3 +35,6 @@ void display(struct Graph *graph) {
     printf("\n");
   }
 }
+
+// the graph is one block (its matrix cells live inside it), so one free releases it
+void freeGraph(struct Graph *graph) { free(graph); }

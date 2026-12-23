@@ -58,6 +58,12 @@ TreeNode *dequeue(Queue *q) {
   return val;
 }
 
+// drops whatever is still queued (the tree nodes themselves stay)
+void clearQueue(Queue *q) {
+  while (!isEmpty(q))
+    dequeue(q);
+}
+
 TreeNode *newNode(int data) {
   TreeNode *newNode = (TreeNode *)malloc(sizeof(TreeNode));
   newNode->data = data;
@@ -108,7 +114,7 @@ void levelOrder(TreeNode *r) {
     return;
   }
   Queue q;
-  q_init(&q);
+  initQueue(&q);
   enqueue(&q, r);
   while (!isEmpty(&q)) {
     TreeNode *n = dequeue(&q);
@@ -204,21 +210,25 @@ int checkCompleteTree(TreeNode *r) {
   if (!r)
     return 0;
   Queue q;
-  q_init(&q);
+  initQueue(&q);
   enqueue(&q, r);
   int end = 0;
   while (!isEmpty(&q)) {
     TreeNode *n = dequeue(&q);
     if (n->left) {
-      if (end)
+      if (end) {
+        clearQueue(&q);  // stopping early: free the queue nodes left over
         return 0;
+      }
       enqueue(&q, n->left);
     } else {
       end = 1;
     }
     if (n->right) {
-      if (end)
+      if (end) {
+        clearQueue(&q);  // stopping early: free the queue nodes left over
         return 0;
+      }
       enqueue(&q, n->right);
     } else {
       end = 1;
@@ -245,7 +255,7 @@ TreeNode *deleteNode(TreeNode *root, int value) {
   }
 
   Queue q;
-  q_init(&q);
+  initQueue(&q);
   enqueue(&q, root);
 
   TreeNode *nodeToDelete = NULL;
@@ -287,4 +297,13 @@ TreeNode *deleteNode(TreeNode *root, int value) {
   free(last);
 
   return root;
+}
+
+// frees the whole tree, children before their parent
+void freeTree(TreeNode *root) {
+  if (!root)
+    return;
+  freeTree(root->left);
+  freeTree(root->right);
+  free(root);
 }

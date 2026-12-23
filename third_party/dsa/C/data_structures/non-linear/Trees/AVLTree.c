@@ -167,3 +167,12 @@ void preorder(struct Node *root) {
   preorder(root->left);
   preorder(root->right);
 }
+
+// frees the tree, children before their parent
+void freeTree(struct Node *root) {
+  if (root == NULL)
+    return;
+  freeTree(root->left);
+  freeTree(root->right);
+  free(root);
+}

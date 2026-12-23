@@ -18,6 +18,9 @@ struct SinglyCircularLinkedList {
   int size;
 };
 
+// declared here because functions above its definition call it
+struct Node *search(struct SinglyCircularLinkedList *list, int searchData);
+
 struct SinglyCircularLinkedList initList() {
   struct SinglyCircularLinkedList list = {NULL, NULL, 0};
   return list;
@@ -110,6 +113,7 @@ struct Node *deleteLast(struct SinglyCircularLinkedList *list) {
     printf("Deleted value : %d\n", list->head->data);
     free(list->head);
     list->head = list->tail = NULL;
+    list->size--;
     return NULL;
   }
   // no prev pointer, so we have to walk from head to find the node
@@ -203,4 +207,19 @@ struct Node *search(struct SinglyCircularLinkedList *list, int searchData) {
   } while (tempNode != list->head);
   printf("Data %d not found\n", searchData);
   return NULL;
+}
+
+// frees every node: the ring is cut at the tail first, so the walk ends at NULL
+void freeList(struct SinglyCircularLinkedList *list) {
+  if (list->head == NULL)
+    return;
+  list->tail->next = NULL;
+  struct Node *node = list->head;
+  while (node != NULL) {
+    struct Node *next = node->next;
+    free(node);
+    node = next;
+  }
+  list->head = list->tail = NULL;
+  list->size = 0;
 }

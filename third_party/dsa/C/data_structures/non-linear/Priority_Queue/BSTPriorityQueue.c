@@ -100,3 +100,12 @@ void display(struct PriorityQueue *pq) {
   inorder(pq->root);
   printf("\n");
 }
+
+// frees the tree, children before their parent
+void freeTree(struct TreeNode *root) {
+  if (root == NULL)
+    return;
+  freeTree(root->left);
+  freeTree(root->right);
+  free(root);
+}

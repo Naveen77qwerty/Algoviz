@@ -97,6 +97,15 @@ void printCodes(struct Node *root, int code[], int depth) {
   printCodes(root->right, code, depth + 1);
 }
 
+// frees the tree bottom-up: children before their parent
+void freeTree(struct Node *root) {
+  if (root == NULL)
+    return;
+  freeTree(root->left);
+  freeTree(root->right);
+  free(root);
+}
+
 void huffmanCoding(char chars[], int freq[], int n) {
   struct MinHeap heap;
   heap.size = 0;
@@ -118,6 +127,7 @@ void huffmanCoding(char chars[], int freq[], int n) {
   struct Node *root = extractMin(&heap);
   int code[MAX_CHARS];
   printCodes(root, code, 0);
+  freeTree(root);
 }
 
 int main() {

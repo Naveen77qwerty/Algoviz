@@ -1,6 +1,5 @@
 #include <gtest/gtest.h>
 
-#include <cstdlib>
 #include <regex>
 #include <string>
 #include <vector>
@@ -8,17 +7,6 @@
 #include "capture.hpp"
 #include "core/input.hpp"
 #include "recorders/greedy/greedy.hpp"
-
-#if defined(__SANITIZE_ADDRESS__)
-#define ALGOVIZ_LSAN 1
-#elif defined(__has_feature)
-#if __has_feature(address_sanitizer)
-#define ALGOVIZ_LSAN 1
-#endif
-#endif
-#ifdef ALGOVIZ_LSAN
-#include <sanitizer/lsan_interface.h>
-#endif
 
 // Your greedy files, renamed per file so they can all be linked (see tests/CMakeLists.txt).
 extern "C" {
@@ -37,15 +25,19 @@ void huff_huffmanCoding(char chars[], int freq[], int n);
 void* dij_createGraph(int n);
 void dij_addEdge(void* graph, int a, int b, int weight);
 void dij_dijkstra(void* graph, int src);
+void dij_freeGraph(void* graph);
 void* prim_createGraph(int n);
 void prim_addEdge(void* graph, int a, int b, int weight);
 void prim_prim(void* graph);
+void prim_freeGraph(void* graph);
 void* krus_createGraph(int n);
 void krus_addEdge(void* graph, int a, int b, int weight);
 void krus_kruskal(void* graph);
+void krus_freeGraph(void* graph);
 void* bor_createGraph(int n);
 void bor_addEdge(void* graph, int a, int b, int weight);
 void bor_boruvka(void* graph);
+void bor_freeGraph(void* graph);
 }
 
 namespace algoviz {
@@ -140,29 +132,13 @@ TEST(Greedy, HuffmanMatchesYourCode) {
     FilmHuffman(letters, &codes);
     std::string chars = letters.chars;
     std::vector<int> counts = letters.counts;
-#ifdef ALGOVIZ_LSAN
-    __lsan_disable();  // HuffmanCoding.c never frees its tree
-#endif
     const std::string printed =
         Captured([&] { huff_huffmanCoding(chars.data(), counts.data(), static_cast<int>(counts.size())); });
-#ifdef ALGOVIZ_LSAN
-    __lsan_enable();
-#endif
     std::string ours;
     for (const auto& line : codes) ours += line + "\n";
     EXPECT_EQ(ours, printed);
   }
 }
-
-// Weighted adjacency lists, laid out as WeightedAdjacencyListGraph.c has them, to be freed.
-struct WeightedNode {
-  int vertex, weight;
-  WeightedNode* next;
-};
-struct WeightedLists {
-  int numVertices;
-  WeightedNode* lists[100];
-};
 
 TEST(Greedy, DijkstraMatchesYourCode) {
   for (const auto& input : Inputs()) {
@@ -175,14 +151,7 @@ TEST(Greedy, DijkstraMatchesYourCode) {
     std::vector<int> theirs;
     for (std::size_t k = 1; k < printed.size(); k += 2) theirs.push_back(printed[k]);  // "vertex \t distance"
     EXPECT_EQ(dist, theirs);
-    auto* lists = static_cast<WeightedLists*>(g);
-    for (int v = 0; v < net.n; ++v)
-      for (WeightedNode* node = lists->lists[v]; node;) {
-        WeightedNode* next = node->next;
-        std::free(node);
-        node = next;
-      }
-    std::free(g);
+    dij_freeGraph(g);
   }
 }
 
@@ -193,16 +162,17 @@ TEST(Greedy, SpanningTreesMatchYourCode) {
     FilmPrim(net, &prim);
     FilmKruskal(net, &kruskal);
     FilmBoruvka(net, &boruvka);
-    const auto run = [&](void* (*create)(int), void (*add)(void*, int, int, int), void (*solve)(void*)) {
+    const auto run = [&](void* (*create)(int), void (*add)(void*, int, int, int), void (*solve)(void*),
+                         void (*release)(void*)) {
       void* g = create(net.n);
       for (const auto& arc : net.arcs) add(g, arc.from, arc.to, arc.weight);
       const std::string printed = Captured([&] { solve(g); });
-      std::free(g);
+      release(g);
       return Numbers(printed);
     };
-    EXPECT_EQ(prim, run(prim_createGraph, prim_addEdge, prim_prim));
-    EXPECT_EQ(kruskal, run(krus_createGraph, krus_addEdge, krus_kruskal));
-    EXPECT_EQ(boruvka, run(bor_createGraph, bor_addEdge, bor_boruvka));
+    EXPECT_EQ(prim, run(prim_createGraph, prim_addEdge, prim_prim, prim_freeGraph));
+    EXPECT_EQ(kruskal, run(krus_createGraph, krus_addEdge, krus_kruskal, krus_freeGraph));
+    EXPECT_EQ(boruvka, run(bor_createGraph, bor_addEdge, bor_boruvka, bor_freeGraph));
     EXPECT_EQ(prim.back(), kruskal.back());  // one minimum, found three ways
     EXPECT_EQ(prim.back(), boruvka.back());
   }

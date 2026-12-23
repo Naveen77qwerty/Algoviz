@@ -98,5 +98,6 @@ int main() {
   addEdge(graph, 3, 4, 9);
 
   boruvka(graph);
+  freeGraph(graph);
   return 0;
 }

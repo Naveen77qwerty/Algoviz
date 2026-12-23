@@ -336,3 +336,13 @@ struct BTreeNode *deleteKey(struct BTreeNode *root, int key) {
 
   return root;
 }
+
+// frees the tree: an internal node's children first, then the node
+void freeTree(struct BTreeNode *node) {
+  if (node == NULL)
+    return;
+  if (!node->isLeaf)
+    for (int i = 0; i <= node->numKeys; i++)
+      freeTree(node->children[i]);
+  free(node);
+}

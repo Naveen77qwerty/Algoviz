@@ -129,6 +129,19 @@ void display(struct Node *node, int depth) {
   }
 }
 
+/**
+ * Frees the tree: every child, then the node's label and the node.
+ *
+ * @param node root of the (sub)tree
+ */
+void freeTree(struct Node *node) {
+  for (int i = 0; i < 26; i++)
+    if (node->child[i])
+      freeTree(node->child[i]);
+  free(node->label);
+  free(node);
+}
+
 int main() {
   struct Node *root = createNode("", 0, 0);
   const char *words[] = {"romane", "romanus", "romulus", "rubens", "ruber", "rubicon", "rubicundus"};
@@ -141,5 +154,6 @@ int main() {
   const char *queries[] = {"romulus", "rubicon", "roman", "rub", "ruby"};
   for (int i = 0; i < 5; i++)
     printf("%-8s -> %s\n", queries[i], search(root, queries[i]) ? "found" : "not found");
+  freeTree(root);
   return 0;
 }

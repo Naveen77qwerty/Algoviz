@@ -58,5 +58,6 @@ int main() {
   addEdge(graph, 3, 4, 9);
 
   prim(graph);
+  freeGraph(graph);
   return 0;
 }

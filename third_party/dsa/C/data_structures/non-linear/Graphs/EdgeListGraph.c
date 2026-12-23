@@ -36,3 +36,6 @@ void display(struct Graph *graph) {
   for (int i = 0; i < graph->numEdges; i++)
     printf("%d - %d\n", graph->edges[i].src, graph->edges[i].dest);
 }
+
+// the graph is one block (its edges live inside it), so one free releases it
+void freeGraph(struct Graph *graph) { free(graph); }

@@ -13,6 +13,9 @@ struct Node {
   struct Node *next;
 };
 
+// declared here because functions above its definition call it
+struct Node *search(struct Node *head, int searchData);
+
 struct Node *createNode(int value) {
   struct Node *newNode = (struct Node *)malloc(sizeof(struct Node));
   newNode->data = value;
@@ -264,7 +267,7 @@ struct Node *copy(struct Node *head, struct Node *headCopy) {
 struct Node *findMiddle(struct Node *head) {
   if (head == NULL) {
     printf("List is empty\n");
-    return;
+    return NULL;
   }
   struct Node *fast = head;
   struct Node *slow = head;
@@ -273,4 +276,13 @@ struct Node *findMiddle(struct Node *head) {
     fast = fast->next->next;
   }
   return slow;
+}
+
+// frees every node, front to back
+void freeList(struct Node *head) {
+  while (head != NULL) {
+    struct Node *next = head->next;
+    free(head);
+    head = next;
+  }
 }

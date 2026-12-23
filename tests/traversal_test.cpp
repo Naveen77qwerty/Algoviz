@@ -13,27 +13,25 @@
 
 // Your C traversals, renamed per file so they can all be linked (see tests/CMakeLists.txt).
 extern "C" {
-struct AdjNode {  // the layout every adjacency-list file uses, so the test can free its graphs
-  int vertex;
-  AdjNode* next;
-};
-struct Graph {
-  int numVertices;
-  AdjNode* adjLists[100];
-};
+struct Graph;
 Graph* bfs_createGraph(int n);
+void bfs_freeGraph(Graph* graph);
 void bfs_addEdge(Graph* graph, int a, int b);
 void bfs_BFS(Graph* graph, int start);
 Graph* dfs_createGraph(int n);
+void dfs_freeGraph(Graph* graph);
 void dfs_addEdge(Graph* graph, int a, int b);
 void dfs_DFS(Graph* graph, int start);
 Graph* idfs_createGraph(int n);
+void idfs_freeGraph(Graph* graph);
 void idfs_addEdge(Graph* graph, int a, int b);
 void idfs_DFS(Graph* graph, int start);
 Graph* topo_createGraph(int n);
+void topo_freeGraph(Graph* graph);
 void topo_addEdge(Graph* graph, int a, int b);
 void topo_topologicalSort(Graph* graph);
 Graph* topod_createGraph(int n);
+void topod_freeGraph(Graph* graph);
 void topod_addEdge(Graph* graph, int a, int b);
 void topod_topologicalSort(Graph* graph);
 
@@ -97,16 +95,6 @@ std::vector<int> Numbers(const std::string& text) {
   return out;
 }
 
-void Free(Graph* graph) {
-  for (int v = 0; v < graph->numVertices; ++v)
-    for (AdjNode* node = graph->adjLists[v]; node;) {
-      AdjNode* next = node->next;
-      std::free(node);
-      node = next;
-    }
-  std::free(graph);
-}
-
 // Builds the graph in one of the adjacency-list files, adding arcs in the order the animation did.
 template <class Create, class Add>
 Graph* Listed(const Net& net, Create create, Add add) {
@@ -137,13 +125,13 @@ TEST(GraphTraversals, BfsAndBothDfsMatchYourCode) {
     EXPECT_EQ(bfs.size(), static_cast<std::size_t>(net.n));  // the graph is connected
     Graph* g = Listed(net, bfs_createGraph, bfs_addEdge);
     EXPECT_EQ(bfs, Numbers(Captured([&] { bfs_BFS(g, 0); })));
-    Free(g);
+    bfs_freeGraph(g);
     g = Listed(net, dfs_createGraph, dfs_addEdge);
     EXPECT_EQ(dfs, Numbers(Captured([&] { dfs_DFS(g, 0); })));
-    Free(g);
+    dfs_freeGraph(g);
     g = Listed(net, idfs_createGraph, idfs_addEdge);
     EXPECT_EQ(idfs, Numbers(Captured([&] { idfs_DFS(g, 0); })));
-    Free(g);
+    idfs_freeGraph(g);
   }
 }
 
@@ -236,7 +224,7 @@ TEST(GraphTraversals, TopologicalSortsMatchYourCode) {
     FilmTopologicalSort(net, &out);
     Graph* g = Listed(net, topo_createGraph, topo_addEdge);
     const std::string printed = Captured([&] { topo_topologicalSort(g); });
-    Free(g);
+    topo_freeGraph(g);
     if (printed.find("cycle") != std::string::npos) {
       EXPECT_TRUE(out.empty()) << printed;
       ++cycles;
@@ -248,7 +236,7 @@ TEST(GraphTraversals, TopologicalSortsMatchYourCode) {
     FilmTopologicalSortDfs(net, &out);
     g = Listed(net, topod_createGraph, topod_addEdge);
     EXPECT_EQ(out, Numbers(Captured([&] { topod_topologicalSort(g); })));
-    Free(g);
+    topod_freeGraph(g);
   }
   EXPECT_GT(cycles, 3);  // Kahn's ending with a cycle is shown now and then
 }

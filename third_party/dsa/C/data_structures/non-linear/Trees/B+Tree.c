@@ -12,8 +12,10 @@
 #define ORDER 4
 
 struct BPlusTreeNode {
-  int keys[ORDER - 1];
-  struct BPlusTreeNode *children[ORDER];  // unused in leaves; index i is the subtree with keys < keys[i]
+  // one slot more than a node keeps: an insert fills a node to ORDER keys
+  // (and ORDER + 1 children) before insertRec splits it
+  int keys[ORDER];
+  struct BPlusTreeNode *children[ORDER + 1];  // unused in leaves; index i is the subtree with keys < keys[i]
   struct BPlusTreeNode *next;             // chains leaves together for range scans, NULL in internal nodes
   int numKeys;
   bool isLeaf;
@@ -25,7 +27,7 @@ struct BPlusTreeNode *createNode(bool isLeaf) {
   node->isLeaf = isLeaf;
   node->numKeys = 0;
   node->next = NULL;
-  for (int i = 0; i < ORDER; i++)
+  for (int i = 0; i <= ORDER; i++)
     node->children[i] = NULL;
   return node;
 }
@@ -213,4 +215,14 @@ void rangeQuery(struct BPlusTreeNode *root, int low, int high) {
     leaf = leaf->next;
   }
   printf("\n");
+}
+
+// frees the tree: an internal node's children first, then the node
+void freeTree(struct BPlusTreeNode *node) {
+  if (node == NULL)
+    return;
+  if (!node->isLeaf)
+    for (int i = 0; i <= node->numKeys; i++)
+      freeTree(node->children[i]);
+  free(node);
 }
