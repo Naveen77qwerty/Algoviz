@@ -212,13 +212,40 @@ add_renamed(quickhull_c ${dc}/QuickHull.c qh sideOfLine distanceFromLine findHul
 add_renamed(strassen_c ${dc}/StrassenMatrixMultiplication.c str allocMatrix freeMatrix addMatrix strassen
             printMatrix)
 
+# Linked lists. Four of them call search() before declaring it, so a header declaring it is
+# included first (refs/list_search.h); SinglyLinkedList.c also has `return;` in findMiddle.
+set(ll C/data_structures/linear/linked_lists)
+add_renamed(sll_c ${ll}/SinglyLinkedList.c sll createNode insertFirst insertLast insertAt insertAfter
+            deleteFirst deleteLast deleteAt deleteKey getSize traverse update search getAtIndex isEmpty
+            reverse last copy findMiddle)
+add_renamed(dll_c ${ll}/DoublyLinkedList.c dll initList createNode insertFirst insertLast insertAfter
+            insertAt deleteFirst deleteLast deleteAt deleteKey search update reverse copy traverseForward
+            traverseBackward isEmpty getSize)
+add_renamed(csll_c ${ll}/CircularSinglyLinkedList.c csll initList createNode insertFirst insertLast
+            insertAt deleteFirst deleteLast deleteAt isEmpty traverse size update search)
+add_renamed(cdll_c ${ll}/CircularDoublyLinkedList.c cdll initList createNode insertFirst insertLast
+            insertAt deleteFirst deleteLast deleteAt deleteKey traverseForward traverseBackward isEmpty
+            update search size reverse)
+foreach(list sll_c:Node dll_c:DoublyLinkedList csll_c:SinglyCircularLinkedList
+        cdll_c:DoublyCircularLinkedList)
+  string(REPLACE ":" ";" pair ${list})
+  list(GET pair 0 target)
+  list(GET pair 1 type)
+  target_compile_definitions(${target} PRIVATE LIST=${type})
+  target_compile_options(${target} PRIVATE -include ${CMAKE_CURRENT_SOURCE_DIR}/refs/list_search.h)
+endforeach()
+target_compile_options(sll_c PRIVATE -Wno-error=return-mismatch -Wno-error=return-type)
+add_renamed(floyd_c ${ll}/FloydCycleDetection.c floyd createNode getCycleMeetingPoint hasCycle
+            findCycleStart getCycleLength removeCycle printList freeList)
+add_renamed(skip_c ${ll}/SkipList.c skip createNode createSkipList randomLevel search insert delete display)
+
 add_executable(algoviz_tests sort_test.cpp search_test.cpp player_test.cpp screen_test.cpp
                structure_test.cpp scene_test.cpp
                string_test.cpp picture_test.cpp
                matrix_search_test.cpp dp_test.cpp traversal_test.cpp
                representation_test.cpp disjoint_set_test.cpp
                greedy_test.cpp backtracking_test.cpp
-               branch_bound_test.cpp divide_test.cpp)
+               branch_bound_test.cpp divide_test.cpp list_test.cpp)
 target_link_libraries(algoviz_tests PRIVATE algoviz_lib ${refs} pq_cpp Threads::Threads m
                       GTest::gtest_main)
 target_compile_options(algoviz_tests PRIVATE ${ALGOVIZ_WARNINGS})

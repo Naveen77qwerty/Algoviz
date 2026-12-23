@@ -1,0 +1,253 @@
+#include <gtest/gtest.h>
+
+#include <cstdlib>
+#include <regex>
+#include <string>
+#include <vector>
+
+#include "capture.hpp"
+#include "core/input.hpp"
+#include "recorders/lists/lists.hpp"
+
+#if defined(__SANITIZE_ADDRESS__)
+#define ALGOVIZ_LSAN 1
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#define ALGOVIZ_LSAN 1
+#endif
+#endif
+#ifdef ALGOVIZ_LSAN
+#include <sanitizer/lsan_interface.h>
+#endif
+
+// Your linked list files, renamed per file so they can all be linked (see tests/CMakeLists.txt).
+extern "C" {
+struct SNode {
+  int data;
+  SNode* next;
+};
+SNode* sll_insertFirst(SNode*, int);
+SNode* sll_insertLast(SNode*, int);
+SNode* sll_insertAt(SNode*, int, int);
+SNode* sll_deleteFirst(SNode*);
+SNode* sll_deleteLast(SNode*);
+SNode* sll_deleteKey(SNode*, int);
+SNode* sll_search(SNode*, int);
+SNode* sll_reverse(SNode*);
+SNode* sll_findMiddle(SNode*);
+void sll_traverse(SNode*);
+
+// The doubly and the two circular files all keep {head, tail, size}.
+struct CList {
+  void* head;
+  void* tail;
+  int size;
+};
+#define LIST_API(p)                          \
+  CList p##_initList();                      \
+  void* p##_insertFirst(CList*, int);        \
+  void* p##_insertLast(CList*, int);         \
+  void* p##_insertAt(CList*, int, int);      \
+  void* p##_deleteFirst(CList*);             \
+  void* p##_deleteLast(CList*);              \
+  void* p##_deleteAt(CList*, int);           \
+  void* p##_search(CList*, int);
+LIST_API(dll)
+LIST_API(csll)
+LIST_API(cdll)
+void* dll_deleteKey(CList*, int);
+void* dll_reverse(CList*);
+void dll_traverseForward(CList*);
+void csll_traverse(CList*);
+void* cdll_deleteKey(CList*, int);
+void* cdll_reverse(CList*);
+void cdll_traverseForward(CList*);
+
+struct FNode {
+  int data;
+  FNode* next;
+};
+FNode* floyd_createNode(int);
+bool floyd_hasCycle(FNode*);
+FNode* floyd_findCycleStart(FNode*);
+int floyd_getCycleLength(FNode*);
+bool floyd_removeCycle(FNode*);
+void floyd_printList(FNode*, int);
+void floyd_freeList(FNode*);
+
+struct CSkipList;
+CSkipList* skip_createSkipList();
+void skip_insert(CSkipList*, int);
+int skip_search(CSkipList*, int);
+int skip_delete(CSkipList*, int);
+void skip_display(CSkipList*);
+}
+
+namespace algoviz {
+namespace {
+
+std::vector<std::vector<int>> Inputs() {
+  std::vector<std::vector<int>> all;
+  for (std::uint32_t seed = 1; seed <= 60; ++seed)
+    all.push_back(MakeInput(seed % 3 ? InputKind::Random : InputKind::FewUnique, 4 + static_cast<int>(seed % 12) * 4, seed));
+  return all;
+}
+
+std::vector<int> Numbers(const std::string& text) {
+  std::vector<int> out;
+  const std::regex number("-?[0-9]+");
+  for (auto it = std::sregex_iterator(text.begin(), text.end(), number); it != std::sregex_iterator(); ++it)
+    out.push_back(std::stoi(it->str()));
+  return out;
+}
+
+std::string Ours(ListKind kind, const std::vector<ListOp>& script) {
+  std::string printed;
+  FilmList(kind, script, &printed);
+  return printed;
+}
+
+TEST(LinkedLists, SinglyPrintsWhatYourCodePrints) {
+  for (const auto& input : Inputs()) {
+    const auto script = MakeListScript(input, ListKind::Singly);
+    SNode* head = nullptr;
+    int middle = -1;
+    const std::string theirs = Captured([&] {
+      for (const ListOp& op : script) {
+        switch (op.kind) {
+          case ListOp::InsertFirst: head = sll_insertFirst(head, op.a); break;
+          case ListOp::InsertLast: head = sll_insertLast(head, op.a); break;
+          case ListOp::InsertAt: head = sll_insertAt(head, op.a, op.b); break;
+          case ListOp::DeleteLast: head = sll_deleteLast(head); break;
+          case ListOp::DeleteKey: head = sll_deleteKey(head, op.a); break;
+          case ListOp::Search: sll_search(head, op.a); break;
+          case ListOp::Reverse: head = sll_reverse(head); break;
+          case ListOp::Middle: middle = sll_findMiddle(head)->data; break;
+          default: FAIL() << "not in the singly script";
+        }
+      }
+      sll_traverse(head);
+    });
+    Captured([&] { while (head) head = sll_deleteFirst(head); });
+    EXPECT_EQ(Ours(ListKind::Singly, script), theirs);
+    // findMiddle prints nothing, so its answer is read from the caption that shows it
+    std::string shown;
+    for (const Scene& scene : FilmList(ListKind::Singly, script).scenes)
+      if (scene.caption.rfind("findMiddle(): fast is done", 0) == 0) shown = scene.caption;
+    EXPECT_EQ(Numbers(shown), std::vector<int>{middle}) << shown;
+  }
+}
+
+struct Api {
+  CList (*init)();
+  void* (*insert_first)(CList*, int);
+  void* (*insert_last)(CList*, int);
+  void* (*insert_at)(CList*, int, int);
+  void* (*delete_first)(CList*);
+  void* (*delete_last)(CList*);
+  void* (*delete_at)(CList*, int);
+  void* (*delete_key)(CList*, int);
+  void* (*search)(CList*, int);
+  void* (*reverse)(CList*);
+  void (*traverse)(CList*);
+};
+
+std::string Theirs(const Api& api, const std::vector<ListOp>& script) {
+  CList list = api.init();
+  const std::string printed = Captured([&] {
+    for (const ListOp& op : script) {
+      switch (op.kind) {
+        case ListOp::InsertFirst: api.insert_first(&list, op.a); break;
+        case ListOp::InsertLast: api.insert_last(&list, op.a); break;
+        case ListOp::InsertAt: api.insert_at(&list, op.a, op.b); break;
+        case ListOp::DeleteFirst: api.delete_first(&list); break;
+        case ListOp::DeleteLast: api.delete_last(&list); break;
+        case ListOp::DeleteAt: api.delete_at(&list, op.a); break;
+        case ListOp::DeleteKey: api.delete_key(&list, op.a); break;
+        case ListOp::Search: api.search(&list, op.a); break;
+        case ListOp::Reverse: api.reverse(&list); break;
+        case ListOp::Middle: ADD_FAILURE() << "only the singly list has findMiddle"; break;
+      }
+    }
+    api.traverse(&list);
+  });
+  Captured([&] { while (list.head) api.delete_first(&list); });
+  return printed;
+}
+
+TEST(LinkedLists, DoublyPrintsWhatYourCodePrints) {
+  const Api api{dll_initList, dll_insertFirst, dll_insertLast, dll_insertAt, dll_deleteFirst, dll_deleteLast,
+                dll_deleteAt, dll_deleteKey, dll_search, dll_reverse, dll_traverseForward};
+  for (const auto& input : Inputs()) {
+    const auto script = MakeListScript(input, ListKind::Doubly);
+    EXPECT_EQ(Ours(ListKind::Doubly, script), Theirs(api, script));
+  }
+}
+
+TEST(LinkedLists, CircularSinglyPrintsWhatYourCodePrints) {
+  const Api api{csll_initList, csll_insertFirst, csll_insertLast, csll_insertAt, csll_deleteFirst,
+                csll_deleteLast, csll_deleteAt, nullptr, csll_search, nullptr, csll_traverse};
+  for (const auto& input : Inputs()) {
+    const auto script = MakeListScript(input, ListKind::CircularSingly);
+    EXPECT_EQ(Ours(ListKind::CircularSingly, script), Theirs(api, script));
+  }
+}
+
+TEST(LinkedLists, CircularDoublyPrintsWhatYourCodePrints) {
+  const Api api{cdll_initList, cdll_insertFirst, cdll_insertLast, cdll_insertAt, cdll_deleteFirst,
+                cdll_deleteLast, cdll_deleteAt, cdll_deleteKey, cdll_search, cdll_reverse, cdll_traverseForward};
+  for (const auto& input : Inputs()) {
+    const auto script = MakeListScript(input, ListKind::CircularDoubly);
+    EXPECT_EQ(Ours(ListKind::CircularDoubly, script), Theirs(api, script));
+  }
+}
+
+TEST(LinkedLists, FloydFindsWhatYourCodeFinds) {
+  int loops = 0;
+  for (const auto& input : Inputs()) {
+    const Loop loop = MakeLoop(input);
+    std::vector<int> ours;
+    FilmFloydCycle(loop, &ours);
+    std::vector<FNode*> nodes;
+    for (int v : loop.values) nodes.push_back(floyd_createNode(v));
+    for (std::size_t k = 0; k + 1 < nodes.size(); ++k) nodes[k]->next = nodes[k + 1];
+    if (loop.back >= 0) nodes.back()->next = nodes[static_cast<std::size_t>(loop.back)];
+    FNode* head = nodes.front();
+    const bool cycle = floyd_hasCycle(head);
+    FNode* start = floyd_findCycleStart(head);
+    std::vector<int> theirs{cycle, start ? start->data : -1, floyd_getCycleLength(head)};
+    floyd_removeCycle(head);
+    for (int v : Numbers(Captured([&] { floyd_printList(head, 20); }))) theirs.push_back(v);
+    floyd_freeList(head);
+    EXPECT_EQ(ours, theirs);
+    loops += cycle;
+  }
+  EXPECT_GT(loops, 20);  // most inputs make a loop, some don't
+  EXPECT_LT(loops, 60);
+}
+
+TEST(LinkedLists, SkipListPrintsWhatYourCodePrints) {
+  for (const auto& input : Inputs()) {
+    const SkipScript script = MakeSkipScript(input);
+    std::string ours;
+    FilmSkipList(script, &ours);
+#ifdef ALGOVIZ_LSAN
+    __lsan_disable();  // SkipList.c has no way to free a list
+#endif
+    std::srand(script.seed);
+    CSkipList* list = skip_createSkipList();
+    for (int key : script.keys) skip_insert(list, key);
+    std::string theirs = Captured([&] { skip_display(list); });
+    for (int key : {script.present, script.absent})
+      theirs += "search " + std::to_string(key) + ": " + std::to_string(skip_search(list, key)) + "\n";
+    theirs += "delete " + std::to_string(script.removed) + ": " + std::to_string(skip_delete(list, script.removed)) + "\n";
+    theirs += Captured([&] { skip_display(list); });
+#ifdef ALGOVIZ_LSAN
+    __lsan_enable();
+#endif
+    EXPECT_EQ(ours, theirs);
+  }
+}
+
+}  // namespace
+}  // namespace algoviz

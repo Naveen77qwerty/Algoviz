@@ -14,6 +14,7 @@
 #include "recorders/graphs/representations.hpp"
 #include "recorders/graphs/traversal.hpp"
 #include "recorders/greedy/greedy.hpp"
+#include "recorders/lists/lists.hpp"
 #include "recorders/graphs/tree_walks.hpp"
 #include "recorders/searching/matrix_search.hpp"
 #include "recorders/searching/searches.hpp"
@@ -62,6 +63,20 @@ const std::map<std::string, Animation>& Animations() {
        {"O(log n)", "sorted first, recursive binary shown", "middle", RecordRecursiveBinarySearch}},
       {"Algorithms/DivideAndConquer/BinarySearch",
        {"O(log n)", "sorted first, recursive", "middle", RecordRecursiveBinarySearch}},
+      {"data_structures/linear/linked_lists/SinglyLinkedList",
+       Picture("O(1) head, O(n) else", "head only, no tail", RecordSinglyLinkedList)},
+      {"data_structures/linear/linked_lists/DoublyLinkedList",
+       Picture("O(1) ends, O(n) middle", "links both ways", RecordDoublyLinkedList)},
+      {"data_structures/linear/linked_lists/CircularSinglyLinkedList",
+       Picture("O(1) add at ends", "tail links back to head", RecordCircularSinglyLinkedList)},
+      {"data_structures/linear/linked_lists/CircularDoublyLinkedList",
+       Picture("O(1) ends, O(n) middle", "wraps both ways", RecordCircularDoublyLinkedList)},
+      {"data_structures/linear/linked_lists/FloydCycleDetection",
+       Picture("O(n), O(1) space", "slow and fast pointers", RecordFloydCycle)},
+      {"Algorithms/Traversal/FloydCycleDetection",
+       Picture("O(n), O(1) space", "slow and fast pointers", RecordFloydCycle)},
+      {"data_structures/linear/linked_lists/SkipList",
+       Picture("O(log n) expected", "random tower heights", RecordSkipList)},
       {"data_structures/linear/stack_&_queues/Stack",
        {"O(1)", "linked list, head is the top", "", RecordStack, nullptr, "", Shape::Stack,
         "Done: what is left, top first."}},
