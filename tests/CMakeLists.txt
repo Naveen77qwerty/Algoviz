@@ -100,6 +100,9 @@ add_library(pq_cpp STATIC refs/array_pq_cpp.cpp refs/heap_pq_cpp.cpp refs/bst_pq
 target_include_directories(pq_cpp PRIVATE ${dsa}/C++ ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(pq_cpp PRIVATE -w)
 
+# Matrix searches. MatrixBinarySearch.c only includes RowColMatrixSearch.c.
+add_reference(row_col_c C/Searching_algorithms/RowColMatrixSearch.c printMatrix=row_col_c_print)
+
 # String matching. The C++ versions return where they found it, so they are checked too.
 set(s Algorithms/Strings)
 add_reference(kmp_c C/${s}/KMP.c)
@@ -113,7 +116,8 @@ add_reference(rabin_karp_cpp C++/${s}/RabinKarp.cpp rabinKarp=rabin_karp_cpp)
 find_package(Threads REQUIRED)
 add_executable(algoviz_tests sort_test.cpp search_test.cpp player_test.cpp screen_test.cpp
                structure_test.cpp scene_test.cpp
-               string_test.cpp picture_test.cpp)
+               string_test.cpp picture_test.cpp
+               matrix_search_test.cpp)
 target_link_libraries(algoviz_tests PRIVATE algoviz_lib ${refs} pq_cpp Threads::Threads m
                       GTest::gtest_main)
 target_compile_options(algoviz_tests PRIVATE ${ALGOVIZ_WARNINGS})

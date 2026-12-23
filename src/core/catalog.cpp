@@ -6,6 +6,7 @@
 #include <tuple>
 #include <map>
 
+#include "recorders/searching/matrix_search.hpp"
 #include "recorders/searching/searches.hpp"
 #include "recorders/sorting/sorts.hpp"
 #include "recorders/strings/strings.hpp"
@@ -75,6 +76,10 @@ const std::map<std::string, Animation>& Animations() {
        {"O(h)", "tree of height h, O(n) if sorted", "node being visited",
         RecordBstPriorityQueue, nullptr, "", Shape::Tree,
         "Done: all added, the largest few taken out."}},
+      {"Searching_algorithms/RowColMatrixSearch",
+       Picture("O(rows + cols)", "staircase from the top right", RecordRowColMatrixSearch)},
+      {"Searching_algorithms/MatrixBinarySearch",
+       Picture("O(log(r·c))", "one sorted array, row by row", RecordMatrixBinarySearch)},
       {"Algorithms/Strings/KMP", Picture("O(n + m)", "never steps back in the text", RecordKmp)},
       {"Algorithms/Strings/BoyerMoore",
        Picture("O(n/m) to O(nm)", "compares right to left", RecordBoyerMoore)},

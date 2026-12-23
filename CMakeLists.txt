@@ -28,6 +28,7 @@ add_library(algoviz_lib
   src/core/input.cpp
   src/core/player.cpp
   src/recorders/film.cpp
+  src/recorders/searching/matrix_search.cpp
   src/recorders/searching/searches.cpp
   src/recorders/sorting/bubble.cpp
   src/recorders/sorting/sorts.cpp
