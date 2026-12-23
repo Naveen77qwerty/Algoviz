@@ -13,7 +13,6 @@ namespace algoviz {
 // every shot taken after.
 class Film {
  public:
-  explicit Film(std::vector<int> input = {});
   void Shot(std::vector<Panel> panels, std::string caption);
   int& Count(const std::string& name);  // shown in the order they were first used
   Trace Take();

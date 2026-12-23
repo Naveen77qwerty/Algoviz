@@ -31,6 +31,7 @@ add_library(algoviz_lib
   src/recorders/searching/searches.cpp
   src/recorders/sorting/bubble.cpp
   src/recorders/sorting/sorts.cpp
+  src/recorders/strings/strings.cpp
   src/recorders/structures/structures.cpp
   src/ui/scene_view.cpp
   src/ui/screen.cpp

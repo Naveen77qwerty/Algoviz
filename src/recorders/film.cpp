@@ -5,8 +5,6 @@
 
 namespace algoviz {
 
-Film::Film(std::vector<int> input) { trace_.input = std::move(input); }
-
 void Film::Shot(std::vector<Panel> panels, std::string caption) {
   std::string tally;
   for (const auto& [name, count] : counts_) tally += (tally.empty() ? "" : "  ") + name + " " + std::to_string(count);

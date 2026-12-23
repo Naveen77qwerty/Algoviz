@@ -31,7 +31,7 @@ std::string LineWith(const std::string& out, const std::string& needle) {
 }
 
 TEST(Film, TheFirstShotIsShownAtTheStartAndEachLaterOneIsAStep) {
-  Film film({1, 2});
+  Film film;
   ++film.Count("compares");
   film.Shot({}, "start");
   film.Shot({}, "one");

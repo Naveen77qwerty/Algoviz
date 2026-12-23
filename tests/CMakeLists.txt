@@ -100,9 +100,20 @@ add_library(pq_cpp STATIC refs/array_pq_cpp.cpp refs/heap_pq_cpp.cpp refs/bst_pq
 target_include_directories(pq_cpp PRIVATE ${dsa}/C++ ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(pq_cpp PRIVATE -w)
 
+# String matching. The C++ versions return where they found it, so they are checked too.
+set(s Algorithms/Strings)
+add_reference(kmp_c C/${s}/KMP.c)
+add_reference(boyer_moore_c C/${s}/BoyerMoore.c)
+add_reference(rabin_karp_c C/${s}/RabinKarp.c)
+add_reference(kmp_cpp C++/${s}/KMP.cpp kmpSearch=kmp_search_cpp buildLPS=kmp_cpp_lps)
+add_reference(boyer_moore_cpp C++/${s}/BoyerMoore.cpp boyerMoore=boyer_moore_cpp
+              buildBadChar=boyer_moore_cpp_bad buildGoodSuffix=boyer_moore_cpp_good)
+add_reference(rabin_karp_cpp C++/${s}/RabinKarp.cpp rabinKarp=rabin_karp_cpp)
+
 find_package(Threads REQUIRED)
 add_executable(algoviz_tests sort_test.cpp search_test.cpp player_test.cpp screen_test.cpp
-               structure_test.cpp scene_test.cpp)
+               structure_test.cpp scene_test.cpp
+               string_test.cpp picture_test.cpp)
 target_link_libraries(algoviz_tests PRIVATE algoviz_lib ${refs} pq_cpp Threads::Threads m
                       GTest::gtest_main)
 target_compile_options(algoviz_tests PRIVATE ${ALGOVIZ_WARNINGS})
