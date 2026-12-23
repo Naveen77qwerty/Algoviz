@@ -92,7 +92,9 @@ add_renamed(heap_pq_c ${p}/HeapPriorityQueue.c heap_pq initQueue isEmpty isFull 
 add_renamed(bst_pq_c ${p}/BSTPriorityQueue.c bst_pq initQueue isEmpty newNode insertNode insert
             findMax deleteMax peekMax extractMax inorder display)
 # Deque.c has `return;` in a function that returns int, which GCC 14 and Clang 16 refuse by default.
-target_compile_options(deque_c PRIVATE -Wno-error=return-mismatch -Wno-error=return-type)
+# -Wno-return-mismatch, not -Wno-error=return-mismatch: GCC 13 has no such warning, and it ignores an
+# unknown -Wno- but stops on an unknown -Wno-error=.
+target_compile_options(deque_c PRIVATE -Wno-return-mismatch -Wno-error=return-type)
 
 # The C++ priority queues are classes with the same names (PriorityQueue, Node), so each is built
 # in a file of its own with the classes renamed, behind a small interface.
@@ -234,7 +236,7 @@ foreach(list sll_c:Node dll_c:DoublyLinkedList csll_c:SinglyCircularLinkedList
   target_compile_definitions(${target} PRIVATE LIST=${type})
   target_compile_options(${target} PRIVATE -include ${CMAKE_CURRENT_SOURCE_DIR}/refs/list_search.h)
 endforeach()
-target_compile_options(sll_c PRIVATE -Wno-error=return-mismatch -Wno-error=return-type)
+target_compile_options(sll_c PRIVATE -Wno-return-mismatch -Wno-error=return-type)
 add_renamed(floyd_c ${ll}/FloydCycleDetection.c floyd createNode getCycleMeetingPoint hasCycle
             findCycleStart getCycleLength removeCycle printList freeList)
 add_renamed(skip_c ${ll}/SkipList.c skip createNode createSkipList randomLevel search insert delete display)
@@ -289,5 +291,11 @@ add_executable(algoviz_tests sort_test.cpp search_test.cpp player_test.cpp scree
 target_link_libraries(algoviz_tests PRIVATE algoviz_lib ${refs} pq_cpp Threads::Threads m
                       GTest::gtest_main)
 target_compile_options(algoviz_tests PRIVATE ${ALGOVIZ_WARNINGS})
+# The tests call your C functions through declarations whose structs have other names (CList for
+# struct DoublyLinkedList), which clang's check of calls through function pointers stops on though
+# the layouts match. GCC has no such check.
+if(ALGOVIZ_SANITIZE AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+  target_compile_options(algoviz_tests PRIVATE -fno-sanitize=function)
+endif()
 target_compile_definitions(algoviz_tests PRIVATE ALGOVIZ_SOURCE_DIR="${dsa}")
 gtest_discover_tests(algoviz_tests)
