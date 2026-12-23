@@ -117,6 +117,23 @@ TEST(SceneView, AnEdgeOfADirectedGraphEndsInAnArrow) {
   EXPECT_TRUE(Has(out, "↓"));
 }
 
+// 0, 1 and 2 in a row, joined as given.
+GraphPanel Row(const std::vector<std::pair<int, int>>& pairs) {
+  GraphPanel graph;
+  for (int k = 0; k < 3; ++k) graph.nodes.push_back({std::to_string(k), 50 * k, 50});
+  for (auto [a, b] : pairs) graph.edges.push_back({a, b});
+  return graph;
+}
+
+TEST(SceneView, ALineGoesRoundANodeInItsWaySoItCannotBeReadAsTwoEdges) {
+  const auto chain = Render({{Row({{0, 1}, {1, 2}})}, "", ""});
+  EXPECT_TRUE(Has(LineWith(chain, "(1)"), "⠒(1)⠒")) << chain;
+  const auto skip = Render({{Row({{0, 2}})}, "", ""});
+  const auto row = LineWith(skip, "(1)");
+  EXPECT_FALSE(Has(row, "⠒(1)") || Has(row, "(1)⠒")) << skip;  // 0-2 does not run behind 1
+  EXPECT_NE(std::regex_replace(skip, std::regex("[ ()012\n]"), ""), "") << skip;  // but it is drawn
+}
+
 TEST(SceneView, ATreeStandsUpWithEachNodeOverItsChildren) {
   TreePanel tree{"", {{"50", Tone::Plain, {1, 2}}, {"30", Tone::Plain, {3, -1}}, {"70", Tone::Plain, {-1, 4}},
                       {"20"}, {"80"}}, 0};

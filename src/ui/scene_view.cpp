@@ -158,14 +158,11 @@ Canvas DrawGraph(const GraphPanel& graph, int width, int height) {
     Tone tone;
   };
   std::vector<Arrow> arrows;
-  for (const GraphPanel::Edge* edge : edges) {
-    const Spot a = at[static_cast<std::size_t>(edge->from)], b = at[static_cast<std::size_t>(edge->to)];
-    const Color colour = StyleOf(edge->tone).colour;
-    // a straight line of dots between the two centres
+  // A straight line of dots between two cell centres; a dot is 1/2 of a cell across and 1/4 down.
+  const auto line = [](Spot a, Spot b, std::vector<Spot>& dots) {
     const int x0 = 2 * a.x, y0 = 4 * a.y + 1, x1 = 2 * b.x, y1 = 4 * b.y + 1;
     const int dx = std::abs(x1 - x0), dy = -std::abs(y1 - y0);
     const int sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
-    std::vector<Spot> dots;
     for (int x = x0, y = y0, error = dx + dy;;) {
       dots.push_back({x, y});
       if (x == x1 && y == y1) break;
@@ -173,14 +170,59 @@ Canvas DrawGraph(const GraphPanel& graph, int width, int height) {
       if (twice >= dy) { error += dy; x += sx; }
       if (twice <= dx) { error += dx; y += sy; }
     }
+  };
+  // Whether dots run behind a node other than the two a line joins: 0-2 drawn through 1 would
+  // read as 0-1 and 1-2.
+  const auto behind = [&](const std::vector<Spot>& dots, const GraphPanel::Edge& edge) {
+    for (const Spot& d : dots)
+      for (std::size_t k = 0; k < at.size(); ++k)
+        if (static_cast<int>(k) != edge.from && static_cast<int>(k) != edge.to && d.y / 4 == at[k].y &&
+            std::abs(d.x / 2 - at[k].x) <= label / 2)
+          return true;
+    return false;
+  };
+  // Such a line bends at a point near its middle instead, the nearest one that clears every node.
+  std::vector<std::optional<Spot>> bends(graph.edges.size());
+  for (std::size_t e = 0; e < graph.edges.size(); ++e) {
+    const GraphPanel::Edge& edge = graph.edges[e];
+    const Spot a = at[static_cast<std::size_t>(edge.from)], b = at[static_cast<std::size_t>(edge.to)];
+    std::vector<Spot> dots;
+    line(a, b, dots);
+    if (!behind(dots, edge)) continue;
+    std::vector<Spot> offsets;
+    for (int oy = -4; oy <= 4; ++oy)
+      for (int ox = -12; ox <= 12; ++ox) offsets.push_back({ox, oy});
+    std::stable_sort(offsets.begin(), offsets.end(), [](Spot p, Spot q) {
+      return p.x * p.x + 4 * p.y * p.y < q.x * q.x + 4 * q.y * q.y;  // a cell is about twice as tall as wide
+    });
+    for (const Spot o : offsets) {
+      const Spot m{(a.x + b.x) / 2 + o.x, (a.y + b.y) / 2 + o.y};
+      if (m.x < 0 || m.x >= width || m.y < top || m.y >= height || on_node(m.x, m.y)) continue;
+      dots.clear();
+      line(a, m, dots);
+      line(m, b, dots);
+      if (!behind(dots, edge)) {
+        bends[e] = m;
+        break;
+      }
+    }
+  }
+  for (const GraphPanel::Edge* edge : edges) {
+    const std::optional<Spot> bend = bends[static_cast<std::size_t>(edge - graph.edges.data())];
+    const Spot a = at[static_cast<std::size_t>(edge->from)], b = at[static_cast<std::size_t>(edge->to)];
+    const Spot last = bend ? *bend : a;  // where the part of the line into b starts
+    const Color colour = StyleOf(edge->tone).colour;
+    std::vector<Spot> dots;
+    line(a, last, dots);
+    line(last, b, dots);
     for (const Spot& d : dots)
       if (!on_node(d.x / 2, d.y / 4)) canvas.Dot(d.x, d.y, colour);
     if (graph.directed) {  // an arrowhead just before the node it points at
       static constexpr const char* kArrows[] = {"→", "↘", "↓", "↙", "←", "↖", "↑", "↗"};
-      const double angle = std::atan2(2.0 * (b.y - a.y), static_cast<double>(b.x - a.x));
+      const double angle = std::atan2(2.0 * (b.y - last.y), static_cast<double>(b.x - last.x));
       int sector = (static_cast<int>(std::lround(angle / (M_PI / 4))) + 8) % 8;
       // A slanted line's head goes in the row above or below its node, off any level line beside it.
-      const bool slanted = a.x != b.x && a.y != b.y;
+      const bool slanted = last.x != b.x && last.y != b.y;
       if (slanted) sector = b.y > a.y ? (b.x > a.x ? 1 : 3) : (b.x > a.x ? 7 : 5);
       const auto place = [&](bool off_row) {
         for (auto it = dots.rbegin(); it != dots.rend(); ++it) {
@@ -193,10 +235,12 @@ Canvas DrawGraph(const GraphPanel& graph, int width, int height) {
       if (!(slanted && place(true))) place(false);
     }
   }
-  for (const GraphPanel::Edge* edge : edges) {  // weights in the middle of their lines
+  for (const GraphPanel::Edge* edge : edges) {  // weights in the middle of their lines, or at the bend
     if (edge->label.empty()) continue;
+    const std::optional<Spot> bend = bends[static_cast<std::size_t>(edge - graph.edges.data())];
     const Spot a = at[static_cast<std::size_t>(edge->from)], b = at[static_cast<std::size_t>(edge->to)];
-    int x = (a.x + b.x) / 2 - (Glyphs(edge->label) - 1) / 2, y = (a.y + b.y) / 2;
+    const Spot middle = bend ? *bend : Spot{(a.x + b.x) / 2, (a.y + b.y) / 2};
+    int x = middle.x - (Glyphs(edge->label) - 1) / 2, y = middle.y;
     if (on_node(x, y)) --y;
     canvas.Put(x, y, edge->label, StyleOf(edge->tone).colour, true);
   }
