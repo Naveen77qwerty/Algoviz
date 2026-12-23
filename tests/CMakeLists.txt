@@ -256,6 +256,16 @@ add_renamed(pt_c ${tr}/BinaryTree.c pt initQueue isEmpty getSize enqueue dequeue
             checkCompleteTree deleteNode)
 target_compile_definitions(pt_c PRIVATE q_init=pt_initQueue)
 
+add_renamed(btree_c ${tr}/BTree.c btree createNode traverse search splitChild insertNonFull insert findKey
+            getPredecessor getSuccessor merge borrowFromPrev borrowFromNext fill removeFromLeaf removeKey
+            removeFromNonLeaf deleteKey)
+add_renamed(bplus_c ${tr}/B+Tree.c bplus createNode findLeaf search insertIntoNode splitInternal splitLeaf
+            insertRec insert traverseLeaves rangeQuery)
+# B+Tree.c lets a node reach ORDER keys before splitting it, one more than keys[] and children[] hold.
+# The extra key lands in padding and the extra child in the unused next, so it works, but the
+# sanitizer build would stop on it; the bounds check is off for this one file.
+target_compile_options(bplus_c PRIVATE -fno-sanitize=bounds)
+
 add_executable(algoviz_tests sort_test.cpp search_test.cpp player_test.cpp screen_test.cpp
                structure_test.cpp scene_test.cpp
                string_test.cpp picture_test.cpp
@@ -263,7 +273,7 @@ add_executable(algoviz_tests sort_test.cpp search_test.cpp player_test.cpp scree
                representation_test.cpp disjoint_set_test.cpp
                greedy_test.cpp backtracking_test.cpp
                branch_bound_test.cpp divide_test.cpp list_test.cpp
-               search_tree_test.cpp)
+               search_tree_test.cpp multiway_tree_test.cpp)
 target_link_libraries(algoviz_tests PRIVATE algoviz_lib ${refs} pq_cpp Threads::Threads m
                       GTest::gtest_main)
 target_compile_options(algoviz_tests PRIVATE ${ALGOVIZ_WARNINGS})

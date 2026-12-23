@@ -21,6 +21,7 @@
 #include "recorders/sorting/sorts.hpp"
 #include "recorders/strings/strings.hpp"
 #include "recorders/structures/structures.hpp"
+#include "recorders/trees/multiway_trees.hpp"
 #include "recorders/trees/search_trees.hpp"
 
 namespace algoviz {
@@ -78,6 +79,9 @@ const std::map<std::string, Animation>& Animations() {
        Picture("O(n), O(1) space", "slow and fast pointers", RecordFloydCycle)},
       {"data_structures/linear/linked_lists/SkipList",
        Picture("O(log n) expected", "random tower heights", RecordSkipList)},
+      {"data_structures/non-linear/Trees/BTree", Picture("O(log n)", "2 to 5 keys a node", RecordBTree)},
+      {"data_structures/non-linear/Trees/B+Tree",
+       Picture("O(log n)", "keys in leaves, leaves linked", RecordBPlusTree)},
       {"data_structures/non-linear/Trees/BinarySearchTree",
        Picture("O(h), O(n) if sorted", "never rebalanced", RecordBst)},
       {"data_structures/non-linear/Trees/AVLTree",
