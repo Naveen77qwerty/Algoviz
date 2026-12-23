@@ -4,7 +4,9 @@
 #include <set>
 
 #include "custom/calls.hpp"
+#include "ui/canvas.hpp"
 #include "custom/registry.hpp"
+#include "recorders/hashing/hashes.hpp"
 #include "recorders/trees/multiway_trees.hpp"
 #include "recorders/trees/range_trees.hpp"
 #include "recorders/trees/search_trees.hpp"
@@ -347,12 +349,12 @@ std::optional<std::pair<int, int>> Two(Form& f, const char* key, const char* wha
 }
 
 // Refuses a table too wide for the screen, naming the number that makes it so.
-bool Narrow(Form& f, int line, int name, int columns, int widest, int widest_value) {
+bool Narrow(Form& f, int line, int name, int columns, int widest, const std::string& widest_shown) {
   const int width = name + columns * (widest + 1);
   if (width <= kPictureWidth) return true;
-  f.Refuse(line, std::to_string(columns) + " columns as wide as " + std::to_string(widest_value) + " make a table " +
+  f.Refuse(line, std::to_string(columns) + " columns as wide as " + widest_shown + " make a table " +
                      std::to_string(width) + " cells wide; the screen has " + std::to_string(kPictureWidth) +
-                     ". Use fewer values, or smaller ones.");
+                     ". Give fewer, or narrower ones.");
   return false;
 }
 
@@ -428,7 +430,7 @@ Outcome RunRange(const std::string& text) {
         consider(sum);
       }
   }
-  if (!Narrow(f, LineOf(f, "values"), kFenwick ? 4 : 3, n, widest, widest_value)) return f.Refused();
+  if (!Narrow(f, LineOf(f, "values"), kFenwick ? 4 : 3, n, widest, std::to_string(widest_value))) return f.Refused();
   const int range_line = LineOf(f, "range");
   BackwardsNote(f, range_line, low, high, kFenwick, *values);
   if (!kFenwick && std::max(low, high) > last)
@@ -541,51 +543,6 @@ Outcome RunPatricia(const std::string& text) {
   return f.Run(FilmPatricia({*words, *queries}));
 }
 
-// The strings of one line: "quoted, with spaces" or bare words, split by spaces or commas.
-std::optional<std::vector<std::string>> Strings(Form& f, int line, const std::string& typed) {
-  std::vector<std::string> out;
-  for (std::size_t k = 0; k < typed.size();) {
-    const char c = typed[k];
-    if (c == ' ' || c == ',') {
-      ++k;
-    } else if (c == '"') {
-      const auto end = typed.find('"', k + 1);
-      if (end == std::string::npos) {
-        f.Refuse(line, "A quote is not closed. (A # starts a comment, so it cannot be inside one.)");
-        return std::nullopt;
-      }
-      out.push_back(typed.substr(k + 1, end - k - 1));
-      k = end + 1;
-    } else {
-      const auto end = typed.find_first_of(" ,\"", k);
-      out.push_back(typed.substr(k, end == std::string::npos ? std::string::npos : end - k));
-      k = end == std::string::npos ? typed.size() : end;
-    }
-  }
-  for (const auto& piece : out) {
-    const auto odd = std::ranges::find_if(piece, [](char c) { return c < ' ' || c > '~'; });
-    if (odd != piece.end()) {
-      f.Refuse(line, "`" + Shown(piece) + "` is not plain ASCII. Rope.c counts bytes, and a letter like é is two of "
-                     "them, so its lengths and indices would not match the letters you see.");
-      return std::nullopt;
-    }
-  }
-  return out;
-}
-
-// All the lines of a field, read as strings.
-std::optional<std::vector<std::string>> FieldStrings(Form& f, const char* key) {
-  const Form::Field* field = f.Need(key);
-  if (!field) return std::nullopt;
-  std::vector<std::string> out;
-  for (const auto& [line, typed] : field->lines) {
-    const auto got = Strings(f, line, typed);
-    if (!got) return std::nullopt;
-    out.insert(out.end(), got->begin(), got->end());
-  }
-  return out;
-}
-
 std::string Quote(const std::string& s) { return "\"" + s + "\""; }
 
 std::string RopeText(const std::vector<int>& input) {
@@ -601,8 +558,8 @@ Outcome RunRope(const std::string& text) {
                 {"char", "i: charAt(i)"},
                 {"insert", "a place and the text put there, like 5 \" there\""},
                 {"erase", "a place and how many letters to take out"}});
-  const auto pieces = FieldStrings(f, "pieces");
-  const auto inserting = FieldStrings(f, "insert");
+  const auto pieces = f.Texts("pieces", "Rope.c");
+  const auto inserting = f.Texts("insert", "Rope.c");
   const auto erase = Two(f, "erase", "a place and a length", 0, 99, "two digits is plenty", 0, 99,
                          "two digits is plenty");
   if (!pieces || !inserting || !erase) return f.Refused();
@@ -654,6 +611,88 @@ Outcome RunRope(const std::string& text) {
     f.Note(LineOf(f, "erase"), "The stretch runs past the end of the " + std::to_string(after) +
                                    " letters: erase takes what is there.");
   return f.Run(FilmRope({*pieces, *at, *place, inserted, from, count}));
+}
+
+// ---- Merkle tree: blocks of text, hashed in pairs up to one root ----
+
+constexpr int kMostBlocks = 10;          // "level 0" and 4 cells a hash: 11 are 51 wide
+constexpr std::size_t kLongestBlock = 8;  // "verify(...): ends at 1a5, not 0c3: INVALID." fits
+
+std::string MerkleText(const std::vector<int>& input) {
+  const MerkleScript s = MakeMerkleScript(input);
+  std::string blocks = "blocks:";
+  for (const auto& b : s.blocks) blocks += " " + Quote(b);
+  return blocks + "\nprove: " + std::to_string(s.proven) + "\nforge: " + Quote(s.forged) + "\ntamper: " +
+         std::to_string(s.tampered) + " " + Quote(s.changed);
+}
+
+// One text of at most kLongestBlock letters, from a field or one of its values.
+bool Short(Form& f, int line, const std::string& text) {
+  if (text.size() <= kLongestBlock) return true;
+  f.Refuse(line, Quote(text) + " is " + std::to_string(text.size()) + " letters; 8 fit in the captions that name it.");
+  return false;
+}
+
+Outcome RunMerkle(const std::string& text) {
+  Form f(text, {{"blocks", "the data, one text a leaf; quote any with spaces"},
+                {"prove", "i: getProof for block i"},
+                {"forge", "a text verify() is tried with, using block i's proof"},
+                {"tamper", "j and a new text for block j; the tree is built again"}});
+  const auto blocks = f.Texts("blocks");
+  const auto forge = f.Texts("forge");
+  const auto tamper = f.Texts("tamper");
+  if (!blocks || !forge || !tamper) return f.Refused();
+  const int line = LineOf(f, "blocks"), n = static_cast<int>(blocks->size());
+  if (n == 0 || n > kMostBlocks) {
+    f.Refuse(line, std::to_string(n) + " blocks given; give 1 to 10. MerkleTree.c takes up to MAX_LEAVES = 16 (more "
+                   "would write past its arrays), but 11 hashes in a row are wider than the screen.");
+    return f.Refused();
+  }
+  const std::string indices = "0 to " + std::to_string(n - 1) + " are the blocks";
+  const auto proven = f.Int("prove", 0, n - 1, indices + "; getProof does not check, and past the end it reads "
+                                                         "hashes never written");
+  if (forge->size() != 1)
+    f.Refuse(LineOf(f, "forge"), "`forge` takes one text, like `forge: tx-x`.");
+  if (tamper->size() != 2)
+    f.Refuse(LineOf(f, "tamper"), "`tamper` takes a block and its new text, like `tamper: 3 tx-D`.");
+  if (!proven || !f.Ok()) return f.Refused();
+  const auto changed_at = f.Number({(*tamper)[0], LineOf(f, "tamper")}, 0, n - 1, indices);
+  if (!changed_at) return f.Refused();
+  const std::string &forged = (*forge)[0], &changed = (*tamper)[1];
+  bool short_enough = Short(f, LineOf(f, "forge"), forged) && Short(f, LineOf(f, "tamper"), changed);
+  for (const auto& b : *blocks) short_enough = short_enough && Short(f, line, b);
+  if (!short_enough) return f.Refused();
+  int widest = 0;
+  std::string widest_text;
+  for (const std::string* b : {&changed, &forged})
+    if (Glyphs(*b) > widest) widest = Glyphs(*b), widest_text = *b;
+  for (const auto& b : *blocks)
+    if (Glyphs(b) > widest) widest = Glyphs(b), widest_text = b;
+  if (!Narrow(f, line, 6, n, std::max(widest, 3), Quote(widest_text))) return f.Refused();
+
+  const MerkleScript script{*blocks, *proven, forged, *changed_at, changed};
+  std::vector<std::uint64_t> out;  // root, proof length, verify real, verify forged, root after
+  Trace trace = FilmMerkle(script, &out);
+  if (n == 1)
+    f.Note(line, "One block: its hash is the root, so the proof is empty and verify only hashes the block.");
+  else if (n % 2 == 1)
+    f.Note(line, std::to_string(n) + " blocks: on a level with an odd count, the last hash has no partner, so build() "
+                 "hashes it with itself.");
+  for (int k = 0; k < n; ++k)
+    if (std::find(blocks->begin(), blocks->begin() + k, (*blocks)[static_cast<std::size_t>(k)]) != blocks->begin() + k) {
+      f.Note(line, Quote((*blocks)[static_cast<std::size_t>(k)]) + " is in two blocks, so their leaves have the same "
+                   "hash.");
+      break;
+    }
+  if (out[3] == 1)
+    f.Note(LineOf(f, "forge"), forged == (*blocks)[static_cast<std::size_t>(*proven)]
+                                   ? "That is block " + std::to_string(*proven) + "'s own text, so it verifies."
+                                   : "It verifies: " + Quote(forged) + " hashes the same as block " +
+                                         std::to_string(*proven) + ".");
+  if (out[4] == out[0])
+    f.Note(LineOf(f, "tamper"), "Block " + std::to_string(*changed_at) + " already holds " + Quote(changed) +
+                                    ", so nothing changes and neither does the root.");
+  return f.Run(std::move(trace));
 }
 
 }  // namespace
@@ -748,6 +787,15 @@ void AddTrees(Customs& all) {
        {"words with nothing shared", "insert: cat dog emu fox\nsearch: cow"},
        {"the most: 14 edges", "insert: ab abc abd abe ac acd ace ad ade ae aef aeg b\nsearch: ae af"},
        {"a capital letter (refused)", "insert: Rome"}}};
+  all[t + "MerkleTree"] = {
+      "blocks: 1 to 10 texts; prove: i; forge: a text; tamper: j \"new text\"",
+      MerkleText, RunMerkle,
+      {{"the C's own example", "blocks: tx-a tx-b tx-c tx-d tx-e\nprove: 2\nforge: tx-x\ntamper: 3 tx-D"},
+       {"one block", "blocks: only\nprove: 0\nforge: other\ntamper: 0 new"},
+       {"a power of two: no one alone", "blocks: a b c d e f g h\nprove: 5\nforge: F\ntamper: 0 A"},
+       {"forge the real block", "blocks: tx-a tx-b tx-c\nprove: 1\nforge: tx-b\ntamper: 2 tx-c"},
+       {"the most: 10 blocks", "blocks: b0 b1 b2 b3 b4 b5 b6 b7 b8 b9\nprove: 9\nforge: b10\ntamper: 4 B4"},
+       {"prove block 5 of 3 (refused)", "blocks: a b c\nprove: 5\nforge: x\ntamper: 0 y"}}};
   all[t + "Rope"] = {
       "pieces: 1 to 4, quoted if they have spaces; char: i; insert: place \"text\"; erase: place length",
       RopeText, RunRope,

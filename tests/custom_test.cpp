@@ -98,6 +98,23 @@ TEST(Form, AWrongKeyDoesNotAlsoComplainAboutTheLinesUnderIt) {
   EXPECT_EQ(f.Refused().refused.size(), 1u) << Lessons(f.Refused().refused);
 }
 
+TEST(Form, ReadsQuotedTextWithItsSpaces) {
+  const auto read = [](const std::string& text, const char* counts_bytes = nullptr) {
+    Form f(text, {{"pieces", "the text"}});
+    const auto got = f.Texts("pieces", counts_bytes);
+    return std::pair{got.value_or(std::vector<std::string>{"(refused)"}), f.Refused().refused};
+  };
+  EXPECT_EQ(read("pieces: \"Hello, \" world,fox \"\"").first,
+            (std::vector<std::string>{"Hello, ", "world", "fox", ""}));
+  EXPECT_EQ(read("pieces: a\n  \"b c\"").first, (std::vector<std::string>{"a", "b c"}));
+  EXPECT_EQ(read("pieces: \"open").second,
+            (std::vector<Lesson>{{1, "A quote is not closed. (A # starts a comment, so it cannot be inside one.)"}}));
+  EXPECT_EQ(read("pieces: café").first, (std::vector<std::string>{"café"}));
+  EXPECT_EQ(read("pieces: café", "Rope.c").second,
+            (std::vector<Lesson>{{1, "`café` is not plain ASCII. Rope.c counts bytes, and a letter like é is two of "
+                                     "them, so its lengths and indices would not match the letters you see."}}));
+}
+
 TEST(Form, RefusesHugeTextAtOnce) {
   Form f(std::string(100000, '1'), {{"values", "numbers"}});
   EXPECT_FALSE(f.Ok());

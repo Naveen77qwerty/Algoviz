@@ -42,6 +42,11 @@ class Form {
   std::optional<std::vector<int>> Ints(const char* key, int lo, int hi, const std::string& why, int fewest,
                                        int most, const std::string& why_count);
 
+  // A field's values read as text: "quoted, with spaces" or bare words, split by spaces or commas
+  // outside quotes; "" is the empty text. `counts_bytes` names a C file that counts bytes, so only
+  // plain ASCII is taken from it, and says why.
+  std::optional<std::vector<std::string>> Texts(const char* key, const char* counts_bytes = nullptr);
+
   // A field holding a table: one row per line, every row as long as the first, at most
   // most_rows by most_cols. Values may also start on the key's own line.
   std::optional<std::vector<std::vector<int>>> Rows(const char* key, int lo, int hi, const std::string& why,

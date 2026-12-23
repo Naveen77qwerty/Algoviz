@@ -187,6 +187,40 @@ std::optional<std::vector<int>> Form::Ints(const char* key, int lo, int hi, cons
   return out;
 }
 
+std::optional<std::vector<std::string>> Form::Texts(const char* key, const char* counts_bytes) {
+  const Field* f = Need(key);
+  if (!f) return std::nullopt;
+  std::vector<std::string> out;
+  for (const auto& [line, typed] : f->lines) {
+    for (std::size_t k = 0; k < typed.size();) {
+      const char c = typed[k];
+      if (c == ' ' || c == ',') {
+        ++k;
+      } else if (c == '"') {
+        const auto end = typed.find('"', k + 1);
+        if (end == std::string::npos) {
+          Refuse(line, "A quote is not closed. (A # starts a comment, so it cannot be inside one.)");
+          return std::nullopt;
+        }
+        out.push_back(typed.substr(k + 1, end - k - 1));
+        k = end + 1;
+      } else {
+        const auto end = typed.find_first_of(" ,\"", k);
+        out.push_back(typed.substr(k, end == std::string::npos ? std::string::npos : end - k));
+        k = end == std::string::npos ? typed.size() : end;
+      }
+    }
+    if (!counts_bytes) continue;
+    for (const auto& text : out) {
+      if (std::all_of(text.begin(), text.end(), [](char c) { return c >= ' ' && c <= '~'; })) continue;
+      Refuse(line, "`" + Shown(text) + "` is not plain ASCII. " + counts_bytes + " counts bytes, and a letter like é "
+                   "is two of them, so its lengths and indices would not match the letters you see.");
+      return std::nullopt;
+    }
+  }
+  return out;
+}
+
 std::optional<std::vector<std::vector<int>>> Form::Rows(const char* key, int lo, int hi, const std::string& why,
                                                          int most_rows, int most_cols, const std::string& why_size) {
   const Field* f = Need(key);

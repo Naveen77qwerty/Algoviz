@@ -35,6 +35,7 @@ add_library(algoviz_lib
   src/custom/sorting.cpp
   src/custom/structures.cpp
   src/custom/trees.cpp
+  src/custom/hashing.cpp
   src/recorders/backtracking/backtracking.cpp
   src/recorders/branch_bound/branch_bound.cpp
   src/recorders/divide/divide.cpp
