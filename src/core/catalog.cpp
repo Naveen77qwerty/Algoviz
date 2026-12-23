@@ -14,6 +14,7 @@
 #include "recorders/graphs/representations.hpp"
 #include "recorders/graphs/traversal.hpp"
 #include "recorders/greedy/greedy.hpp"
+#include "recorders/hashing/hashes.hpp"
 #include "recorders/lists/lists.hpp"
 #include "recorders/graphs/tree_walks.hpp"
 #include "recorders/searching/matrix_search.hpp"
@@ -88,6 +89,9 @@ const std::map<std::string, Animation>& Animations() {
       {"data_structures/non-linear/Trees/PatriciaTree",
        Picture("O(word length)", "a trie with chains merged", RecordPatricia)},
       {"data_structures/non-linear/Trees/Rope", Picture("O(log n) if balanced", "text in pieces", RecordRope)},
+      {"data_structures/non-linear/Trees/MerkleTree", Picture("O(log n) proofs", "hash of hashes", RecordMerkle)},
+      {"data_structures/non-linear/Hashing/BloomFilter",
+       Picture("O(k) per item", "no false negatives", RecordBloom)},
       {"data_structures/non-linear/Trees/BTree", Picture("O(log n)", "2 to 5 keys a node", RecordBTree)},
       {"data_structures/non-linear/Trees/B+Tree",
        Picture("O(log n)", "keys in leaves, leaves linked", RecordBPlusTree)},

@@ -41,6 +41,7 @@ add_library(algoviz_lib
   src/recorders/graphs/tree_walks.cpp
   src/recorders/greedy/greedy_arrays.cpp
   src/recorders/greedy/greedy_graphs.cpp
+  src/recorders/hashing/hashes.cpp
   src/recorders/lists/lists.cpp
   src/recorders/searching/matrix_search.cpp
   src/recorders/searching/searches.cpp
