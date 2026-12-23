@@ -203,13 +203,22 @@ add_renamed(nqueens_bb_c ${bb}/NQueensBranchAndBound.c nqbb board colUsed diag1U
 add_renamed(tsp_c ${bb}/TravelingSalesmanProblem.c tsp finalRes finalPath visited firstMin secondMin copyToFinal
             tspRec tsp)
 
+# Divide and conquer.
+set(dc C/Algorithms/DivideAndConquer)
+add_renamed(closest_pair_c ${dc}/ClosestPairOfPoints.c cp compareX compareY dist bruteForce min stripClosest
+            closestUtil closestPair)
+add_renamed(karatsuba_c ${dc}/Karatsuba.c kar numDigits karatsuba)
+add_renamed(quickhull_c ${dc}/QuickHull.c qh sideOfLine distanceFromLine findHull quickHull)
+add_renamed(strassen_c ${dc}/StrassenMatrixMultiplication.c str allocMatrix freeMatrix addMatrix strassen
+            printMatrix)
+
 add_executable(algoviz_tests sort_test.cpp search_test.cpp player_test.cpp screen_test.cpp
                structure_test.cpp scene_test.cpp
                string_test.cpp picture_test.cpp
                matrix_search_test.cpp dp_test.cpp traversal_test.cpp
                representation_test.cpp disjoint_set_test.cpp
                greedy_test.cpp backtracking_test.cpp
-               branch_bound_test.cpp)
+               branch_bound_test.cpp divide_test.cpp)
 target_link_libraries(algoviz_tests PRIVATE algoviz_lib ${refs} pq_cpp Threads::Threads m
                       GTest::gtest_main)
 target_compile_options(algoviz_tests PRIVATE ${ALGOVIZ_WARNINGS})

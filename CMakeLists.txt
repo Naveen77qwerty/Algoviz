@@ -29,6 +29,7 @@ add_library(algoviz_lib
   src/core/player.cpp
   src/recorders/backtracking/backtracking.cpp
   src/recorders/branch_bound/branch_bound.cpp
+  src/recorders/divide/divide.cpp
   src/recorders/dp/dp_graphs.cpp
   src/recorders/dp/dp_tables.cpp
   src/recorders/dp/dp_variants.cpp

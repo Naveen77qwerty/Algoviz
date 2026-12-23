@@ -8,6 +8,7 @@
 
 #include "recorders/backtracking/backtracking.hpp"
 #include "recorders/branch_bound/branch_bound.hpp"
+#include "recorders/divide/divide.hpp"
 #include "recorders/dp/dp.hpp"
 #include "recorders/graphs/disjoint_set.hpp"
 #include "recorders/graphs/representations.hpp"
@@ -134,6 +135,12 @@ const std::map<std::string, Animation>& Animations() {
        Picture("O(n!)", "used flags: three lookups a check", RecordNQueensBranchAndBound)},
       {"Algorithms/BranchAndBound/TravelingSalesmanProblem",
        Picture("O(n!) worst", "cut tours that cannot win", RecordTravelingSalesman)},
+      {"Algorithms/DivideAndConquer/ClosestPairOfPoints",
+       Picture("O(n log² n)", "halves, then the strip between", RecordClosestPair)},
+      {"Algorithms/DivideAndConquer/Karatsuba", Picture("O(n^1.59)", "three products, not four", RecordKaratsuba)},
+      {"Algorithms/DivideAndConquer/QuickHull", Picture("O(n log n) average", "farthest point is on it", RecordQuickHull)},
+      {"Algorithms/DivideAndConquer/StrassenMatrixMultiplication",
+       Picture("O(n^2.81)", "seven block products, not eight", RecordStrassen)},
       {"Algorithms/Greedy/ActivitySelection",
        Picture("O(n log n)", "earliest finish first", RecordActivitySelection)},
       {"Algorithms/Greedy/CoinChange", Picture("O(n log n + coins)", "biggest coin that fits", RecordGreedyCoinChange)},
