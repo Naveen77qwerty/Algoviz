@@ -22,6 +22,7 @@
 #include "recorders/sorting/sorts.hpp"
 #include "recorders/strings/strings.hpp"
 #include "recorders/structures/structures.hpp"
+#include "recorders/trees/bsp_tree.hpp"
 #include "recorders/trees/multiway_trees.hpp"
 #include "recorders/trees/range_trees.hpp"
 #include "recorders/trees/search_trees.hpp"
@@ -89,6 +90,7 @@ const std::map<std::string, Animation>& Animations() {
       {"data_structures/non-linear/Trees/PatriciaTree",
        Picture("O(word length)", "a trie with chains merged", RecordPatricia)},
       {"data_structures/non-linear/Trees/Rope", Picture("O(log n) if balanced", "text in pieces", RecordRope)},
+      {"data_structures/non-linear/Trees/BSPTree", Picture("O(n) per view", "far walls first, any view", RecordBsp)},
       {"data_structures/non-linear/Trees/MerkleTree", Picture("O(log n) proofs", "hash of hashes", RecordMerkle)},
       {"data_structures/non-linear/Hashing/BloomFilter",
        Picture("O(k) per item", "no false negatives", RecordBloom)},

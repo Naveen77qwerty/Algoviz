@@ -49,6 +49,7 @@ add_library(algoviz_lib
   src/recorders/sorting/sorts.cpp
   src/recorders/strings/strings.cpp
   src/recorders/structures/structures.cpp
+  src/recorders/trees/bsp_tree.cpp
   src/recorders/trees/multiway_trees.cpp
   src/recorders/trees/range_trees.cpp
   src/recorders/trees/search_trees.cpp
