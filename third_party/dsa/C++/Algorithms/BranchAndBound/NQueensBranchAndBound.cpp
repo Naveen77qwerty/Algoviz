@@ -12,8 +12,8 @@ using namespace std;
 int N = 8;
 vector<vector<int>> board;
 vector<int> colUsed;
-vector<int> diag1Used;  // "/" diagonals, indexed by row - col + n - 1
-vector<int> diag2Used;  // "\" diagonals, indexed by row + col
+vector<int> diag1Used;  // "\" diagonals, indexed by row - col + n - 1
+vector<int> diag2Used;  // "/" diagonals, indexed by row + col
 
 bool solveNQueens(int row, int n) {
   if (row == n) {

@@ -11,8 +11,8 @@
 
 int board[N][N];
 int colUsed[N];
-int diag1Used[2 * N - 1];  // "/" diagonals, indexed by row - col + n - 1
-int diag2Used[2 * N - 1];  // "\" diagonals, indexed by row + col
+int diag1Used[2 * N - 1];  // "\" diagonals, indexed by row - col + n - 1
+int diag2Used[2 * N - 1];  // "/" diagonals, indexed by row + col
 
 int solveNQueens(int row, int n) {
   if (row == n) {

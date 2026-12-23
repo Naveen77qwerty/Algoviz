@@ -14,15 +14,17 @@ const int ORDER = 4;
 class BPlusTreeNode
 {
 public:
-    int keys[ORDER - 1];
-    BPlusTreeNode *children[ORDER]; // unused on leaf nodes
+    // one slot more than a node keeps: an insert fills a node to ORDER keys
+    // (and ORDER + 1 children) before it is split
+    int keys[ORDER];
+    BPlusTreeNode *children[ORDER + 1]; // unused on leaf nodes
     BPlusTreeNode *next;            // leaf-to-leaf chain, nullptr on internal nodes
     int numKeys;
     bool isLeaf;
 
     BPlusTreeNode(bool leaf) : next(nullptr), numKeys(0), isLeaf(leaf)
     {
-        for (int i = 0; i < ORDER; i++)
+        for (int i = 0; i <= ORDER; i++)
             children[i] = nullptr;
     }
 };

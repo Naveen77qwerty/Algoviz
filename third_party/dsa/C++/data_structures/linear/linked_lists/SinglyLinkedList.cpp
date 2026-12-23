@@ -83,7 +83,6 @@ public:
 
     void insertAfter(int Nodedata, int data)
     {
-        Node *newNode = new Node(data);
         if (head == nullptr)
         {
             cout << "Empty Linked List" << endl;
@@ -96,9 +95,12 @@ public:
 
         if (tempNode == nullptr)
         {
-            cout << "Node with given data: " << Nodedata << "Not Found" << endl;
+            cout << "Node with given data: " << Nodedata << " Not Found" << endl;
             return;
         }
+
+        // made only once there is somewhere to put it, so the early returns above leak nothing
+        Node *newNode = new Node(data);
 
         newNode->next = tempNode->next;
         tempNode->next = newNode;
@@ -246,7 +248,7 @@ public:
     {
         if (head == nullptr)
         {
-            cout << "Empty Linked List";
+            cout << "Empty Linked List" << endl;
             return nullptr;
         }
         Node *searchNode = head;
@@ -255,7 +257,7 @@ public:
         {
             if (searchNode->data == searchData)
             {
-                cout << "Data" << searchNode->data << "found at position" << pos;
+                cout << "Data " << searchNode->data << " found at position " << pos << endl;
                 return searchNode;
             }
             searchNode = searchNode->next;

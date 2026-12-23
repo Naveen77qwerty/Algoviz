@@ -5,6 +5,7 @@
 // one without undoing it. O(d * (n + k)) where d is the digit count and
 // k is the base (10 here), so effectively linear for fixed-width numbers.
 #include <iostream>
+#include <vector>
 using namespace std;
 
 void print(int arr[], int size) {
@@ -25,7 +26,7 @@ int get_max(int arr[], int size) {
 // counting sort keyed on one digit, picked out by (value / exp) % 10 -
 // exp = 1 grabs the ones digit, exp = 10 the tens digit, and so on
 void counting_sort_by_digit(int arr[], int size, int exp) {
-    int output[size];
+    vector<int> output(size);  // an array's size has to be known when compiling in C++
     int count[10] = {0};
 
     // tally how many values have each digit 0-9

@@ -43,6 +43,15 @@ void printCodes(Node *root, vector<int> &code) {
     code.pop_back();
 }
 
+// frees the tree bottom-up: children before their parent
+void freeTree(Node *root) {
+    if (!root)
+        return;
+    freeTree(root->left);
+    freeTree(root->right);
+    delete root;
+}
+
 void huffmanCoding(vector<char> &chars, vector<int> &freq) {
     priority_queue<Node *, vector<Node *>, CompareNodes> heap;
 
@@ -63,6 +72,7 @@ void huffmanCoding(vector<char> &chars, vector<int> &freq) {
     Node *root = heap.top();
     vector<int> code;
     printCodes(root, code);
+    freeTree(root);
 }
 
 int main() {

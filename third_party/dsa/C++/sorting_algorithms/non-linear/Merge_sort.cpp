@@ -4,6 +4,7 @@
 // extra space for the merge buffers. Stable, since the <= below favors
 // the left half on ties.
 #include <iostream>
+#include <vector>
 using namespace std;
 
 void print(int arr[], int size) {
@@ -32,7 +33,8 @@ void merge_sort(int arr[], int size) {
         return;
 
     int mid = size / 2;
-    int left[mid], right[size - mid];
+    // vectors, not arrays: an array's size has to be known when compiling in C++
+    vector<int> left(mid), right(size - mid);
 
     for (int i = 0; i < mid; i++)
         left[i] = arr[i];
@@ -41,9 +43,9 @@ void merge_sort(int arr[], int size) {
 
     // sort each half on its own, then combine - recursion bottoms out
     // once halves shrink down to single elements
-    merge_sort(left, mid);
-    merge_sort(right, size - mid);
-    merger(left, mid, right, size - mid, arr);
+    merge_sort(left.data(), mid);
+    merge_sort(right.data(), size - mid);
+    merger(left.data(), mid, right.data(), size - mid, arr);
 }
 
 int main() {
