@@ -1,11 +1,14 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <random>
 #include <regex>
 #include <string>
 #include <vector>
 
 #include "capture.hpp"
 #include "core/input.hpp"
+#include "fits.hpp"
 #include "recorders/trees/multiway_trees.hpp"
 
 // Your B-tree and B+ tree files, renamed per file so they can be linked (see tests/CMakeLists.txt).
@@ -70,7 +73,7 @@ TEST(MultiwayTrees, BTreeMatchesYourCode) {
     for (int key : script.keys) root = btree_insert(root, key);
     for (int key : script.removed) root = btree_deleteKey(root, key);
     std::vector<int> theirs;
-    Write(root, theirs);
+    if (root) Write(root, theirs);
     btree_freeTree(root);
     EXPECT_EQ(ours, theirs);
   }
@@ -83,7 +86,8 @@ TEST(MultiwayTrees, BPlusTreeMatchesYourCode) {
     FilmBPlusTree(script, &ours);
     CBPlusNode* root = nullptr;
     for (int key : script.keys) root = bplus_insert(root, key);
-    std::vector<int> theirs = {bplus_search(root, script.present), bplus_search(root, script.absent)};
+    std::vector<int> theirs;
+    for (int key : script.searched) theirs.push_back(bplus_search(root, key));
     for (int v : Numbers(Captured([&] { bplus_traverseLeaves(root); }))) theirs.push_back(v);
     for (int v : Numbers(Captured([&] { bplus_rangeQuery(root, script.low, script.high); }))) theirs.push_back(v);
     std::vector<int> tree;
@@ -91,6 +95,64 @@ TEST(MultiwayTrees, BPlusTreeMatchesYourCode) {
     bplus_freeTree(root);
     theirs.insert(theirs.begin(), tree.begin(), tree.end());
     EXPECT_EQ(ours, theirs);
+  }
+}
+
+// The same values made as wide as typed input allows, for the captions: keys 84 to 99, and a
+// value not among the keys three digits wide.
+std::vector<int> Wide(const std::vector<int>& values, const std::vector<int>& keys) {
+  std::vector<int> out;
+  for (int v : values) out.push_back(std::find(keys.begin(), keys.end(), v) != keys.end() ? 84 + v : 984 + v);
+  return out;
+}
+
+// Keys 0 to 15, so repeats and keys not there are common; deletes from an empty tree too.
+TEST(MultiwayTrees, BTreeMatchesYourCodeOnAnyScript) {
+  std::mt19937 rng(11);
+  for (int round = 0; round < 400; ++round) {
+    BTreeScript script;
+    for (int k = static_cast<int>(rng() % 18); k > 0; --k) script.keys.push_back(static_cast<int>(rng() % 16));
+    for (int k = static_cast<int>(rng() % 12); k > 0; --k) script.removed.push_back(static_cast<int>(rng() % 16));
+    std::vector<int> ours;
+    std::string ours_printed;
+    FilmBTree(script, &ours, &ours_printed);
+    EXPECT_EQ(BadCaption(FilmBTree({Wide(script.keys, script.keys), Wide(script.removed, script.keys)})), "")
+        << "round " << round;
+    CBTreeNode* root = nullptr;
+    for (int key : script.keys) root = btree_insert(root, key);
+    std::string printed;
+    for (int key : script.removed) printed += Captured([&] { root = btree_deleteKey(root, key); });
+    std::vector<int> theirs;
+    if (root) Write(root, theirs);
+    btree_freeTree(root);
+    EXPECT_EQ(ours, theirs) << "round " << round;
+    EXPECT_EQ(ours_printed, printed) << "round " << round;
+  }
+}
+
+TEST(MultiwayTrees, BPlusTreeMatchesYourCodeOnAnyScript) {
+  std::mt19937 rng(12);
+  for (int round = 0; round < 400; ++round) {
+    BPlusScript script;
+    for (int k = 1 + static_cast<int>(rng() % 18); k > 0; --k) script.keys.push_back(static_cast<int>(rng() % 16));
+    for (int k = static_cast<int>(rng() % 4); k > 0; --k) script.searched.push_back(static_cast<int>(rng() % 18));
+    script.low = static_cast<int>(rng() % 18) - 1;
+    script.high = static_cast<int>(rng() % 18) - 1;  // sometimes below low
+    std::vector<int> ours;
+    FilmBPlusTree(script, &ours);
+    EXPECT_EQ(BadCaption(FilmBPlusTree({Wide(script.keys, script.keys), Wide(script.searched, script.keys),
+                                        983 + script.low, 983 + script.high})),
+              "")
+        << "round " << round;
+    CBPlusNode* root = nullptr;
+    for (int key : script.keys) root = bplus_insert(root, key);
+    std::vector<int> theirs;
+    Write(root, theirs);
+    for (int key : script.searched) theirs.push_back(bplus_search(root, key));
+    for (int v : Numbers(Captured([&] { bplus_traverseLeaves(root); }))) theirs.push_back(v);
+    for (int v : Numbers(Captured([&] { bplus_rangeQuery(root, script.low, script.high); }))) theirs.push_back(v);
+    bplus_freeTree(root);
+    EXPECT_EQ(ours, theirs) << "round " << round;
   }
 }
 

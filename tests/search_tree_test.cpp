@@ -8,6 +8,7 @@
 
 #include "capture.hpp"
 #include "core/input.hpp"
+#include "fits.hpp"
 #include "recorders/trees/search_trees.hpp"
 
 // Your binary tree files, renamed per file so they can all be linked (see tests/CMakeLists.txt).
@@ -109,6 +110,14 @@ std::string TheirsRedBlack(const TreeScript& script) {
   return theirs;
 }
 
+// The same values made as wide as typed input allows, for the captions: keys 84 to 99, and a
+// value not among the keys three digits wide.
+std::vector<int> Wide(const std::vector<int>& values, const std::vector<int>& keys) {
+  std::vector<int> out;
+  for (int v : values) out.push_back(std::find(keys.begin(), keys.end(), v) != keys.end() ? 84 + v : 984 + v);
+  return out;
+}
+
 // Your own input can insert a key twice, delete one that is not there, or empty the tree, and the
 // animations must still end as your C does. Keys come from a small range so that all of it happens.
 TEST(SearchTrees, TheyMatchYourCodeOnAnyScript) {
@@ -126,6 +135,11 @@ TEST(SearchTrees, TheyMatchYourCodeOnAnyScript) {
     ASSERT_EQ(bst, TheirsBst(script)) << "script " << k;
     ASSERT_EQ(avl, TheirsAvl(script)) << "script " << k;
     ASSERT_EQ(red_black, TheirsRedBlack(script)) << "script " << k;
+    const TreeScript wide{Wide(script.keys, script.keys), Wide(script.searched, script.keys),
+                          Wide(script.removed, script.keys)};
+    EXPECT_EQ(BadCaption(FilmBst(wide)), "") << "script " << k;
+    EXPECT_EQ(BadCaption(FilmAvl(wide)), "") << "script " << k;
+    EXPECT_EQ(BadCaption(FilmRedBlack(wide)), "") << "script " << k;
   }
 }
 
@@ -205,6 +219,10 @@ TEST(SearchTrees, BinaryTreeMatchesYourCodeOnAnyArray) {
     std::vector<int> ours;
     FilmPlainTree(tree, &ours);
     ASSERT_EQ(ours, TheirsPlain(tree)) << "array " << k;
+    std::vector<int> wide = tree.preorder;
+    for (int& v : wide) v = v < 0 ? v : 90 + v;
+    const std::vector<int> asked = Wide({tree.a, tree.b, tree.removed}, tree.preorder);
+    EXPECT_EQ(BadCaption(FilmPlainTree({wide, asked[0], asked[1], asked[2]})), "") << "array " << k;
   }
 }
 

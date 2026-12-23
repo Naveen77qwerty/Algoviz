@@ -83,7 +83,7 @@ BTreeScript MakeBTreeScript(const std::vector<int>& input) {
   return script;
 }
 
-Trace FilmBTree(const BTreeScript& script, std::vector<int>* out) {
+Trace FilmBTree(const BTreeScript& script, std::vector<int>* out, std::string* printed) {
   constexpr std::size_t kT = 3;  // the minimum degree, T in the C
   Film film;
   Pool p;
@@ -114,7 +114,7 @@ Trace FilmBTree(const BTreeScript& script, std::vector<int>* out) {
     ++film.Count("splits");
     return up;
   };
-  std::string call;
+  std::string call, said;  // said: what deleteKey prints
   const std::function<void(int, int)> insert_non_full = [&](int node, int key) {
     auto& keys = p.N(node).keys;
     int i = Index(keys, std::upper_bound(keys.begin(), keys.end(), key));
@@ -232,7 +232,12 @@ Trace FilmBTree(const BTreeScript& script, std::vector<int>* out) {
       }
       return;
     }
-    if (p.N(node).leaf) return;  // not found; the script only deletes keys it inserted
+    if (p.N(node).leaf) {  // not found
+      said += "Key " + S(key) + " not found\n";
+      tones[node] = Tone::Look;
+      picture("Not in this leaf: it prints \"Key " + S(key) + " not found\".");
+      return;
+    }
     const bool last = index == static_cast<int>(keys.size());
     path.push_back(node);
     if (p.N(p.N(node).kids[at]).keys.size() < kT) fill(node, index);
@@ -240,6 +245,11 @@ Trace FilmBTree(const BTreeScript& script, std::vector<int>* out) {
     remove(p.N(node).kids[last && index > static_cast<int>(p.N(node).keys.size()) ? at - 1 : at], key);
   };
   for (int key : script.removed) {
+    if (p.root < 0) {
+      said += "Tree is empty\n";
+      picture("deleteKey(" + S(key) + "): no tree, so \"Tree is empty\".");
+      continue;
+    }
     tones[p.root] = Tone::Look;
     picture("deleteKey(" + S(key) + "): start at the root.");
     remove(p.root, key);
@@ -249,12 +259,17 @@ Trace FilmBTree(const BTreeScript& script, std::vector<int>* out) {
     }
   }
   std::vector<int> result;
-  if (p.root >= 0) p.Write(p.root, result);
-  int depth = 1;
-  for (int k = p.root; !p.N(k).leaf; k = p.N(k).kids[0]) ++depth;
-  picture("Done: " + S(static_cast<int>(script.keys.size() - script.removed.size())) + " keys; every leaf is on level " +
-          S(depth) + ".");
+  if (p.root < 0) {
+    picture("Done: the tree is empty.");
+  } else {
+    p.Write(p.root, result);
+    int depth = 1, keys = 0;
+    for (int k = p.root; !p.N(k).leaf; k = p.N(k).kids[0]) ++depth;
+    for (std::size_t at = 0; at < result.size(); at += static_cast<std::size_t>(result[at]) + 1) keys += result[at];
+    picture("Done: " + S(keys) + (keys == 1 ? " key" : " keys") + "; every leaf is on level " + S(depth) + ".");
+  }
   if (out) *out = result;
+  if (printed) *printed = said;
   return film.Take();
 }
 
@@ -264,9 +279,9 @@ BPlusScript MakeBPlusScript(const std::vector<int>& input) {
   auto rng = Seeded(input);
   BPlusScript script;
   script.keys = Keys(input, static_cast<std::size_t>(Sized(input, 6, 10)) + 1);
-  script.absent = script.keys.back();  // one more than needed, never inserted
+  const int absent = script.keys.back();  // one more than needed, never inserted
   script.keys.pop_back();
-  script.present = script.keys[rng() % script.keys.size()];
+  script.searched = {script.keys[rng() % script.keys.size()], absent};
   std::vector<int> sorted = script.keys;
   std::sort(sorted.begin(), sorted.end());
   script.low = sorted[sorted.size() / 4];
@@ -387,7 +402,7 @@ Trace FilmBPlusTree(const BPlusScript& script, std::vector<int>* out) {
   }
   std::vector<int> result;
   p.Write(p.root, result);
-  for (int key : {script.present, script.absent}) {
+  for (int key : script.searched) {
     const int leaf = find_leaf(key);
     const auto& keys = p.N(leaf).keys;
     const bool found = std::find(keys.begin(), keys.end(), key) != keys.end();
@@ -408,8 +423,9 @@ Trace FilmBPlusTree(const BPlusScript& script, std::vector<int>* out) {
         ++count;
       }
     tones[leaf] = Tone::Mark;
-    const std::string took = count ? S(count) + " in range." : "none in range, but it walks on.";
-    picture(first ? range + ": its first leaf, " + took : "Next leaf along: " + took);
+    const std::string took = count ? S(count) + " in range." : "none in range";
+    picture(first ? range + ": first leaf, " + took + (count ? "" : ".")
+                  : "Next leaf along: " + took + (count ? "" : ", but it walks on."));
     first = false;
   }
   result.insert(result.end(), printed.begin(), printed.end());

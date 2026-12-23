@@ -8,6 +8,8 @@
 #include <ftxui/screen/screen.hpp>
 
 #include "core/scene.hpp"
+#include "core/step.hpp"
+#include "ui/canvas.hpp"
 #include "ui/scene_view.hpp"
 
 namespace algoviz {
@@ -42,6 +44,17 @@ inline bool Fits(const Scene& scene, std::string* why = nullptr) {
     }
   }
   return false;
+}
+
+// The first caption of a picture trace that is too long for its line (49 cells), or that is not
+// last but starts "Done", or the last that does not; empty when all are sound.
+inline std::string BadCaption(const Trace& trace) {
+  for (std::size_t k = 0; k < trace.scenes.size(); ++k) {
+    const std::string& c = trace.scenes[k].caption;
+    const bool last = k + 1 == trace.scenes.size();
+    if (Glyphs(c) > 49 || c.empty() || (c.rfind("Done", 0) == 0) != last) return c.empty() ? "(empty)" : c;
+  }
+  return "";
 }
 
 }  // namespace algoviz
