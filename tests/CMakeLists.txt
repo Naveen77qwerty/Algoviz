@@ -170,11 +170,27 @@ add_renamed(weighted_graph_c ${g}/WeightedGraph.c wg addEdge createGraph display
 add_renamed(disjoint_set_c C/data_structures/non-linear/DisjointSet/DisjointSet.c dsu createSet find unionSets
             connected freeSet)
 
+# Greedy. Dijkstra, Prim, Kruskal and Boruvka each include a graph file, renamed along with them.
+set(y C/Algorithms/Greedy)
+add_renamed(activity_c ${y}/ActivitySelection.c act compareActivities activitySelection)
+add_renamed(greedy_coin_c ${y}/CoinChange.c gcoin compareDesc coinChange)
+add_renamed(fractional_c ${y}/FractionalKnapsack.c frac compareItems fractionalKnapsack)
+add_renamed(kadane_c ${y}/Kadane.c kad kadane)
+add_renamed(gale_shapley_c ${y}/GaleShapley.c gale wPrefersM1OverM stableMarriage)
+add_renamed(huffman_c ${y}/HuffmanCoding.c huff createNode swapNodes heapifyDown heapifyUp insertHeap
+            extractMin printCodes huffmanCoding)
+add_renamed(dijkstra_c ${y}/Dijkstra.c dij minDistance printSolution dijkstra addEdge createAdjNode
+            createGraph display)
+add_renamed(prim_c ${y}/Prim.c prim prim addEdge createGraph display)
+add_renamed(kruskal_c ${y}/Kruskal.c krus find unionSets compareEdges kruskal addEdge createGraph display)
+add_renamed(boruvka_c ${y}/Boruvka.c bor find unionSets boruvka addEdge createGraph display)
+
 add_executable(algoviz_tests sort_test.cpp search_test.cpp player_test.cpp screen_test.cpp
                structure_test.cpp scene_test.cpp
                string_test.cpp picture_test.cpp
                matrix_search_test.cpp dp_test.cpp traversal_test.cpp
-               representation_test.cpp disjoint_set_test.cpp)
+               representation_test.cpp disjoint_set_test.cpp
+               greedy_test.cpp)
 target_link_libraries(algoviz_tests PRIVATE algoviz_lib ${refs} pq_cpp Threads::Threads m
                       GTest::gtest_main)
 target_compile_options(algoviz_tests PRIVATE ${ALGOVIZ_WARNINGS})

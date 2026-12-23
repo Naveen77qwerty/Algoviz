@@ -10,6 +10,7 @@
 #include "recorders/graphs/disjoint_set.hpp"
 #include "recorders/graphs/representations.hpp"
 #include "recorders/graphs/traversal.hpp"
+#include "recorders/greedy/greedy.hpp"
 #include "recorders/graphs/tree_walks.hpp"
 #include "recorders/searching/matrix_search.hpp"
 #include "recorders/searching/searches.hpp"
@@ -117,6 +118,18 @@ const std::map<std::string, Animation>& Animations() {
        Picture("O(E) space", "(from, to, weight) triples", RecordWeightedEdgeList)},
       {"data_structures/non-linear/DisjointSet/DisjointSet",
        Picture("O(α(n))", "union by rank, path compression", RecordDisjointSet)},
+      {"Algorithms/Greedy/ActivitySelection",
+       Picture("O(n log n)", "earliest finish first", RecordActivitySelection)},
+      {"Algorithms/Greedy/CoinChange", Picture("O(n log n + coins)", "biggest coin that fits", RecordGreedyCoinChange)},
+      {"Algorithms/Greedy/FractionalKnapsack",
+       Picture("O(n log n)", "best value per unit first", RecordFractionalKnapsack)},
+      {"Algorithms/Greedy/Kadane", Picture("O(n)", "extend the run or start again", RecordKadane)},
+      {"Algorithms/Greedy/GaleShapley", Picture("O(n²)", "men propose, women trade up", RecordGaleShapley)},
+      {"Algorithms/Greedy/HuffmanCoding", Picture("O(n log n)", "join the two rarest", RecordHuffman)},
+      {"Algorithms/Greedy/Dijkstra", Picture("O(V²)", "settle the nearest node", RecordDijkstra)},
+      {"Algorithms/Greedy/Prim", Picture("O(V·E)", "grow one tree, cheapest edge out", RecordPrim)},
+      {"Algorithms/Greedy/Kruskal", Picture("O(E log E)", "cheapest edge without a loop", RecordKruskal)},
+      {"Algorithms/Greedy/Boruvka", Picture("O(E log V)", "every tree's cheapest edge", RecordBoruvka)},
       {"Algorithms/Traversal/BFS", Picture("O(V + E)", "a queue: nearest first", RecordBfs)},
       {"Algorithms/Traversal/DFS", Picture("O(V + E)", "recursive: deepest first", RecordDfs)},
       {"Algorithms/Traversal/IterativeDFS", Picture("O(V + E)", "a stack instead of recursion", RecordIterativeDfs)},
