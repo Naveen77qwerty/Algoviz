@@ -6,6 +6,7 @@
 #include <string>
 
 #include "recorders/film.hpp"
+#include "recorders/graphs/tree_walks.hpp"
 
 namespace algoviz {
 namespace {
@@ -72,6 +73,13 @@ TreeScript MakeTreeScript(const std::vector<int>& input) {
   script.keys.pop_back();
   // three rising keys first, so the balanced trees have to rotate early on
   std::sort(script.keys.begin(), script.keys.begin() + 3);
+  // the plain search tree is never rebalanced, and a 50 by 15 pane draws 8 levels of it
+  std::vector<int> kept;
+  for (int key : script.keys) {
+    kept.push_back(key);
+    if (LastLevel(kept) > 8) kept.pop_back();
+  }
+  script.keys = kept;
   script.present = script.keys[rng() % script.keys.size()];
   script.removed = {script.keys[0], script.keys[rng() % (script.keys.size() - 1) + 1]};
   return script;

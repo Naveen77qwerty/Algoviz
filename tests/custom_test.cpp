@@ -9,6 +9,7 @@
 #include <ftxui/screen/screen.hpp>
 
 #include "custom/form.hpp"
+#include "fits.hpp"
 #include "ui/canvas.hpp"
 #include "ui/editor.hpp"
 #include "ui/screen.hpp"
@@ -166,7 +167,8 @@ std::vector<std::vector<int>> Inputs() {
 }
 
 // What any run must look like, whatever was typed.
-void ExpectSound(const Entry& entry, const std::string& text, const Outcome& outcome) {
+// `measure` also draws about 40 of the stages and checks each fits its pane; drawing is slow, so only the examples do.
+void ExpectSound(const Entry& entry, const std::string& text, const Outcome& outcome, bool measure = false) {
   const int lines = static_cast<int>(std::count(text.begin(), text.end(), '\n')) + 1;
   ASSERT_NE(outcome.trace.has_value(), !outcome.refused.empty()) << entry.name << "\n" << text;
   for (const auto* list : {&outcome.refused, &outcome.notes}) {
@@ -184,9 +186,14 @@ void ExpectSound(const Entry& entry, const std::string& text, const Outcome& out
   EXPECT_LE(p.Total(), 4000u) << entry.name << "\n" << text;
   if (entry.animation->shape == Shape::Picture) {
     ASSERT_NE(p.Picture(), nullptr) << entry.name;
+    const std::size_t every = std::max<std::size_t>(1, p.Total() / 40);
     for (bool more = true; more; more = p.Forward()) {
       EXPECT_LE(Glyphs(p.Picture()->caption), 49) << entry.name << ": " << p.Picture()->caption;
       EXPECT_FALSE(p.Picture()->caption.empty()) << entry.name;
+      std::string why;
+      if (measure && (p.Position() % every == 0 || p.Position() == p.Total())) {
+        EXPECT_TRUE(Fits(*p.Picture(), &why)) << entry.name << " step " << p.Position() << ": " << why << "\n" << text;
+      }
     }
     EXPECT_EQ(p.Picture()->caption.rfind("Done", 0), 0u) << entry.name << " ends on: " << p.Picture()->caption;
   } else {
@@ -218,7 +225,7 @@ TEST(Custom, ExamplesRunUnlessTheyAreMeantToBeRefused) {
         EXPECT_TRUE(Has(Lessons(outcome.notes), "missed")) << entry.name << ": " << example.name << "\n"
                                                              << Lessons(outcome.notes);
       }
-      ExpectSound(entry, example.text, outcome);
+      ExpectSound(entry, example.text, outcome, true);
     }
   }
 }

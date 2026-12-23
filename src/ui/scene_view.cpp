@@ -358,8 +358,13 @@ Canvas DrawList(const ListPanel& list, int width, int height) {
   const int lines = layout(boxed ? 3 : 1, row_top);
   const int mid = boxed ? 1 : 0;
   int canvas_width = std::max(Glyphs(list.title), pitch * per_row - 2 + end + (loop && !drawn_loop ? 3 : 0));
+  // a name over the last box of a row ("tail/curr") moves left rather than past the edge
+  const int room = std::max(width, canvas_width);
+  const auto name_x = [&](int k) {
+    return std::max(0, std::min(pitch * (k % per_row), room - Glyphs(list.nodes[static_cast<std::size_t>(k)].names)));
+  };
   for (int k = 0; k < count; ++k)
-    canvas_width = std::max(canvas_width, pitch * (k % per_row) + Glyphs(list.nodes[static_cast<std::size_t>(k)].names));
+    canvas_width = std::max(canvas_width, name_x(k) + Glyphs(list.nodes[static_cast<std::size_t>(k)].names));
   Canvas canvas(canvas_width, lines);
   Title(canvas, list.title);
 
@@ -369,7 +374,7 @@ Canvas DrawList(const ListPanel& list, int width, int height) {
     const Style style = StyleOf(node.tone);
     const bool heavy = node.tone == Tone::Mark || node.tone == Tone::Change;
     const Color colour = style.colour;
-    canvas.Put(x, y - 1, node.names, node.tone == Tone::Mark ? theme::Mark() : theme::Accent(), true);
+    canvas.Put(name_x(k), y - 1, node.names, node.tone == Tone::Mark ? theme::Mark() : theme::Accent(), true);
     const std::string label = RightAligned(node.label, inner);
     if (boxed) {
       const char* side = heavy ? "┃" : "│";

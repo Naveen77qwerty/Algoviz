@@ -6,6 +6,7 @@
 
 #include <ftxui/screen/screen.hpp>
 
+#include "fits.hpp"
 #include "ui/canvas.hpp"
 #include "ui/screen.hpp"
 
@@ -61,6 +62,8 @@ TEST(Pictures, EveryCaptionFitsOnItsLineAndEveryStageDraws) {
         EXPECT_FALSE(caption.empty()) << name << " step " << p.Position();
         if (p.Position() % 37 == 0 || p.Position() == p.Total()) {  // drawing is slow under the sanitizers
           EXPECT_TRUE(Has(Draw(entry, p), "[q] quit")) << name << " step " << p.Position();
+          std::string why;
+          EXPECT_TRUE(Fits(*p.Picture(), &why)) << name << " step " << p.Position() << ": " << why;
         }
       }
       EXPECT_EQ(p.Picture()->caption.rfind("Done", 0), 0u) << name << " ends on: " << p.Picture()->caption;

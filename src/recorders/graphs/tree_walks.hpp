@@ -17,6 +17,8 @@ struct BinaryTree {
 // The first few distinct values of the input, put in a binary search tree one by one.
 BinaryTree MakeBinaryTree(const std::vector<int>& input);
 BinaryTree TreeOf(const std::vector<int>& values);
+// The level the last of `values` lands on in TreeOf(values), the root being level 1. Values are distinct.
+int LastLevel(const std::vector<int>& values);
 
 // `out` receives everything printed, one traversal after another, as the C files print them.
 Trace FilmRecursiveTraversals(const BinaryTree& tree, std::vector<int>* out = nullptr);  // pre, in, post, level

@@ -14,7 +14,7 @@ using namespace table;
 Coins MakeCoins(const std::vector<int>& input) {
   auto rng = Seeded(input);
   Coins p;
-  p.amount = Sized(input, 6, 15);
+  p.amount = Sized(input, 6, 14);  // the variants' memo row: 4 for its name, 3 a cell, so 15 cells fill 50
   const int lowest = rng() % 3 == 0 ? 2 : 1;  // without a 1, some amounts cannot be made
   while (p.coins.size() < 3) {
     const int coin = lowest + static_cast<int>(rng() % static_cast<unsigned>(8 - lowest));

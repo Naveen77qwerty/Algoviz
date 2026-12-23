@@ -101,11 +101,28 @@ BinaryTree TreeOf(const std::vector<int>& values) {
   return tree;
 }
 
+int LastLevel(const std::vector<int>& values) {
+  const BinaryTree tree = TreeOf(values);
+  const int last = static_cast<int>(values.size()) - 1;
+  int level = 1;
+  for (int at = tree.root; at != last; ++level) {
+    const auto k = static_cast<std::size_t>(at);
+    at = values.back() < tree.value[k] ? tree.left[k] : tree.right[k];
+  }
+  return level;
+}
+
 BinaryTree MakeBinaryTree(const std::vector<int>& input) {
+  // the tree is drawn above two or three rows of calls and prints, so 15 lines leave it 5 levels
+  constexpr int kMostLevels = 5;
   std::vector<int> values;
   const auto n = static_cast<std::size_t>(Sized(input, 5, 9));
-  for (int v : input)
-    if (values.size() < n && std::find(values.begin(), values.end(), v) == values.end()) values.push_back(v);
+  for (int v : input) {
+    if (values.size() == n) break;
+    if (std::find(values.begin(), values.end(), v) != values.end()) continue;
+    values.push_back(v);
+    if (LastLevel(values) > kMostLevels) values.pop_back();  // it would land too deep to draw
+  }
   return TreeOf(values);
 }
 
