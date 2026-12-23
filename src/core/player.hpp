@@ -39,6 +39,10 @@ class Player {
   int Root() const { return root_; }  // -1 if empty
   int Left(int node) const { return left_[node]; }
   int Right(int node) const { return right_[node]; }
+  // The picture on show, for programs drawn as pictures; nullptr for the others.
+  const Scene* Picture() const {
+    return scene_ < 0 ? nullptr : &trace_.scenes[static_cast<std::size_t>(scene_)];
+  }
   // The last applied step, or nullptr at the start.
   const Step* Current() const { return position_ ? &trace_.steps[position_ - 1] : nullptr; }
   int Compares() const { return compares_; }
@@ -56,6 +60,7 @@ class Player {
   std::vector<int> left_;
   std::vector<int> right_;
   int root_ = -1;
+  int scene_ = -1;
   std::size_t position_ = 0;
   std::size_t speed_ = 4;
   double owed_ = 0;

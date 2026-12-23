@@ -9,6 +9,8 @@
 
 #include <ftxui/screen/box.hpp>
 
+#include "ui/canvas.hpp"
+#include "ui/scene_view.hpp"
 #include "ui/theme.hpp"
 
 namespace algoviz {
@@ -208,71 +210,13 @@ Ends EndsOf(Shape shape) {
     case Shape::Ring: return {"head", "tail", "─▶"};
     case Shape::Deque: return {"front", "rear", "◀▶"};
     case Shape::Bars:
-    case Shape::Tree: break;
+    case Shape::Tree:
+    case Shape::Picture: break;
   }
   return {"", "", "─▶"};
 }
 
 std::string Padded(int value) { return (value < 10 ? " " : "") + std::to_string(value); }
-
-// A grid of coloured glyphs, one per cell, for what is drawn with lines rather than bars.
-class Canvas {
- public:
-  Canvas(int width, int height)
-      : cells_(static_cast<std::size_t>(std::max(0, height)),
-               std::vector<Cell>(static_cast<std::size_t>(std::max(0, width)))) {}
-
-  // Writes `glyphs` from (x, y) to the right, one code point per cell.
-  void Put(int x, int y, std::string_view glyphs, Color colour, bool strong = false, bool invert = false) {
-    for (std::size_t k = 0; k < glyphs.size(); ++x) {
-      const auto lead = static_cast<unsigned char>(glyphs[k]);
-      const std::size_t length = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
-      if (y >= 0 && y < static_cast<int>(cells_.size()) && x >= 0 &&
-          x < static_cast<int>(cells_[0].size())) {
-        cells_[static_cast<std::size_t>(y)][static_cast<std::size_t>(x)] = {
-            std::string(glyphs.substr(k, length)), colour, strong, invert};
-      }
-      k += length;
-    }
-  }
-
-  Element Render() const {
-    Elements rows;
-    for (const auto& row : cells_) {
-      Elements runs;
-      std::string run;
-      const Cell* style = nullptr;
-      const auto flush = [&] {
-        if (!style) return;
-        Element piece = text(run) | color(style->colour);
-        if (style->strong) piece = piece | bold;
-        if (style->invert) piece = piece | inverted;
-        runs.push_back(std::move(piece));
-        run.clear();
-      };
-      for (const Cell& cell : row) {
-        if (!style || cell.colour != style->colour || cell.strong != style->strong ||
-            cell.invert != style->invert) {
-          flush();
-          style = &cell;
-        }
-        run += cell.glyph;
-      }
-      flush();
-      rows.push_back(hbox(std::move(runs)));
-    }
-    return vbox(std::move(rows));
-  }
-
- private:
-  struct Cell {
-    std::string glyph = " ";
-    Color colour = theme::Dim();
-    bool strong = false;
-    bool invert = false;
-  };
-  std::vector<std::vector<Cell>> cells_;
-};
 
 // In the middle of the panel, both ways.
 Element Centred(Element body) { return vbox({filler(), std::move(body) | hcenter, filler()}) | flex; }
@@ -509,6 +453,7 @@ std::string EndName(Shape shape, bool at_head) {
 }
 
 std::string Caption(const Player& player, const Animation& animation) {
+  if (const Scene* scene = player.Picture()) return scene->caption;
   const Step* step = player.Current();
   if (!step) return "Press space to play, or → for one step.";
   if (player.Target() != kEmpty && player.Position() == player.Total()) {  // a finished search
@@ -583,6 +528,7 @@ std::string Caption(const Player& player, const Animation& animation) {
       return "Put " + node(step->j) + " on the " + (step->value ? "right" : "left") + " of " +
              node(step->i) + ".";
     }
+    case Op::Show: break;  // a picture has its own caption
   }
   return "";
 }
@@ -597,9 +543,10 @@ Element AnimationPage(const View& view, int width, int height) {
       p.Target() == kEmpty ? "" : " · looking for " + std::to_string(p.Target());
   const std::string size = bars ? " · n=" + std::to_string(p.Values().size()) : "";
   // the panel holds height - 8 lines: what the bars and their marker line take
-  Element chart = animation.shape == Shape::Tree ? TreeView(p, width - 2, height - 8)
-                  : bars                         ? Charts(p, animation.aux, width - 2, height - 9)
-                                                 : Nodes(p, animation.shape, width - 2, height - 8);
+  Element chart = animation.shape == Shape::Picture ? SceneView(*p.Picture(), width - 2, height - 8)
+                  : animation.shape == Shape::Tree  ? TreeView(p, width - 2, height - 8)
+                  : bars                            ? Charts(p, animation.aux, width - 2, height - 9)
+                                                    : Nodes(p, animation.shape, width - 2, height - 8);
   Element bars_panel = Panel("² " + entry.name + size + " · " + std::string(Name(view.input)) + looking,
                              theme::Accent(), std::move(chart)) |
                        flex;
@@ -610,7 +557,9 @@ Element AnimationPage(const View& view, int width, int height) {
       text(std::to_string(p.Speed()) + " steps/s "),
   });
   Elements tally{text(" compares " + std::to_string(p.Compares())) | color(theme::Compare())};
-  if (!bars) {  // a list or a tree: how many nodes, and how often a pointer changed
+  if (animation.shape == Shape::Picture) {  // the recorder keeps its own counts
+    tally = {text(" " + p.Picture()->tally) | color(theme::Compare())};
+  } else if (!bars) {  // a list or a tree: how many nodes, and how often a pointer changed
     if (animation.shape != Shape::Tree) {
       tally = {text(" nodes " + std::to_string(p.Values().size())) | color(theme::Compare())};
     }
@@ -689,7 +638,9 @@ Element RenderScreen(const View& view, int width, int height, std::vector<Box>* 
     case Page::Animation:
       right = AnimationPage(view, pane, body);
       bar = {{{{"space", "play"}, {"a d", "step"}, {"r", "new"}},
-              {{"+ -", "speed"}, {"[ ]", "bars"}, {"i", "input"}}},
+              {{"+ -", "speed"},
+               {"[ ]", view.catalog[view.open].animation->shape == Shape::Bars ? "bars" : "size"},
+               {"i", "input"}}},
              {{{"tab", "code"}, {"/", "find"}},
               {{"esc", "back"}, {"?", "keys"}, {"q", "quit"}}}};
       break;

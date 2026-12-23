@@ -1,0 +1,443 @@
+#include "ui/scene_view.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "ui/canvas.hpp"
+#include "ui/theme.hpp"
+
+namespace algoviz {
+namespace {
+using namespace ftxui;
+
+struct Style {
+  Color colour;
+  bool strong;
+  bool invert;
+};
+
+Style StyleOf(Tone tone) {
+  switch (tone) {
+    case Tone::Plain: return {theme::Text(), false, false};
+    case Tone::Dim: return {theme::Dim(), false, false};
+    case Tone::Look: return {theme::Compare(), true, false};
+    case Tone::Change: return {theme::Swap(), true, true};
+    case Tone::Mark: return {theme::Mark(), true, true};
+    case Tone::Done: return {theme::Sorted(), true, false};
+  }
+  return {theme::Text(), false, false};
+}
+
+// Where two lines cross, the busier one is drawn on top.
+int Rank(Tone tone) {
+  switch (tone) {
+    case Tone::Dim: return 0;
+    case Tone::Plain: return 1;
+    case Tone::Done: return 2;
+    case Tone::Look: return 3;
+    case Tone::Change: return 4;
+    case Tone::Mark: return 5;
+  }
+  return 1;
+}
+
+void Put(Canvas& canvas, int x, int y, const std::string& s, Tone tone) {
+  const Style style = StyleOf(tone);
+  canvas.Put(x, y, s, style.colour, style.strong, style.invert);
+}
+
+void Title(Canvas& canvas, const std::string& title) {
+  if (!title.empty()) canvas.Put(0, 0, title, theme::Accent());
+}
+
+std::string RightAligned(const std::string& s, int width) {
+  const int n = Glyphs(s);
+  return n >= width ? s : std::string(static_cast<std::size_t>(width - n), ' ') + s;
+}
+
+// The box-drawing glyph that joins the given sides of a cell.
+const char* Joint(bool up, bool down, bool left, bool right) {
+  if (up && down) return left && right ? "┼" : left ? "┤" : right ? "├" : "│";
+  if (up) return left && right ? "┴" : left ? "┘" : right ? "└" : "│";
+  if (down) return left && right ? "┬" : left ? "┐" : right ? "┌" : "│";
+  return "─";
+}
+
+// ---- tables ----
+
+Canvas DrawGrid(const GridPanel& grid) {
+  int cell = 1, count = static_cast<int>(grid.columns.size()), names = 0;
+  for (const auto& row : grid.cells) {
+    count = std::max(count, static_cast<int>(row.size()));
+    for (const Cell& c : row) cell = std::max(cell, Glyphs(c.text));
+  }
+  for (const auto& name : grid.columns) cell = std::max(cell, Glyphs(name));
+  for (const auto& name : grid.rows) names = std::max(names, Glyphs(name));
+  const int rows = static_cast<int>(grid.cells.size());
+  const int box = grid.box;
+  const int left = names ? names + 1 : 0;
+  const int top = (grid.title.empty() ? 0 : 1) + (grid.columns.empty() ? 0 : 1);
+  const auto x_of = [&](int c) { return left + c * (cell + 1) + (box ? 2 * (c / box) : 0); };
+  const auto y_of = [&](int r) { return top + r + (box ? r / box : 0); };
+  const int width = std::max(count ? x_of(count - 1) + cell : left, Glyphs(grid.title));
+  Canvas canvas(width, rows ? y_of(rows - 1) + 1 : top);
+  Title(canvas, grid.title);
+
+  // the names of the row and column of the current cell are lit, to read it off like a map
+  std::vector<bool> lit_row(static_cast<std::size_t>(rows), false), lit_column(static_cast<std::size_t>(count), false);
+  for (int r = 0; r < rows; ++r) {
+    const auto& row = grid.cells[static_cast<std::size_t>(r)];
+    for (int c = 0; c < static_cast<int>(row.size()); ++c) {
+      if (row[static_cast<std::size_t>(c)].tone == Tone::Mark) lit_row[r] = lit_column[c] = true;
+    }
+  }
+  for (int c = 0; c < static_cast<int>(grid.columns.size()); ++c) {
+    canvas.Put(x_of(c), top - 1, RightAligned(grid.columns[static_cast<std::size_t>(c)], cell),
+               lit_column[c] ? theme::Mark() : theme::Dim(), lit_column[c]);
+  }
+  for (int r = 0; r < rows; ++r) {
+    if (r < static_cast<int>(grid.rows.size())) {
+      canvas.Put(0, y_of(r), RightAligned(grid.rows[static_cast<std::size_t>(r)], names),
+                 lit_row[r] ? theme::Mark() : theme::Dim(), lit_row[r]);
+    }
+    const auto& row = grid.cells[static_cast<std::size_t>(r)];
+    for (int c = 0; c < static_cast<int>(row.size()); ++c) {
+      const Cell& at = row[static_cast<std::size_t>(c)];
+      Put(canvas, x_of(c), y_of(r), RightAligned(at.text, cell), at.tone);
+    }
+  }
+  if (box) {  // the lines between the boxes of a sudoku
+    for (int r = box; r < rows; r += box) {
+      for (int x = left; x < width; ++x) canvas.Put(x, y_of(r) - 1, "─", theme::Dim());
+    }
+    for (int c = box; c < count; c += box) {
+      const int x = x_of(c) - 2;
+      for (int y = top; y < canvas.Height(); ++y) {
+        const bool cross = box && (y - top + 1) % (box + 1) == 0;
+        canvas.Put(x, y, cross ? "┼" : "│", theme::Dim());
+      }
+    }
+  }
+  return canvas;
+}
+
+// ---- graphs ----
+
+Canvas DrawGraph(const GraphPanel& graph, int width, int height) {
+  Canvas canvas(width, height);
+  Title(canvas, graph.title);
+  const int top = graph.title.empty() ? 0 : 1;
+  int label = 3;  // "(7)"
+  for (const auto& node : graph.nodes) label = std::max(label, Glyphs(node.label) + 2);
+  struct Spot {
+    int x, y;
+  };
+  std::vector<Spot> at;
+  for (const auto& node : graph.nodes) {
+    at.push_back({label / 2 + static_cast<int>(std::lround(node.x * (width - label) / 100.0)),
+                  top + static_cast<int>(std::lround(node.y * (height - top - 1) / 100.0))});
+  }
+  const auto on_node = [&](int x, int y) {
+    for (const Spot& s : at)
+      if (y == s.y && std::abs(x - s.x) <= label / 2) return true;
+    return false;
+  };
+
+  std::vector<const GraphPanel::Edge*> edges;
+  for (const auto& edge : graph.edges) edges.push_back(&edge);
+  std::stable_sort(edges.begin(), edges.end(),
+                   [](const GraphPanel::Edge* a, const GraphPanel::Edge* b) { return Rank(a->tone) < Rank(b->tone); });
+  struct Arrow {
+    int x, y;
+    const char* glyph;
+    Tone tone;
+  };
+  std::vector<Arrow> arrows;
+  for (const GraphPanel::Edge* edge : edges) {
+    const Spot a = at[static_cast<std::size_t>(edge->from)], b = at[static_cast<std::size_t>(edge->to)];
+    const Color colour = StyleOf(edge->tone).colour;
+    // a straight line of dots between the two centres
+    const int x0 = 2 * a.x, y0 = 4 * a.y + 1, x1 = 2 * b.x, y1 = 4 * b.y + 1;
+    const int dx = std::abs(x1 - x0), dy = -std::abs(y1 - y0);
+    const int sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+    std::vector<Spot> dots;
+    for (int x = x0, y = y0, error = dx + dy;;) {
+      dots.push_back({x, y});
+      if (x == x1 && y == y1) break;
+      const int twice = 2 * error;
+      if (twice >= dy) { error += dy; x += sx; }
+      if (twice <= dx) { error += dx; y += sy; }
+    }
+    for (const Spot& d : dots)
+      if (!on_node(d.x / 2, d.y / 4)) canvas.Dot(d.x, d.y, colour);
+    if (graph.directed) {  // an arrowhead just before the node it points at
+      for (auto it = dots.rbegin(); it != dots.rend(); ++it) {
+        if (on_node(it->x / 2, it->y / 4)) continue;
+        static constexpr const char* kArrows[] = {"→", "↘", "↓", "↙", "←", "↖", "↑", "↗"};
+        const double angle = std::atan2(2.0 * (b.y - a.y), static_cast<double>(b.x - a.x));
+        const int sector = (static_cast<int>(std::lround(angle / (M_PI / 4))) + 8) % 8;
+        arrows.push_back({it->x / 2, it->y / 4, kArrows[sector], edge->tone});
+        break;
+      }
+    }
+  }
+  for (const GraphPanel::Edge* edge : edges) {  // weights in the middle of their lines
+    if (edge->label.empty()) continue;
+    const Spot a = at[static_cast<std::size_t>(edge->from)], b = at[static_cast<std::size_t>(edge->to)];
+    int x = (a.x + b.x) / 2 - (Glyphs(edge->label) - 1) / 2, y = (a.y + b.y) / 2;
+    if (on_node(x, y)) --y;
+    canvas.Put(x, y, edge->label, StyleOf(edge->tone).colour, true);
+  }
+  for (const Arrow& arrow : arrows) {
+    const Style style = StyleOf(arrow.tone);
+    canvas.Put(arrow.x, arrow.y, arrow.glyph, style.colour, true);
+  }
+  for (std::size_t n = 0; n < graph.nodes.size(); ++n) {
+    const auto& node = graph.nodes[n];
+    const bool busy = node.tone == Tone::Mark || node.tone == Tone::Change;
+    const std::string shown = busy ? " " + node.label + " " : "(" + node.label + ")";
+    const Style style = StyleOf(node.tone);
+    canvas.Put(at[n].x - Glyphs(shown) / 2, at[n].y, shown, style.colour, true, style.invert);
+  }
+  return canvas;
+}
+
+// ---- trees ----
+
+// On its side, when it is too big to stand up: the root at the top left, children below it.
+Canvas DrawTreeSideways(const TreePanel& tree) {
+  std::vector<std::pair<std::string, int>> lines;  // prefix, node (-1: an empty place)
+  const auto show = [&](const auto& self, int node, const std::string& prefix, const std::string& branch) -> void {
+    lines.emplace_back(prefix + branch, node);
+    if (node < 0) return;
+    const auto& children = tree.nodes[static_cast<std::size_t>(node)].children;
+    const bool any = std::any_of(children.begin(), children.end(), [](int c) { return c >= 0; });
+    if (!any) return;
+    const std::string below = prefix + (branch.empty() ? "" : branch == "└─ " ? "   " : "│  ");
+    for (std::size_t k = 0; k < children.size(); ++k) {
+      self(self, children[k], below, k + 1 == children.size() ? "└─ " : "├─ ");
+    }
+  };
+  if (tree.root >= 0) show(show, tree.root, "", "");
+  const int top = tree.title.empty() ? 0 : 1;
+  int width = Glyphs(tree.title);
+  for (const auto& [prefix, node] : lines) {
+    width = std::max(width, Glyphs(prefix) + (node < 0 ? 1 : Glyphs(tree.nodes[static_cast<std::size_t>(node)].label)));
+  }
+  Canvas canvas(width, top + static_cast<int>(lines.size()));
+  Title(canvas, tree.title);
+  for (std::size_t k = 0; k < lines.size(); ++k) {
+    const auto& [prefix, node] = lines[k];
+    const int y = top + static_cast<int>(k);
+    canvas.Put(0, y, prefix, theme::Dim());
+    if (node < 0) canvas.Put(Glyphs(prefix), y, "·", theme::Dim());
+    else Put(canvas, Glyphs(prefix), y, tree.nodes[static_cast<std::size_t>(node)].label,
+             tree.nodes[static_cast<std::size_t>(node)].tone);
+  }
+  return canvas;
+}
+
+// Standing up, as in a textbook: each node centred over its children, which are joined to it by
+// one line of ┌──┴──┐.
+Canvas DrawTree(const TreePanel& tree, int width, int height) {
+  const int top = tree.title.empty() ? 0 : 1;
+  if (tree.root < 0) {
+    Canvas canvas(std::max(10, Glyphs(tree.title)), top + 1);
+    Title(canvas, tree.title);
+    canvas.Put(0, top, "empty tree", theme::Dim());
+    return canvas;
+  }
+  const std::size_t count = tree.nodes.size();
+  std::vector<int> span(count, 0), centre(count, 0), depth(count, 0);
+  const auto label = [&](int node) { return Glyphs(tree.nodes[static_cast<std::size_t>(node)].label); };
+  // Every place is a multiple of four wide, so the way from a parent to its children is the same
+  // length on both sides, and a missing child keeps a place as wide as a two-digit one.
+  const auto round = [](int width) { return (width + 3) / 4 * 4; };
+  const auto measure = [&](const auto& self, int node) -> int {
+    if (node < 0) return 4;
+    int sum = 0;
+    for (int child : tree.nodes[static_cast<std::size_t>(node)].children) sum += self(self, child);
+    return span[static_cast<std::size_t>(node)] = round(std::max(label(node) + 1, sum));
+  };
+  int deepest = 0;
+  // returns the centre of the place, which an empty child has too
+  const auto place = [&](const auto& self, int node, int x, int d) -> int {
+    if (node < 0) return x + 2;
+    const auto n = static_cast<std::size_t>(node);
+    depth[n] = d;
+    deepest = std::max(deepest, d);
+    const auto& children = tree.nodes[n].children;
+    if (children.empty()) return centre[n] = x + span[n] / 2;
+    int sum = 0;
+    for (int child : children) sum += child < 0 ? 4 : span[static_cast<std::size_t>(child)];
+    int at = x + (span[n] - sum) / 2;
+    std::vector<int> centres;
+    for (int child : children) {
+      centres.push_back(self(self, child, at, d + 1));
+      at += child < 0 ? 4 : span[static_cast<std::size_t>(child)];
+    }
+    // over the middle child if there is one, else halfway between the outer two
+    const std::size_t k = centres.size();
+    return centre[n] = k % 2 ? centres[k / 2] : (centres.front() + centres.back()) / 2;
+  };
+  const int total = measure(measure, tree.root);
+  place(place, tree.root, 0, 0);
+  if (total > width || top + 2 * deepest + 1 > height) return DrawTreeSideways(tree);
+
+  Canvas canvas(std::max(total, Glyphs(tree.title)), top + 2 * deepest + 1);
+  Title(canvas, tree.title);
+  const auto draw = [&](const auto& self, int node) -> void {
+    const auto n = static_cast<std::size_t>(node);
+    const int y = top + 2 * depth[n];
+    Put(canvas, centre[n] - (label(node) - 1) / 2, y, tree.nodes[n].label, tree.nodes[n].tone);
+    std::vector<int> below;
+    for (int child : tree.nodes[n].children) {
+      if (child < 0) continue;
+      below.push_back(centre[static_cast<std::size_t>(child)]);
+      self(self, child);
+    }
+    if (below.empty()) return;
+    const int from = std::min(centre[n], below.front()), to = std::max(centre[n], below.back());
+    for (int x = from; x <= to; ++x) {
+      const bool down = std::find(below.begin(), below.end(), x) != below.end();
+      canvas.Put(x, y + 1, Joint(x == centre[n], down, x > from, x < to), theme::Dim());
+    }
+  };
+  draw(draw, tree.root);
+  return canvas;
+}
+
+// ---- linked lists ----
+
+Canvas DrawList(const ListPanel& list, int width, int height) {
+  const int top = list.title.empty() ? 0 : 1;
+  const int count = static_cast<int>(list.nodes.size());
+  if (count == 0) {
+    Canvas canvas(std::max(10, Glyphs(list.title)), top + 1);
+    Title(canvas, list.title);
+    canvas.Put(0, top, "empty: NULL", theme::Dim());
+    return canvas;
+  }
+  int inner = 2;
+  for (const auto& node : list.nodes) inner = std::max(inner, Glyphs(node.label));
+  const int pitch = inner + 4;  // the box, then the link to the next one
+  const bool loop = list.back >= 0;
+  const int end = loop ? 2 : 3;  // "─╮" or "─▶∅"
+  const int per_row = std::clamp((width - end + 2) / pitch, 1, count);
+  const int rows = (count + per_row - 1) / per_row;
+  const bool drawn_loop = loop && rows == 1;  // a loop is drawn under a single row
+  std::vector<bool> named(static_cast<std::size_t>(rows), false);
+  for (int k = 0; k < count; ++k)
+    if (!list.nodes[static_cast<std::size_t>(k)].names.empty()) named[static_cast<std::size_t>(k / per_row)] = true;
+  const auto layout = [&](int box, std::vector<int>& at) {
+    int y = top;
+    at.clear();
+    for (int r = 0; r < rows; ++r) {
+      at.push_back(y + (named[static_cast<std::size_t>(r)] ? 1 : 0));
+      y = at.back() + box;
+    }
+    return y + (drawn_loop ? (box == 3 ? 1 : 2) : 0);
+  };
+  std::vector<int> row_top;
+  const bool boxed = layout(3, row_top) <= height;
+  const int lines = layout(boxed ? 3 : 1, row_top);
+  const int mid = boxed ? 1 : 0;
+  int canvas_width = std::max(Glyphs(list.title), pitch * per_row - 2 + end + (loop && !drawn_loop ? 3 : 0));
+  for (int k = 0; k < count; ++k)
+    canvas_width = std::max(canvas_width, pitch * (k % per_row) + Glyphs(list.nodes[static_cast<std::size_t>(k)].names));
+  Canvas canvas(canvas_width, lines);
+  Title(canvas, list.title);
+
+  for (int k = 0; k < count; ++k) {
+    const auto& node = list.nodes[static_cast<std::size_t>(k)];
+    const int x = pitch * (k % per_row), y = row_top[static_cast<std::size_t>(k / per_row)];
+    const Style style = StyleOf(node.tone);
+    const bool heavy = node.tone == Tone::Mark || node.tone == Tone::Change;
+    const Color colour = style.colour;
+    canvas.Put(x, y - 1, node.names, node.tone == Tone::Mark ? theme::Mark() : theme::Accent(), true);
+    const std::string label = RightAligned(node.label, inner);
+    if (boxed) {
+      const char* side = heavy ? "┃" : "│";
+      std::string lid, bottom;
+      for (int i = 0; i < inner; ++i) lid += heavy ? "━" : "─";
+      canvas.Put(x, y, (heavy ? "┏" : "╭") + lid + (heavy ? "┓" : "╮"), colour, heavy);
+      canvas.Put(x, y + 1, side, colour, heavy);
+      canvas.Put(x + 1, y + 1, label, colour, node.tone != Tone::Dim);
+      canvas.Put(x + 1 + inner, y + 1, side, colour, heavy);
+      canvas.Put(x, y + 2, (heavy ? "┗" : "╰") + lid + (heavy ? "┛" : "╯"), colour, heavy);
+    } else {
+      canvas.Put(x, y, "[" + label + "]", colour, node.tone != Tone::Dim, heavy);
+    }
+    const int link = x + inner + 2;
+    if (k + 1 < count && (k + 1) % per_row != 0) canvas.Put(link, y + mid, list.link, theme::Dim());
+    else if (k + 1 < count) canvas.Put(link, y + mid, "─↵", theme::Dim());
+    else if (drawn_loop) canvas.Put(link, y + mid, "─╮", theme::Dim());
+    else if (loop) canvas.Put(link, y + mid, "─▶↺" + list.nodes[static_cast<std::size_t>(list.back)].label, theme::Dim());
+    else canvas.Put(link, y + mid, "─▶∅", theme::Dim());
+  }
+  if (drawn_loop) {  // from the last node down, along the bottom and up into the one it points back to
+    const int right = pitch * (count - 1) + inner + 3;
+    const int into = pitch * list.back + (inner + 1) / 2;
+    const int bottom = lines - 1;
+    for (int y = row_top[0] + mid + 1; y < bottom; ++y) canvas.Put(right, y, "│", theme::Dim());
+    canvas.Put(right, bottom, "╯", theme::Dim());
+    for (int x = into + 1; x < right; ++x) canvas.Put(x, bottom, "─", theme::Dim());
+    canvas.Put(into, bottom, "╰", theme::Dim());
+    const int under = row_top[0] + (boxed ? 2 : 1);  // its bottom edge, or the line under it
+    for (int y = under + 1; y < bottom; ++y) canvas.Put(into, y, "│", theme::Dim());
+    canvas.Put(into, under, "▲", theme::Dim());
+  }
+  return canvas;
+}
+
+Canvas Draw(const Panel& panel, int width, int height) {
+  if (const auto* grid = std::get_if<GridPanel>(&panel)) return DrawGrid(*grid);
+  if (const auto* graph = std::get_if<GraphPanel>(&panel)) return DrawGraph(*graph, width, height);
+  if (const auto* tree = std::get_if<TreePanel>(&panel)) return DrawTree(*tree, width, height);
+  return DrawList(std::get<ListPanel>(panel), width, height);
+}
+
+}  // namespace
+
+Element SceneView(const Scene& scene, int width, int height) {
+  constexpr int kGap = 3;           // columns between panels side by side
+  constexpr int kGraphWidth = 46;   // the most a graph is given across
+  constexpr int kGraphHeight = 13;  // and down
+  constexpr int kGraphLeast = 28;   // across, to sit beside other panels
+  const std::size_t count = scene.panels.size();
+  std::vector<std::optional<Canvas>> drawn(count);
+  int across = 0, down = 0, graphs = 0;
+  for (std::size_t k = 0; k < count; ++k) {
+    if (std::holds_alternative<GraphPanel>(scene.panels[k])) {
+      ++graphs;
+      continue;
+    }
+    drawn[k] = Draw(scene.panels[k], width, height);
+    across += drawn[k]->Width();
+    down += drawn[k]->Height();
+  }
+  const int gaps = count > 1 ? static_cast<int>(count) - 1 : 0;
+  const bool side = across + kGap * gaps + kGraphLeast * graphs <= width;
+  for (std::size_t k = 0; k < count; ++k) {
+    if (drawn[k]) continue;
+    const int w = side ? std::min(kGraphWidth, (width - across - kGap * gaps) / graphs) : std::min(width, kGraphWidth);
+    const int h = side ? std::min(height, kGraphHeight)
+                       : std::clamp((height - down - gaps) / graphs, std::min(5, height), kGraphHeight);
+    drawn[k] = Draw(scene.panels[k], w, h);
+  }
+  Elements parts;
+  for (std::size_t k = 0; k < count; ++k) {
+    if (k) parts.push_back(side ? text(std::string(kGap, ' ')) : text(""));
+    Element part = drawn[k]->Render();
+    parts.push_back(side ? vbox({filler(), std::move(part), filler()}) : std::move(part) | hcenter);
+  }
+  Element body = side ? hbox(std::move(parts)) : vbox(std::move(parts));
+  return vbox({filler(), std::move(body) | hcenter, filler()}) | flex;
+}
+
+}  // namespace algoviz

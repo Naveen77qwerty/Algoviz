@@ -8,7 +8,8 @@
 namespace algoviz {
 
 // How the values are drawn: bars for an array, a row of nodes for a linked list, or a tree.
-enum class Shape { Bars, Stack, Queue, Ring, Deque, Tree };
+// Picture: the recorder draws each step itself, as tables, graphs, trees and lists (core/scene.hpp).
+enum class Shape { Bars, Stack, Queue, Ring, Deque, Tree, Picture };
 
 struct Animation {
   const char* big_o;

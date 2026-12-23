@@ -78,6 +78,9 @@ void Player::Apply(const Step& step, int direction) {
       writes_ += direction;
       break;
     }
+    case Op::Show:
+      scene_ = direction > 0 ? step.i : step.old;
+      break;
   }
 }
 
@@ -100,6 +103,7 @@ void Player::ToStart() {
   left_.assign(values_.size(), -1);
   right_.assign(values_.size(), -1);
   root_ = -1;
+  scene_ = trace_.scenes.empty() ? -1 : 0;
   position_ = 0;
   compares_ = swaps_ = writes_ = 0;
   mark_ = first_ = last_ = -1;

@@ -1,0 +1,169 @@
+#include <gtest/gtest.h>
+
+#include <regex>
+#include <sstream>
+#include <string>
+
+#include <ftxui/screen/screen.hpp>
+
+#include "core/player.hpp"
+#include "recorders/film.hpp"
+#include "recorders/sorting/sorts.hpp"
+#include "ui/scene_view.hpp"
+
+namespace algoviz {
+namespace {
+
+std::string Render(const Scene& scene, int width = 50, int height = 16) {
+  auto screen = ftxui::Screen::Create(ftxui::Dimension::Fixed(width), ftxui::Dimension::Fixed(height));
+  ftxui::Render(screen, SceneView(scene, width, height));
+  return std::regex_replace(screen.ToString(), std::regex("\x1b\\[[0-9;]*m"), "");
+}
+
+bool Has(const std::string& out, const std::string& needle) { return out.find(needle) != std::string::npos; }
+
+// the line of `out` that has `needle` in it
+std::string LineWith(const std::string& out, const std::string& needle) {
+  std::istringstream in(out);
+  for (std::string line; std::getline(in, line);)
+    if (Has(line, needle)) return line;
+  return "";
+}
+
+TEST(Film, TheFirstShotIsShownAtTheStartAndEachLaterOneIsAStep) {
+  Film film({1, 2});
+  ++film.Count("compares");
+  film.Shot({}, "start");
+  film.Shot({}, "one");
+  ++film.Count("writes");
+  film.Shot({}, "two");
+  Player p;
+  p.Load(film.Take());
+  EXPECT_EQ(p.Total(), 2u);
+  ASSERT_NE(p.Picture(), nullptr);
+  EXPECT_EQ(p.Picture()->caption, "start");
+  EXPECT_EQ(p.Picture()->tally, "compares 1");
+  p.ToEnd();
+  EXPECT_EQ(p.Picture()->caption, "two");
+  EXPECT_EQ(p.Picture()->tally, "compares 1  writes 1");
+  p.Back();
+  EXPECT_EQ(p.Picture()->caption, "one");
+  p.ToStart();
+  EXPECT_EQ(p.Picture()->caption, "start");
+}
+
+TEST(Film, ProblemsGrowWithTheInputAndTheSameInputGivesTheSameProblem) {
+  EXPECT_EQ(Sized(std::vector<int>(4), 3, 9), 3);
+  EXPECT_EQ(Sized(std::vector<int>(24), 3, 9), 6);
+  EXPECT_EQ(Sized(std::vector<int>(48), 3, 9), 9);
+  EXPECT_EQ(Seeded({5, 6, 7})(), Seeded({5, 6, 7})());
+  EXPECT_NE(Seeded({5, 6, 7})(), Seeded({5, 6, 8})());
+}
+
+TEST(Film, ProgramsDrawnAsOneArrayHaveNoPicture) {
+  Player p;
+  p.Load(RecordBubbleSort({3, 1, 2}));
+  EXPECT_EQ(p.Picture(), nullptr);
+}
+
+TEST(SceneView, ATableLinesItsCellsUpUnderTheNamesOfTheColumns) {
+  GridPanel grid{"dp", {"", "A", "B", "C"}, {"", "A", "C"}, {}};
+  grid.cells = {{{"0"}, {"0"}, {"0"}, {"0"}},
+                {{"0"}, {"1"}, {"1"}, {"1"}},
+                {{"0"}, {"1"}, {"1"}, {"2", Tone::Mark}}};
+  const auto out = Render({{grid}, "", ""});
+  EXPECT_TRUE(Has(out, "    A B C"));
+  EXPECT_TRUE(Has(out, "C 0 1 1 2"));
+  EXPECT_TRUE(Has(out, "dp"));
+}
+
+TEST(SceneView, ASudokuHasLinesBetweenItsBoxes) {
+  GridPanel grid{"", {}, {}, {}, 3};
+  for (int r = 0; r < 9; ++r) {
+    grid.cells.emplace_back();
+    for (int c = 0; c < 9; ++c) grid.cells.back().push_back({std::to_string((r + c) % 9 + 1)});
+  }
+  const auto out = Render({{grid}, "", ""});
+  EXPECT_TRUE(Has(out, "1 2 3 │ 4 5 6 │ 7 8 9"));
+  EXPECT_TRUE(Has(out, "──────┼───────┼──────"));
+}
+
+GraphPanel Square(bool directed) {
+  GraphPanel graph;
+  graph.nodes = {{"0", 0, 0}, {"1", 100, 0}, {"2", 0, 100}, {"3", 100, 100, Tone::Mark}};
+  graph.edges = {{0, 1, "4"}, {0, 2, "7"}, {1, 3, ""}, {2, 3, "", Tone::Done}};
+  graph.directed = directed;
+  return graph;
+}
+
+TEST(SceneView, AGraphJoinsItsNodesWithDottedLinesAndPutsTheWeightOnThem) {
+  const auto out = Render({{Square(false)}, "", ""});
+  const auto top = LineWith(out, "(0)");
+  EXPECT_TRUE(Has(top, "(0)⠒⠒")) << out;
+  EXPECT_TRUE(Has(top, "4"));
+  EXPECT_TRUE(Has(top, "⠒(1)"));
+  EXPECT_TRUE(Has(out, "⡇"));  // down from 0 to 2
+  EXPECT_TRUE(Has(out, "7"));
+}
+
+TEST(SceneView, TheNodeBeingWorkedOnLosesItsBracketsToStandOut) {
+  const auto out = Render({{Square(false)}, "", ""});
+  EXPECT_TRUE(Has(LineWith(out, "(2)"), "⠒ 3 ")) << out;
+}
+
+TEST(SceneView, AnEdgeOfADirectedGraphEndsInAnArrow) {
+  const auto out = Render({{Square(true)}, "", ""});
+  EXPECT_TRUE(Has(out, "→(1)")) << out;
+  EXPECT_TRUE(Has(out, "↓"));
+}
+
+TEST(SceneView, ATreeStandsUpWithEachNodeOverItsChildren) {
+  TreePanel tree{"", {{"50", Tone::Plain, {1, 2}}, {"30", Tone::Plain, {3, -1}}, {"70", Tone::Plain, {-1, 4}},
+                      {"20"}, {"80"}}, 0};
+  const auto out = Render({{tree}, "", ""});
+  EXPECT_TRUE(Has(out, "┌───┴───┐")) << out;
+  EXPECT_TRUE(Has(out, "30      70"));
+  EXPECT_TRUE(Has(out, "┌─┘       └─┐"));  // a lone child keeps its side
+}
+
+TEST(SceneView, ANodeWithManyChildrenIsJoinedToAllOfThemAndTheyKeepApart) {
+  TreePanel tree{"", {{"[20 40]", Tone::Plain, {1, 2, 3}}, {"[5]"}, {"[25 30]"}, {"[50 60]"}}, 0};
+  const auto out = Render({{tree}, "", ""});
+  EXPECT_TRUE(Has(out, "[5] [25 30] [50 60]")) << out;
+  EXPECT_TRUE(Has(out, "┌─────┼───────┐")) << out;
+}
+
+TEST(SceneView, ATreeTooTallToStandUpLiesOnItsSide) {
+  TreePanel tree{"", {{"50", Tone::Plain, {1, 2}}, {"30", Tone::Plain, {3, -1}}, {"70"}, {"20"}}, 0};
+  const auto out = Render({{tree}, "", ""}, 50, 4);
+  EXPECT_TRUE(Has(out, "├─ 30")) << out;
+  EXPECT_TRUE(Has(out, "│  ├─ 20"));
+}
+
+TEST(SceneView, AListThatLoopsBackPointsUpIntoTheNodeItLoopsTo) {
+  ListPanel list{"", {{"1", Tone::Plain, "head"}, {"2"}, {"3", Tone::Mark, "slow"}, {"4"}}, "─▶", 2};
+  const auto out = Render({{list}, "", ""});
+  EXPECT_TRUE(Has(out, "│ 1│─▶│ 2│─▶┃ 3┃─▶│ 4│─╮")) << out;
+  EXPECT_TRUE(Has(out, "┗▲━┛"));
+  EXPECT_TRUE(Has(out, "╰─────────╯"));
+}
+
+TEST(SceneView, AListTooLongForOneRowCarriesOnBelow) {
+  ListPanel list{"", {}, "◀▶", -1};
+  for (int k = 1; k <= 10; ++k) list.nodes.push_back({std::to_string(k)});
+  const auto out = Render({{list}, "", ""});
+  EXPECT_TRUE(Has(out, "│ 8│─↵")) << out;
+  EXPECT_TRUE(Has(out, "│ 9│◀▶│10│─▶∅"));
+}
+
+TEST(SceneView, PanelsSitSideBySideWhenTheyFitAndOneAboveTheOtherWhenNot) {
+  const GridPanel small{"", {}, {"a"}, {{{"1"}, {"2"}}}};
+  EXPECT_TRUE(Has(LineWith(Render({{small, small}, "", ""}), "a"), "a 1 2   a 1 2"));
+  GridPanel wide{"", {}, {"b"}, {{}}};
+  for (int k = 0; k < 15; ++k) wide.cells[0].push_back({"9"});
+  const auto out = Render({{wide, wide}, "", ""});
+  EXPECT_EQ(LineWith(out, "b").find("b", LineWith(out, "b").find("b") + 1), std::string::npos);
+}
+
+}  // namespace
+}  // namespace algoviz

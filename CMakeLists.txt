@@ -27,10 +27,12 @@ add_library(algoviz_lib
   src/core/catalog.cpp
   src/core/input.cpp
   src/core/player.cpp
+  src/recorders/film.cpp
   src/recorders/searching/searches.cpp
   src/recorders/sorting/bubble.cpp
   src/recorders/sorting/sorts.cpp
   src/recorders/structures/structures.cpp
+  src/ui/scene_view.cpp
   src/ui/screen.cpp
 )
 target_include_directories(algoviz_lib PUBLIC src)

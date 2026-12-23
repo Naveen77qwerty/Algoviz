@@ -102,7 +102,7 @@ target_compile_options(pq_cpp PRIVATE -w)
 
 find_package(Threads REQUIRED)
 add_executable(algoviz_tests sort_test.cpp search_test.cpp player_test.cpp screen_test.cpp
-               structure_test.cpp)
+               structure_test.cpp scene_test.cpp)
 target_link_libraries(algoviz_tests PRIVATE algoviz_lib ${refs} pq_cpp Threads::Threads m
                       GTest::gtest_main)
 target_compile_options(algoviz_tests PRIVATE ${ALGOVIZ_WARNINGS})
