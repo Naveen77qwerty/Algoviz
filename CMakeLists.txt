@@ -31,6 +31,7 @@ add_library(algoviz_lib
   src/recorders/dp/dp_tables.cpp
   src/recorders/dp/dp_variants.cpp
   src/recorders/film.cpp
+  src/recorders/graphs/disjoint_set.cpp
   src/recorders/graphs/net.cpp
   src/recorders/graphs/representations.cpp
   src/recorders/graphs/traversal.cpp

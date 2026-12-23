@@ -7,6 +7,7 @@
 #include <map>
 
 #include "recorders/dp/dp.hpp"
+#include "recorders/graphs/disjoint_set.hpp"
 #include "recorders/graphs/representations.hpp"
 #include "recorders/graphs/traversal.hpp"
 #include "recorders/graphs/tree_walks.hpp"
@@ -114,6 +115,8 @@ const std::map<std::string, Animation>& Animations() {
        Picture("O(V + E) space", "lists of (node, weight)", RecordWeightedAdjacencyList)},
       {"data_structures/non-linear/Graphs/WeightedGraph",
        Picture("O(E) space", "(from, to, weight) triples", RecordWeightedEdgeList)},
+      {"data_structures/non-linear/DisjointSet/DisjointSet",
+       Picture("O(α(n))", "union by rank, path compression", RecordDisjointSet)},
       {"Algorithms/Traversal/BFS", Picture("O(V + E)", "a queue: nearest first", RecordBfs)},
       {"Algorithms/Traversal/DFS", Picture("O(V + E)", "recursive: deepest first", RecordDfs)},
       {"Algorithms/Traversal/IterativeDFS", Picture("O(V + E)", "a stack instead of recursion", RecordIterativeDfs)},
