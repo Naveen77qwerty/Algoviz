@@ -18,9 +18,10 @@ Net MakeDag(const std::vector<int>& input, bool sometimes_cyclic);
 
 // `out` receives what the C file prints, as numbers: the visit order, or for the yes/no ones
 // {1} or {0}, or for the SCC ones the component of each node (numbered as found, from 1).
-Trace FilmBfs(const Net& net, std::vector<int>* out = nullptr);
-Trace FilmDfs(const Net& net, std::vector<int>* out = nullptr);
-Trace FilmIterativeDfs(const Net& net, std::vector<int>* out = nullptr);
+// BFS and both DFS walk from `start`, as the C's BFS(graph, start) and DFS(graph, start) do.
+Trace FilmBfs(const Net& net, std::vector<int>* out = nullptr, int start = 0);
+Trace FilmDfs(const Net& net, std::vector<int>* out = nullptr, int start = 0);
+Trace FilmIterativeDfs(const Net& net, std::vector<int>* out = nullptr, int start = 0);
 Trace FilmBipartite(const Net& net, std::vector<int>* out = nullptr);
 Trace FilmDirectedCycle(const Net& net, std::vector<int>* out = nullptr);
 Trace FilmUndirectedCycle(const Net& net, std::vector<int>* out = nullptr);  // {dfs, bfs}

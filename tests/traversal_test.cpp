@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <random>
@@ -9,6 +10,7 @@
 
 #include "capture.hpp"
 #include "core/input.hpp"
+#include "core/player.hpp"
 #include "fits.hpp"
 #include "recorders/graphs/traversal.hpp"
 #include "recorders/graphs/tree_walks.hpp"
@@ -241,6 +243,135 @@ TEST(GraphTraversals, TopologicalSortsMatchYourCode) {
     topod_freeGraph(g);
   }
   EXPECT_GT(cycles, 3);  // Kahn's ending with a cycle is shown now and then
+}
+
+// Any graph you could type: n nodes, each pair joined or not, written either way round and in any
+// order; directed pairs go one way, the other, or both.
+Net AnyNet(std::mt19937& rng, int n, bool directed) {
+  Net net;
+  net.n = n;
+  net.directed = directed;
+  const int percent = std::vector<int>{0, 15, 35, 70, 100}[rng() % 5];
+  for (int a = 0; a < n; ++a)
+    for (int b = a + 1; b < n; ++b) {
+      if (static_cast<int>(rng() % 100) >= percent) continue;
+      const int way = static_cast<int>(rng() % 4);  // undirected: 0 and 2 write it a-b, 1 and 3 b-a
+      if (way != 1) net.arcs.push_back({a, b});
+      if (way == 1 || (directed && way == 3)) net.arcs.push_back({b, a});
+    }
+  std::shuffle(net.arcs.begin(), net.arcs.end(), rng);
+  Place(net);
+  return net;
+}
+
+std::string LastCaption(const Trace& trace) {
+  Player p;
+  p.Load(trace);
+  p.ToEnd();
+  return p.Picture()->caption;
+}
+
+TEST(GraphTraversals, AllTenMatchYourCodeOnAnyGraphFromAnyStart) {
+  std::mt19937 rng(23);
+  for (int round = 0; round < 200; ++round) {
+    const int n = 1 + static_cast<int>(rng() % 14);
+    const Net net = AnyNet(rng, n, false), arcs = AnyNet(rng, n, true);
+    const int start = static_cast<int>(rng() % static_cast<unsigned>(n));
+    const std::string what = "round " + std::to_string(round) + ", " + std::to_string(n) + " nodes";
+    std::vector<int> out;
+    const auto sound = [&](const Trace& trace) { EXPECT_EQ(BadCaption(trace), "") << what; };
+
+    sound(FilmBfs(net, &out, start));
+    Graph* g = Listed(net, bfs_createGraph, bfs_addEdge);
+    EXPECT_EQ(out, Numbers(Captured([&] { bfs_BFS(g, start); }))) << what;
+    bfs_freeGraph(g);
+    sound(FilmDfs(net, &out, start));
+    g = Listed(net, dfs_createGraph, dfs_addEdge);
+    EXPECT_EQ(out, Numbers(Captured([&] { dfs_DFS(g, start); }))) << what;
+    dfs_freeGraph(g);
+    sound(FilmIterativeDfs(net, &out, start));
+    g = Listed(net, idfs_createGraph, idfs_addEdge);
+    EXPECT_EQ(out, Numbers(Captured([&] { idfs_DFS(g, start); }))) << what;
+    idfs_freeGraph(g);
+
+    sound(FilmBipartite(net, &out));
+    std::memset(bip_adj, 0, sizeof bip_adj);
+    bip_V = n;
+    for (const auto& arc : net.arcs) bip_addEdge(arc.from, arc.to);
+    EXPECT_EQ(out, std::vector<int>{bip_isBipartite()}) << what;
+
+    sound(FilmUndirectedCycle(net, &out));
+    std::memset(ucyc_adj, 0, sizeof ucyc_adj);
+    ucyc_V = n;
+    for (const auto& arc : net.arcs) ucyc_addEdge(arc.from, arc.to);
+    const int by_dfs = ucyc_hasCycleDFS();
+    const int by_bfs = ucyc_hasCycleBFS();
+    EXPECT_EQ(out, (std::vector<int>{by_dfs, by_bfs})) << what;
+
+    sound(FilmDirectedCycle(arcs, &out));
+    std::memset(dcyc_adj, 0, sizeof dcyc_adj);
+    dcyc_V = n;
+    for (const auto& arc : arcs.arcs) dcyc_addEdge(arc.from, arc.to);
+    const int cyclic = dcyc_hasCycle();
+    EXPECT_EQ(out, std::vector<int>{cyclic}) << what;
+
+    std::vector<int> kosaraju, tarjan;
+    sound(FilmKosaraju(arcs, &kosaraju));
+    sound(FilmTarjan(arcs, &tarjan));
+    std::memset(kos_adj, 0, sizeof kos_adj);
+    std::memset(kos_visited, 0, sizeof kos_visited);
+    kos_orderCount = 0;
+    kos_V = n;
+    for (const auto& arc : arcs.arcs) kos_addEdge(arc.from, arc.to);
+    const std::string printed = Captured([&] {
+      for (int i = 0; i < kos_V; i++)
+        if (!kos_visited[i]) kos_fillOrder(i);
+      for (int i = 0; i < kos_V; i++) kos_visited[i] = 0;
+      int count = 0;
+      for (int i = kos_V - 1; i >= 0; i--) {
+        const int u = kos_order[i];
+        if (!kos_visited[u]) {
+          std::printf("SCC %d:", ++count);
+          kos_collect(u);
+          std::printf("\n");
+        }
+      }
+    });
+    EXPECT_EQ(kosaraju, Components(printed, n)) << what;
+    std::memset(tar_adj, 0, sizeof tar_adj);
+    std::memset(tar_disc, 0, sizeof tar_disc);
+    std::memset(tar_low, 0, sizeof tar_low);
+    std::memset(tar_onStack, 0, sizeof tar_onStack);
+    tar_top = -1;
+    tar_timer = tar_sccCount = 0;
+    tar_V = n;
+    for (const auto& arc : arcs.arcs) tar_addEdge(arc.from, arc.to);
+    const std::string found = Captured([&] {
+      for (int i = 0; i < tar_V; i++)
+        if (!tar_disc[i]) tar_dfs(i);
+    });
+    EXPECT_EQ(tarjan, Components(found, n)) << what;
+
+    // both sorts say "cycle" at the end exactly when there is one
+    Trace trace = FilmTopologicalSort(arcs, &out);
+    sound(trace);
+    EXPECT_EQ(LastCaption(trace).find("cycle") != std::string::npos, cyclic == 1) << what;
+    g = Listed(arcs, topo_createGraph, topo_addEdge);
+    const std::string kahn = Captured([&] { topo_topologicalSort(g); });
+    topo_freeGraph(g);
+    if (cyclic) {
+      EXPECT_TRUE(out.empty()) << what;
+      EXPECT_NE(kahn.find("cycle"), std::string::npos) << what;
+    } else {
+      EXPECT_EQ(out, Numbers(kahn)) << what;
+    }
+    trace = FilmTopologicalSortDfs(arcs, &out);
+    sound(trace);
+    EXPECT_EQ(LastCaption(trace).find("cycle") != std::string::npos, cyclic == 1) << what;
+    g = Listed(arcs, topod_createGraph, topod_addEdge);
+    EXPECT_EQ(out, Numbers(Captured([&] { topod_topologicalSort(g); }))) << what;  // printed even with a cycle
+    topod_freeGraph(g);
+  }
 }
 
 // Builds the animation's tree out of one of the C files' nodes.

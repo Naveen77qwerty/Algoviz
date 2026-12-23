@@ -39,6 +39,9 @@ struct NetShape {
   bool diagonals = true; // without them a grid has no odd cycle, so it is bipartite
 };
 
+// Puts net.n nodes on a grid, row by row in number order, three rows at most: sets spots and columns.
+void Place(Net& net);
+
 // `n` nodes on a grid, three rows at most. Arcs only join near neighbours, so lines seldom cross,
 // and they always connect every node.
 Net MakeNet(std::mt19937& rng, int n, const NetShape& shape);

@@ -28,20 +28,28 @@ int Net::Weight(int a, int b) const {
   return k < 0 ? 0 : arcs[static_cast<std::size_t>(k)].weight;
 }
 
+void Place(Net& net) {
+  const int n = net.n;
+  const int rows = n <= 3 ? 1 : n <= 6 ? 2 : 3;
+  const int cols = (n + rows - 1) / rows;
+  net.columns = cols;
+  net.spots.clear();
+  for (int k = 0; k < n; ++k) {
+    const int r = k / cols, c = k % cols;
+    net.spots.emplace_back(cols > 1 ? c * 100 / (cols - 1) : 50, rows > 1 ? r * 100 / (rows - 1) : 50);
+  }
+}
+
 Net MakeNet(std::mt19937& rng, int n, const NetShape& shape) {
   Net net;
   net.n = n;
   net.directed = shape.directed;
   net.weighted = shape.weighted;
+  Place(net);
   const int rows = n <= 3 ? 1 : n <= 6 ? 2 : 3;
-  const int cols = (n + rows - 1) / rows;
-  net.columns = cols;
+  const int cols = net.columns;
   std::vector<std::pair<int, int>> grid;  // (row, column) of each node
-  for (int k = 0; k < n; ++k) {
-    const int r = k / cols, c = k % cols;
-    grid.emplace_back(r, c);
-    net.spots.emplace_back(cols > 1 ? c * 100 / (cols - 1) : 50, rows > 1 ? r * 100 / (rows - 1) : 50);
-  }
+  for (int k = 0; k < n; ++k) grid.emplace_back(k / cols, k % cols);
   const auto at = [&](int r, int c) {
     const int k = r * cols + c;
     return r < rows && c >= 0 && c < cols && k < n ? k : -1;

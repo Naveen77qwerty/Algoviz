@@ -17,6 +17,20 @@ std::string Joined(const std::vector<int>& values) {
   return out;
 }
 
+// "Done: <lead> 0 2 1." when it fits on the caption line, else `otherwise`.
+std::string Listed(const std::string& lead, const std::vector<int>& order, const std::string& otherwise) {
+  const std::string full = "Done: " + lead + " " + Joined(order) + ".";
+  return full.size() <= 49 ? full : otherwise;
+}
+
+// The last caption of a walk from `start`: the order it printed, or how many nodes it never reached.
+std::string Walked(const std::vector<int>& order, int n, int start) {
+  const int missed = n - static_cast<int>(order.size());
+  if (missed > 0)
+    return "Done: " + S(missed) + (missed == 1 ? " node" : " nodes") + " can't be reached from " + S(start) + ".";
+  return Listed("the visit order is", order, "Done: the visit order is in the row below.");
+}
+
 // Neighbours as an adjacency list holds them when each addEdge puts the new one at the front.
 std::vector<std::vector<int>> FrontFirst(const Net& net) {
   auto next = net.Next();
@@ -47,6 +61,16 @@ Line Values(std::string name, const std::vector<int>& values, Tone tone = Tone::
   for (std::size_t k = 0; k < values.size(); ++k)
     cells.push_back({S(values[k]), static_cast<int>(k) == lit ? Tone::Mark : tone});
   return {std::move(name), cells};
+}
+
+// A stack's row, top on the right. It can hold a node once per edge into it, so a long one shows
+// only its top 13 after a "…": 14 cells two digits wide still fit the screen.
+Line Top(std::string name, const std::vector<int>& stack) {
+  constexpr std::size_t kShown = 13;
+  if (stack.size() <= kShown + 1) return Values(std::move(name), stack, Tone::Look, static_cast<int>(stack.size()) - 1);
+  Line line = Values(std::move(name), std::vector<int>(stack.end() - kShown, stack.end()), Tone::Look, kShown - 1);
+  line.second.insert(line.second.begin(), Cell{"…", Tone::Dim});
+  return line;
 }
 
 // A row with a value per node, the nodes numbered above it.
@@ -148,7 +172,7 @@ Net MakeDag(const std::vector<int>& input, bool sometimes_cyclic) {
 
 // ---- breadth first: a queue, so nearer nodes come first ----
 
-Trace FilmBfs(const Net& net, std::vector<int>* out) {
+Trace FilmBfs(const Net& net, std::vector<int>* out, int start) {
   Film film;
   const auto next = FrontFirst(net);
   std::vector<bool> seen(static_cast<std::size_t>(net.n), false), done(seen);
@@ -166,9 +190,9 @@ Trace FilmBfs(const Net& net, std::vector<int>* out) {
     film.Shot({paint.Panel(), Lines({Values("queue", waiting, Tone::Look), Values("order", order, Tone::Done)})},
               caption);
   };
-  seen[0] = true;
-  queue.push_back(0);
-  shot(-1, -1, Tone::Plain, "Start at 0: mark it seen and queue it.");
+  seen[start] = true;
+  queue.push_back(start);
+  shot(-1, -1, Tone::Plain, "Start at " + S(start) + ": mark it seen and queue it.");
   while (front < queue.size()) {
     const int cur = queue[front++];
     order.push_back(cur);
@@ -187,14 +211,14 @@ Trace FilmBfs(const Net& net, std::vector<int>* out) {
     }
     done[cur] = true;
   }
-  shot(-1, -1, Tone::Plain, "Done: the visit order is " + Joined(order) + ".");
+  shot(-1, -1, Tone::Plain, Walked(order, net.n, start));
   if (out) *out = order;
   return film.Take();
 }
 
 // ---- depth first: as deep as it can go, then back ----
 
-Trace FilmDfs(const Net& net, std::vector<int>* out) {
+Trace FilmDfs(const Net& net, std::vector<int>* out, int start) {
   Film film;
   const auto next = FrontFirst(net);
   std::vector<bool> visited(static_cast<std::size_t>(net.n), false), done(visited);
@@ -231,17 +255,17 @@ Trace FilmDfs(const Net& net, std::vector<int>* out) {
     done[u] = true;
     shot(u, -1, Tone::Plain, S(u) + " has nothing new: go back.");
   };
-  visit(visit, 0);
-  shot(-1, -1, Tone::Plain, "Done: the visit order is " + Joined(order) + ".");
+  visit(visit, start);
+  shot(-1, -1, Tone::Plain, Walked(order, net.n, start));
   if (out) *out = order;
   return film.Take();
 }
 
-Trace FilmIterativeDfs(const Net& net, std::vector<int>* out) {
+Trace FilmIterativeDfs(const Net& net, std::vector<int>* out, int start) {
   Film film;
   const auto next = FrontFirst(net);
   std::vector<bool> visited(static_cast<std::size_t>(net.n), false);
-  std::vector<int> stack{0}, order;
+  std::vector<int> stack{start}, order;
   const auto shot = [&](int cur, int look, const std::string& caption) {
     Paint paint(net);
     for (int v = 0; v < net.n; ++v) paint.node[v] = visited[v] ? Tone::Done : Tone::Plain;
@@ -249,11 +273,9 @@ Trace FilmIterativeDfs(const Net& net, std::vector<int>* out) {
       if (!visited[v]) paint.node[v] = Tone::Look;
     if (look >= 0) paint.Edge(cur, look, Tone::Look);
     if (cur >= 0) paint.node[cur] = Tone::Mark;
-    film.Shot({paint.Panel(), Lines({Values("stack", stack, Tone::Look, static_cast<int>(stack.size()) - 1),
-                                     Values("order", order, Tone::Done)})},
-              caption);
+    film.Shot({paint.Panel(), Lines({Top("stack", stack), Values("order", order, Tone::Done)})}, caption);
   };
-  shot(-1, -1, "Push 0. The top of the stack is on the right.");
+  shot(-1, -1, "Push " + S(start) + ". The top of the stack is on the right.");
   while (!stack.empty()) {
     const int v = stack.back();
     stack.pop_back();
@@ -272,7 +294,7 @@ Trace FilmIterativeDfs(const Net& net, std::vector<int>* out) {
       shot(v, w, "Push " + S(w) + ", not visited yet.");
     }
   }
-  shot(-1, -1, "Done: the visit order is " + Joined(order) + ".");
+  shot(-1, -1, Walked(order, net.n, start));
   if (out) *out = order;
   return film.Take();
 }
@@ -542,7 +564,9 @@ Trace FilmTarjan(const Net& net, std::vector<int>* out) {
         scc[w] = count;
         members.push_back(w);
       } while (w != u);
-      shot(u, -1, Tone::Plain, "low = disc at " + S(u) + ": pop SCC " + S(count) + ": " + Joined(members) + ".");
+      const std::string popped = "low = disc at " + S(u) + ": pop SCC " + S(count);
+      const std::string named = popped + ": " + Joined(members) + ".";  // or, if too long, how many
+      shot(u, -1, Tone::Plain, named.size() <= 49 ? named : popped + ", " + S(static_cast<int>(members.size())) + " nodes.");
     }
   };
   for (int u = 0; u < net.n; ++u)
@@ -598,7 +622,7 @@ Trace FilmTopologicalSort(const Net& net, std::vector<int>* out) {
     shot(-1, -1, "Done: a cycle, so no order exists.");
     if (out) out->clear();
   } else {
-    shot(-1, -1, "Done: the order is " + Joined(order) + ".");
+    shot(-1, -1, Listed("the order is", order, "Done: the order is in the row below."));
     if (out) *out = order;
   }
   return film.Take();
@@ -609,6 +633,7 @@ Trace FilmTopologicalSortDfs(const Net& net, std::vector<int>* out) {
   const auto next = FrontFirst(net);
   std::vector<bool> visited(static_cast<std::size_t>(net.n), false), done(visited);
   std::vector<int> stack, calls;
+  bool cycle = false;  // topologicalSortUtil never checks: it prints an order all the same
   const auto shot = [&](int cur, int look, const std::string& caption) {
     Paint paint(net);
     for (int v = 0; v < net.n; ++v) paint.node[v] = done[v] ? Tone::Done : visited[v] ? Tone::Look : Tone::Plain;
@@ -624,7 +649,12 @@ Trace FilmTopologicalSortDfs(const Net& net, std::vector<int>* out) {
     shot(u, -1, "Visit " + S(u) + ".");
     for (int v : next[static_cast<std::size_t>(u)]) {
       ++film.Count("checks");
-      if (!visited[v]) self(self, v);
+      if (!visited[v]) {
+        self(self, v);
+      } else if (!done[v]) {
+        cycle = true;
+        shot(u, v, S(u) + "→" + S(v) + ": " + S(v) + " is unfinished, so a cycle.");
+      }
     }
     calls.pop_back();
     stack.push_back(u);
@@ -634,7 +664,8 @@ Trace FilmTopologicalSortDfs(const Net& net, std::vector<int>* out) {
   for (int v = 0; v < net.n; ++v)
     if (!visited[v]) util(util, v);
   std::vector<int> order(stack.rbegin(), stack.rend());
-  shot(-1, -1, "Done: the order is " + Joined(order) + ".");
+  shot(-1, -1, cycle ? "Done: a cycle, so this order breaks an arc."
+                     : Listed("the order is", order, "Done: the order is the stack, top first."));
   if (out) *out = order;
   return film.Take();
 }
