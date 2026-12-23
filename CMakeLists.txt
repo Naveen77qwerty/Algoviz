@@ -29,6 +29,7 @@ add_library(algoviz_lib
   src/core/player.cpp
   src/custom/form.cpp
   src/custom/registry.cpp
+  src/custom/searching.cpp
   src/custom/sorting.cpp
   src/recorders/backtracking/backtracking.cpp
   src/recorders/branch_bound/branch_bound.cpp

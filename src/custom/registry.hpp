@@ -13,5 +13,6 @@ const Custom* CustomFor(const std::string& path);
 // Each family adds its programs, by the same paths.
 using Customs = std::map<std::string, Custom>;
 void AddSorting(Customs& all);
+void AddSearching(Customs& all);
 
 }  // namespace algoviz

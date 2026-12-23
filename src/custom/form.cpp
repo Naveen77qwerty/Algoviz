@@ -178,6 +178,41 @@ std::optional<std::vector<int>> Form::Ints(const char* key, int lo, int hi, cons
   return out;
 }
 
+std::optional<std::vector<std::vector<int>>> Form::Rows(const char* key, int lo, int hi, const std::string& why,
+                                                         int most_rows, int most_cols, const std::string& why_size) {
+  const Field* f = Need(key);
+  if (!f) return std::nullopt;
+  std::vector<std::vector<int>> rows;
+  std::vector<int> lines;
+  for (const Token& t : f->tokens) {
+    if (lines.empty() || lines.back() != t.line) {
+      rows.emplace_back();
+      lines.push_back(t.line);
+    }
+    const auto v = Number(t, lo, hi, why);
+    rows.back().push_back(v.value_or(lo));
+  }
+  if (rows.empty()) {
+    Refuse(f->line, "`" + std::string(key) + "` has no rows. Put one row of numbers on each line under it.");
+    return std::nullopt;
+  }
+  const int count = static_cast<int>(rows.size()), width = static_cast<int>(rows[0].size());
+  if (count > most_rows || width > most_cols) {
+    Refuse(f->line, std::to_string(count) + " rows of " + std::to_string(width) + " is too big: at most " +
+                        std::to_string(most_rows) + " rows of " + std::to_string(most_cols) + ", " + why_size + ".");
+    return std::nullopt;
+  }
+  for (std::size_t r = 1; r < rows.size(); ++r) {
+    if (static_cast<int>(rows[r].size()) != width) {
+      Refuse(lines[r], "This row has " + std::to_string(rows[r].size()) + " numbers but the first has " +
+                           std::to_string(width) + ". Every row must be as long as the first.");
+      return std::nullopt;
+    }
+  }
+  if (!Ok()) return std::nullopt;
+  return rows;
+}
+
 void Form::Refuse(int line, std::string text) { refused_.push_back({line, std::move(text)}); }
 void Form::Note(int line, std::string text) { notes_.push_back({line, std::move(text)}); }
 

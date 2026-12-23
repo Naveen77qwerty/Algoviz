@@ -205,6 +205,10 @@ TEST(Custom, ExamplesRunUnlessTheyAreMeantToBeRefused) {
       const Outcome outcome = entry.custom->run(example.text);
       const bool meant = std::string(example.name).ends_with("(refused)");
       EXPECT_EQ(!outcome.trace, meant) << entry.name << ": " << example.name << "\n" << Lessons(outcome.refused);
+      if (std::string(example.name).find("wrong answer") != std::string::npos) {  // and says so
+        EXPECT_TRUE(Has(Lessons(outcome.notes), "missed")) << entry.name << ": " << example.name << "\n"
+                                                             << Lessons(outcome.notes);
+      }
       ExpectSound(entry, example.text, outcome);
     }
   }

@@ -133,36 +133,44 @@ Trace JumpSearchFor(std::vector<int> sorted, int target) {
   return s.Done(-1);
 }
 
-Trace RecordLinearSearch(std::vector<int> input) {
+SearchProblem AsItIs(std::vector<int> input) {
   const int target = PickTarget(input);
-  return LinearSearchFor(std::move(input), target);
+  return {std::move(input), target};
+}
+
+SearchProblem SortedUp(std::vector<int> input) { return AsItIs(Ascending(std::move(input))); }
+
+SearchProblem SortedEitherWay(std::vector<int> input) {
+  const bool down = input.size() > 1 && input.front() > input.back();
+  auto sorted = Ascending(std::move(input));
+  if (down) std::ranges::reverse(sorted);
+  return AsItIs(std::move(sorted));
+}
+
+Trace RecordLinearSearch(std::vector<int> input) {
+  auto [array, target] = AsItIs(std::move(input));
+  return LinearSearchFor(std::move(array), target);
 }
 
 Trace RecordBinarySearch(std::vector<int> input) {
-  auto sorted = Ascending(std::move(input));
-  const int target = PickTarget(sorted);
-  return BinarySearchFor(std::move(sorted), target);
+  auto [array, target] = SortedUp(std::move(input));
+  return BinarySearchFor(std::move(array), target);
 }
 
 Trace RecordJumpSearch(std::vector<int> input) {
-  auto sorted = Ascending(std::move(input));
-  const int target = PickTarget(sorted);
-  return JumpSearchFor(std::move(sorted), target);
+  auto [array, target] = SortedUp(std::move(input));
+  return JumpSearchFor(std::move(array), target);
 }
 
 Trace RecordOrderAgnosticSearch(std::vector<int> input) {
   // sorted up or down, whichever way the generated array already leans
-  const bool down = input.size() > 1 && input.front() > input.back();
-  auto sorted = Ascending(std::move(input));
-  if (down) std::ranges::reverse(sorted);
-  const int target = PickTarget(sorted);
-  return OrderAgnosticSearchFor(std::move(sorted), target);
+  auto [array, target] = SortedEitherWay(std::move(input));
+  return OrderAgnosticSearchFor(std::move(array), target);
 }
 
 Trace RecordRecursiveBinarySearch(std::vector<int> input) {
-  auto sorted = Ascending(std::move(input));
-  const int target = PickTarget(sorted);
-  return RecursiveBinarySearchFor(std::move(sorted), target);
+  auto [array, target] = SortedUp(std::move(input));
+  return RecursiveBinarySearchFor(std::move(array), target);
 }
 
 }  // namespace algoviz

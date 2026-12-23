@@ -6,6 +6,7 @@ const Custom* CustomFor(const std::string& path) {
   static const Customs all = [] {
     Customs made;
     AddSorting(made);
+    AddSearching(made);
     return made;
   }();
   const auto found = all.find(path);

@@ -42,6 +42,11 @@ class Form {
   std::optional<std::vector<int>> Ints(const char* key, int lo, int hi, const std::string& why, int fewest,
                                        int most, const std::string& why_count);
 
+  // A field holding a table: one row per line, every row as long as the first, at most
+  // most_rows by most_cols. Values may also start on the key's own line.
+  std::optional<std::vector<std::vector<int>>> Rows(const char* key, int lo, int hi, const std::string& why,
+                                                    int most_rows, int most_cols, const std::string& why_size);
+
   void Refuse(int line, std::string text);
   void Note(int line, std::string text);
   bool Ok() const { return refused_.empty(); }

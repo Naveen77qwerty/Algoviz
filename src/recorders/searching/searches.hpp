@@ -15,6 +15,16 @@ Trace RecordJumpSearch(std::vector<int> input);
 Trace RecordOrderAgnosticSearch(std::vector<int> input);  // sorted up or down
 Trace RecordRecursiveBinarySearch(std::vector<int> input);
 
+// The array and target the Record versions make from an input: as it is, sorted, or sorted the
+// way it leans (up if its first value is not above its last).
+struct SearchProblem {
+  std::vector<int> array;
+  int target = 0;
+};
+SearchProblem AsItIs(std::vector<int> input);
+SearchProblem SortedUp(std::vector<int> input);
+SearchProblem SortedEitherWay(std::vector<int> input);
+
 Trace LinearSearchFor(std::vector<int> array, int target);
 Trace BinarySearchFor(std::vector<int> sorted, int target);
 Trace JumpSearchFor(std::vector<int> sorted, int target);
