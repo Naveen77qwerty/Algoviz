@@ -93,11 +93,12 @@ add_renamed(heap_pq_c ${p}/HeapPriorityQueue.c heap_pq initQueue isEmpty isFull 
 add_renamed(bst_pq_c ${p}/BSTPriorityQueue.c bst_pq initQueue isEmpty newNode insertNode insert
             findMax deleteMax peekMax extractMax inorder display freeTree)
 
-# The C++ priority queues are classes with the same names (PriorityQueue, Node), so each is built
-# in a file of its own with the classes renamed, behind a small interface.
-add_library(pq_cpp STATIC refs/array_pq_cpp.cpp refs/heap_pq_cpp.cpp refs/bst_pq_cpp.cpp)
-target_include_directories(pq_cpp PRIVATE ${dsa}/C++ ${CMAKE_CURRENT_SOURCE_DIR})
-target_compile_options(pq_cpp PRIVATE -w)
+# The C++ stack, queues and priority queues are classes with the same names (PriorityQueue, Node),
+# so each is built with the classes renamed, behind a small interface.
+add_library(cpp_refs STATIC refs/array_pq_cpp.cpp refs/heap_pq_cpp.cpp refs/bst_pq_cpp.cpp
+            refs/list_cpp.cpp)
+target_include_directories(cpp_refs PRIVATE ${dsa}/C++ ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_options(cpp_refs PRIVATE -w)
 
 # Matrix searches. MatrixBinarySearch.c only includes RowColMatrixSearch.c.
 add_reference(row_col_c C/Searching_algorithms/RowColMatrixSearch.c printMatrix=row_col_c_print)
@@ -268,7 +269,7 @@ add_executable(algoviz_tests sort_test.cpp search_test.cpp player_test.cpp scree
                branch_bound_test.cpp divide_test.cpp list_test.cpp
                search_tree_test.cpp multiway_tree_test.cpp range_tree_test.cpp
                text_tree_test.cpp hash_test.cpp bsp_tree_test.cpp)
-target_link_libraries(algoviz_tests PRIVATE algoviz_lib ${refs} pq_cpp Threads::Threads m
+target_link_libraries(algoviz_tests PRIVATE algoviz_lib ${refs} cpp_refs Threads::Threads m
                       GTest::gtest_main)
 target_compile_options(algoviz_tests PRIVATE ${ALGOVIZ_WARNINGS})
 # The tests call your C functions through declarations whose structs have other names (CList for

@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cstdlib>
+#include <random>
 #include <regex>
 #include <string>
 #include <vector>
@@ -8,6 +9,7 @@
 #include "capture.hpp"
 #include "core/input.hpp"
 #include "recorders/lists/lists.hpp"
+#include "refs/list_cpp.hpp"
 
 // Your linked list files, renamed per file so they can all be linked (see tests/CMakeLists.txt).
 extern "C" {
@@ -194,6 +196,67 @@ TEST(LinkedLists, CircularDoublyPrintsWhatYourCodePrints) {
   for (const auto& input : Inputs()) {
     const auto script = MakeListScript(input, ListKind::CircularDoubly);
     EXPECT_EQ(Ours(ListKind::CircularDoubly, script), Theirs(kCircularDoubly, script));
+  }
+}
+
+// Your C++ lists print what the C ones do, so they must match the same animation.
+std::string TheirsCpp(LinkedListCpp& list, const std::vector<ListOp>& script) {
+  return Captured([&] {
+    for (const ListOp& op : script) {
+      switch (op.kind) {
+        case ListOp::InsertFirst: list.insertFirst(op.a); break;
+        case ListOp::InsertLast: list.insertLast(op.a); break;
+        case ListOp::InsertAt: list.insertAt(op.a, op.b); break;
+        case ListOp::DeleteFirst: list.deleteFirst(); break;
+        case ListOp::DeleteLast: list.deleteLast(); break;
+        case ListOp::DeleteAt: list.deleteAt(op.a); break;
+        case ListOp::DeleteKey: list.deleteKey(op.a); break;
+        case ListOp::Search: list.search(op.a); break;
+        case ListOp::Reverse: list.reverse(); break;
+        case ListOp::Middle: ADD_FAILURE() << "only the singly list has findMiddle"; break;
+      }
+    }
+    list.traverse();
+  });
+}
+
+TEST(LinkedLists, YourCppListsPrintWhatTheAnimationsShow) {
+  const std::pair<ListKind, std::unique_ptr<LinkedListCpp> (*)()> lists[] = {
+      {ListKind::Doubly, MakeDoublyCpp},
+      {ListKind::CircularSingly, MakeCircularSinglyCpp},
+      {ListKind::CircularDoubly, MakeCircularDoublyCpp}};
+  for (const auto& [kind, make] : lists) {
+    for (const auto& input : Inputs()) {
+      const auto script = MakeListScript(input, kind);
+      const auto list = make();
+      EXPECT_EQ(Ours(kind, script), TheirsCpp(*list, script));
+    }
+  }
+}
+
+// The animation scripts only make sensible moves. Here anything goes, positions out of range and
+// deletes from an empty list included, and your C++ must print what your C prints.
+TEST(LinkedLists, YourCppListsMatchYourCOnAnyScript) {
+  const struct {
+    const Api* c;
+    std::unique_ptr<LinkedListCpp> (*cpp)();
+    bool has_key_and_reverse;
+  } lists[] = {{&kDoubly, MakeDoublyCpp, true},
+               {&kCircularSingly, MakeCircularSinglyCpp, false},
+               {&kCircularDoubly, MakeCircularDoublyCpp, true}};
+  std::mt19937 rng(3);
+  for (const auto& list : lists) {
+    for (int k = 0; k < 300; ++k) {
+      std::vector<ListOp> script(rng() % 60);
+      for (ListOp& op : script) {
+        do op.kind = static_cast<ListOp::Kind>(rng() % ListOp::Middle);
+        while (!list.has_key_and_reverse && (op.kind == ListOp::DeleteKey || op.kind == ListOp::Reverse));
+        op.a = static_cast<int>(rng() % 12) - 2;
+        op.b = static_cast<int>(rng() % 12) - 2;
+      }
+      const auto cpp = list.cpp();
+      ASSERT_EQ(Theirs(*list.c, script), TheirsCpp(*cpp, script)) << "script " << k;
+    }
   }
 }
 

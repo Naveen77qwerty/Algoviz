@@ -11,6 +11,7 @@
 #include "core/input.hpp"
 #include "core/player.hpp"
 #include "recorders/structures/structures.hpp"
+#include "refs/list_cpp.hpp"
 #include "refs/pq_cpp.hpp"
 
 // Your C files, renamed at compile time. These structs have the same layout as the ones in them.
@@ -162,6 +163,17 @@ class CPqRef : public Reference {
   CPq pq_;
 };
 
+class CppListRef : public Reference {
+ public:
+  explicit CppListRef(std::unique_ptr<ListCpp> list) : list_(std::move(list)) {}
+  void Add(int value, bool front) override { list_->Add(value, front); }
+  void Remove(bool front) override { Printed([&] { list_->Remove(front); }); }
+  std::vector<int> Contents() override { return Ints(Printed([&] { list_->display(); })); }
+
+ private:
+  std::unique_ptr<ListCpp> list_;
+};
+
 class CppPqRef : public Reference {
  public:
   explicit CppPqRef(std::unique_ptr<PqCpp> pq) : pq_(std::move(pq)) {}
@@ -203,6 +215,10 @@ std::unique_ptr<Reference> MakeStack() { return std::make_unique<StackRef>(); }
 std::unique_ptr<Reference> MakeQueue() { return std::make_unique<QueueRef>(); }
 std::unique_ptr<Reference> MakeRing() { return std::make_unique<RingRef>(); }
 std::unique_ptr<Reference> MakeDeque() { return std::make_unique<DequeRef>(); }
+std::unique_ptr<Reference> MakeStackCpp_() { return std::make_unique<CppListRef>(MakeStackCpp()); }
+std::unique_ptr<Reference> MakeQueueCpp_() { return std::make_unique<CppListRef>(MakeQueueCpp()); }
+std::unique_ptr<Reference> MakeRingCpp_() { return std::make_unique<CppListRef>(MakeRingCpp()); }
+std::unique_ptr<Reference> MakeDequeCpp_() { return std::make_unique<CppListRef>(MakeDequeCpp()); }
 std::unique_ptr<Reference> MakeArrayPqC() {
   return std::make_unique<CPqRef>(CPqApi{array_pq_initQueue, array_pq_insert, array_pq_peekMax,
                                          array_pq_extractMax, array_pq_display});
@@ -269,9 +285,14 @@ std::vector<Action> TwelveScript(const std::vector<int>& in) { return PrioritySc
 
 const Structure kStructures[] = {
     {"Stack", StackRun, RecordStack, StackScript, MakeStack, Draws::List, false},
+    {"StackCpp", StackRun, RecordStack, StackScript, MakeStackCpp_, Draws::List, false},
     {"Queue", QueueRun, RecordQueue, QueueScript, MakeQueue, Draws::List, false},
+    {"QueueCpp", QueueRun, RecordQueue, QueueScript, MakeQueueCpp_, Draws::List, false},
     {"CircularQueue", CircularQueueRun, RecordCircularQueue, QueueScript, MakeRing, Draws::List, false},
+    {"CircularQueueCpp", CircularQueueRun, RecordCircularQueue, QueueScript, MakeRingCpp_, Draws::List,
+     false},
     {"Deque", DequeRun, RecordDeque, DequeScript, MakeDeque, Draws::List, false},
+    {"DequeCpp", DequeRun, RecordDeque, DequeScript, MakeDequeCpp_, Draws::List, false},
     {"ArrayPqC", ArrayPriorityQueueRun, RecordArrayPriorityQueue, AllScript, MakeArrayPqC,
      Draws::Slots, true},
     {"ArrayPqCpp", ArrayPriorityQueueRun, RecordArrayPriorityQueue, AllScript, MakeArrayPqCpp_,
