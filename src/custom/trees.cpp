@@ -6,6 +6,7 @@
 #include "custom/calls.hpp"
 #include "custom/registry.hpp"
 #include "recorders/trees/multiway_trees.hpp"
+#include "recorders/trees/range_trees.hpp"
 #include "recorders/trees/search_trees.hpp"
 
 namespace algoviz {
@@ -318,6 +319,124 @@ Outcome RunBPlus(const std::string& text) {
   return f.Run(FilmBPlusTree({*inserted, *searched, low, high}));
 }
 
+// ---- Fenwick tree and segment tree: range sums with point updates ----
+
+// The trees are drawn as a table: a row name, then one column per value, as wide as the widest
+// number in the table and a space. 50 columns are what the screen has.
+constexpr int kPictureWidth = 50;  // the picture pane at 80x24
+constexpr int kMostFenwick = 15;  // 16 one-digit columns are 52 wide
+constexpr int kMostSegment = 12;  // the tree of 13 no longer fits 15 lines
+const char* kValueWhy = "a number is drawn at most three cells wide";
+
+int Cells(int v) { return static_cast<int>(std::to_string(v).size()); }
+
+// A field of two numbers, each from its own range.
+std::optional<std::pair<int, int>> Two(Form& f, const char* key, const char* what, int lo1, int hi1,
+                                       const std::string& why1, int lo2, int hi2, const std::string& why2) {
+  const Form::Field* field = f.Need(key);
+  if (!field) return std::nullopt;
+  if (field->tokens.size() != 2) {
+    f.Refuse(field->line, "`" + std::string(key) + "` takes two numbers: " + what + ".");
+    return std::nullopt;
+  }
+  const auto a = f.Number(field->tokens[0], lo1, hi1, why1);
+  const auto b = f.Number(field->tokens[1], lo2, hi2, why2);
+  if (!a || !b) return std::nullopt;
+  return std::pair{*a, *b};
+}
+
+// Refuses a table too wide for the screen, naming the number that makes it so.
+bool Narrow(Form& f, int line, int name, int columns, int widest, int widest_value) {
+  const int width = name + columns * (widest + 1);
+  if (width <= kPictureWidth) return true;
+  f.Refuse(line, std::to_string(columns) + " columns as wide as " + std::to_string(widest_value) + " make a table " +
+                     std::to_string(width) + " cells wide; the screen has " + std::to_string(kPictureWidth) +
+                     ". Use fewer values, or smaller ones.");
+  return false;
+}
+
+// Notes for a range given high first.
+void BackwardsNote(Form& f, int line, int low, int high, bool fenwick, const std::vector<int>& values) {
+  if (low <= high) return;
+  if (!fenwick) {
+    f.Note(line, "query(" + std::to_string(low) + ", " + std::to_string(high) + ") has l above r, so no slice is inside "
+                 "it and it returns 0, after a walk down the tree to find that out.");
+    return;
+  }
+  int between = 0;
+  for (int k = high + 1; k < low; ++k) between += values[static_cast<std::size_t>(k)];
+  f.Note(line, "rangeSum(" + std::to_string(low) + ", " + std::to_string(high) + ") does not check the order: it is "
+               "prefixSum(" + std::to_string(high) + ") - prefixSum(" + std::to_string(low - 1) + "), " +
+               (low == high + 1 ? std::string("which is 0") :
+                "minus arr[" + std::to_string(high + 1) + ".." + std::to_string(low - 1) + "], so " +
+                std::to_string(-between)) + ".");
+}
+
+template <bool kFenwick>
+std::string RangeText(const std::vector<int>& input) {
+  const RangeScript s = MakeRangeScript(input);
+  return "values: " + Join(s.values) + (kFenwick ? "\nprefix: " + std::to_string(s.first) : "") + "\nrange: " +
+         std::to_string(s.low) + " " + std::to_string(s.high) + "\nupdate: " + std::to_string(s.at) + " " +
+         std::to_string(s.amount);
+}
+
+template <bool kFenwick>
+Outcome RunRange(const std::string& text) {
+  std::vector<Form::Key> keys{{"values", "the numbers, index 0 first"}};
+  if (kFenwick) keys.push_back({"prefix", "i: prefixSum(i) adds arr[0..i]"});
+  keys.push_back({"range", "l and r: the sum of arr[l..r]"});
+  keys.push_back({"update", kFenwick ? "i and an amount added to arr[i]" : "i and the new value of arr[i]"});
+  Form f(text, keys);
+  const int most = kFenwick ? kMostFenwick : kMostSegment;
+  const auto values = f.Ints("values", -99, 99, kValueWhy, 1, most,
+                             kFenwick ? "16 columns are wider than the screen" : "a tree of 13 is taller than the screen");
+  if (!values) return f.Refused();
+  const int n = static_cast<int>(values->size()), last = n - 1;
+  const std::string indices = "0 to " + std::to_string(last) + " are the indices of " + std::to_string(n) +
+                              (n == 1 ? " value" : " values");
+  std::optional<int> prefix = 0;
+  if (kFenwick)
+    prefix = f.Int("prefix", 0, last, indices + "; FenwickTree.c does not check, and past the end it reads past "
+                                      "its array");
+  const auto range = kFenwick ? Two(f, "range", "l and r", 0, last, indices + "; past the end rangeSum reads past "
+                                                                     "its array", 0, last, indices)
+                              : Two(f, "range", "l and r", 0, 99, "two digits is plenty", 0, 99, "two digits is plenty");
+  const auto update = Two(f, "update", kFenwick ? "an index and an amount" : "an index and a value", 0, last,
+                          indices + (kFenwick ? "; FenwickTree.c does not check, and update(-1) never ends: "
+                                                "0 & -0 is 0, so i never moves"
+                                              : "; SegmentTree.c does not check, and walks to the first or last "
+                                                "leaf and overwrites it"),
+                          -99, 99, kValueWhy);
+  if (!prefix || !range || !update) return f.Refused();
+  const auto [low, high] = *range;
+  const auto [at, amount] = *update;
+
+  // the widest number the table will hold: values, and for Fenwick each slot's sum, before and after
+  std::vector<int> after = *values;
+  after[static_cast<std::size_t>(at)] = kFenwick ? after[static_cast<std::size_t>(at)] + amount : amount;
+  int widest = Cells(n - 1 + (kFenwick ? 1 : 0)), widest_value = n - 1;  // the column headers
+  const auto consider = [&](int v) {
+    if (Cells(v) > widest) widest = Cells(v), widest_value = v;
+  };
+  for (const std::vector<int>* arr : {&*values, static_cast<const std::vector<int>*>(&after)}) {
+    for (int v : *arr) consider(v);
+    if (kFenwick)
+      for (int slot = 1; slot <= n; ++slot) {
+        int sum = 0;
+        for (int k = slot - (slot & -slot); k < slot; ++k) sum += (*arr)[static_cast<std::size_t>(k)];
+        consider(sum);
+      }
+  }
+  if (!Narrow(f, LineOf(f, "values"), kFenwick ? 4 : 3, n, widest, widest_value)) return f.Refused();
+  const int range_line = LineOf(f, "range");
+  BackwardsNote(f, range_line, low, high, kFenwick, *values);
+  if (!kFenwick && std::max(low, high) > last)
+    f.Note(range_line, "The range runs past the last index, " + std::to_string(last) +
+                           ": query adds only the part that overlaps.");
+  return f.Run(kFenwick ? FilmFenwick({*values, *prefix, low, high, at, amount})
+                        : FilmSegmentTree({*values, 0, low, high, at, amount}));
+}
+
 }  // namespace
 
 void AddTrees(Customs& all) {
@@ -380,6 +499,26 @@ void AddTrees(Customs& all) {
        {"a key inserted twice", "insert: 7 7 7 7 7\nsearch: 7\nrange: 7 7"},
        {"the most: 12 keys", "insert: 99 88 77 66 55 44 33 22 11 10 20 30\nsearch: 44\nrange: 20 60"},
        {"no range (refused)", "insert: 1 2 3"}}};
+  all[t + "FenwickTree"] = {
+      "values: up to 15, -99 to 99; prefix: i; range: l r; update: i amount (added)",
+      RangeText<true>, RunRange<true>,
+      {{"the C's own example", "values: 3 2 -1 6 5 4 -3 3 7 2\nprefix: 4\nrange: 2 6\nupdate: 3 4"},
+       {"one value", "values: 7\nprefix: 0\nrange: 0 0\nupdate: 0 -7"},
+       {"a range given high first", "values: 1 2 3 4 5 6\nprefix: 5\nrange: 4 1\nupdate: 2 10"},
+       {"the most: 15 values", "values: 1 2 3 4 5 6 7 8 9 1 2 3 4 5 6\nprefix: 14\nrange: 0 14\nupdate: 7 1"},
+       {"the widest: 9 values of -99", "values: -99 -99 -99 -99 -99 -99 -99 -99 -99\nprefix: 8\nrange: 0 8\n"
+                                       "update: 7 -99"},
+       {"update(-1) never ends (refused)", "values: 1 2 3\nprefix: 2\nrange: 0 2\nupdate: -1 5"}}};
+  all[t + "SegmentTree"] = {
+      "values: up to 12, -99 to 99; range: l r; update: i value (set)",
+      RangeText<false>, RunRange<false>,
+      {{"the C's own example", "values: 1 3 5 7 9 11\nrange: 1 3\nupdate: 2 10"},
+       {"one value", "values: 7\nrange: 0 0\nupdate: 0 -7"},
+       {"a range past the end", "values: 1 2 3 4 5\nrange: 2 40\nupdate: 4 0"},
+       {"a range given high first", "values: 1 2 3 4 5 6\nrange: 4 1\nupdate: 2 10"},
+       {"the most: 12 values", "values: 1 2 3 4 5 6 7 8 9 10 11 12\nrange: 3 9\nupdate: 11 -5"},
+       {"12 values of -99 (refused)", "values: -99 -99 -99 -99 -99 -99 -99 -99 -99 -99 -99 -99\nrange: 0 11\nupdate: 0 1"},
+       {"an index past the end (refused)", "values: 1 2 3\nrange: 0 2\nupdate: 3 5"}}};
 }
 
 }  // namespace algoviz
