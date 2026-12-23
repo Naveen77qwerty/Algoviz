@@ -21,6 +21,7 @@
 #include "recorders/sorting/sorts.hpp"
 #include "recorders/strings/strings.hpp"
 #include "recorders/structures/structures.hpp"
+#include "recorders/trees/search_trees.hpp"
 
 namespace algoviz {
 namespace {
@@ -77,6 +78,14 @@ const std::map<std::string, Animation>& Animations() {
        Picture("O(n), O(1) space", "slow and fast pointers", RecordFloydCycle)},
       {"data_structures/linear/linked_lists/SkipList",
        Picture("O(log n) expected", "random tower heights", RecordSkipList)},
+      {"data_structures/non-linear/Trees/BinarySearchTree",
+       Picture("O(h), O(n) if sorted", "never rebalanced", RecordBst)},
+      {"data_structures/non-linear/Trees/AVLTree",
+       Picture("O(log n)", "sides differ by at most 1", RecordAvl)},
+      {"data_structures/non-linear/Trees/RedBlackTree",
+       Picture("O(log n)", "no red under red", RecordRedBlack)},
+      {"data_structures/non-linear/Trees/BinaryTree",
+       Picture("O(n)", "no order; built from preorder", RecordPlainTree)},
       {"data_structures/linear/stack_&_queues/Stack",
        {"O(1)", "linked list, head is the top", "", RecordStack, nullptr, "", Shape::Stack,
         "Done: what is left, top first."}},

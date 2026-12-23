@@ -239,13 +239,31 @@ add_renamed(floyd_c ${ll}/FloydCycleDetection.c floyd createNode getCycleMeeting
             findCycleStart getCycleLength removeCycle printList freeList)
 add_renamed(skip_c ${ll}/SkipList.c skip createNode createSkipList randomLevel search insert delete display)
 
+# Binary trees. BinarySearchTree.c spells sizeof as sizeOf and calls successor() and predecessor()
+# before declaring them; BinaryTree.c calls q_init(), which it never defines (initQueue is meant).
+# The definitions below make up for both without touching the files.
+set(tr C/data_structures/non-linear/Trees)
+add_renamed(bst_c ${tr}/BinarySearchTree.c bst createQueue isEmpty enqueue dequeue createNode insert inOrder
+            preOrder postOrder levelOrder delete successor predecessor search findMin findMax height)
+target_compile_definitions(bst_c PRIVATE sizeOf=sizeof)
+target_compile_options(bst_c PRIVATE -include ${CMAKE_CURRENT_SOURCE_DIR}/refs/bst_prototypes.h)
+add_renamed(avl_c ${tr}/AVLTree.c avl createNode max height getBalance updateHeight rotateRight rotateLeft
+            rebalance insert findMin deleteNode search inorder preorder)
+add_renamed(rb_c ${tr}/RedBlackTree.c rb createTree createNode leftRotate rightRotate insertFixup insert
+            transplant minimum deleteFixup findNode search deleteKey inorder)
+add_renamed(pt_c ${tr}/BinaryTree.c pt initQueue isEmpty getSize enqueue dequeue newNode buildTree preOrder
+            postOrder inOrder levelOrder height depth findNode addChild findHeightSubtree findCommonAncestor
+            checkCompleteTree deleteNode)
+target_compile_definitions(pt_c PRIVATE q_init=pt_initQueue)
+
 add_executable(algoviz_tests sort_test.cpp search_test.cpp player_test.cpp screen_test.cpp
                structure_test.cpp scene_test.cpp
                string_test.cpp picture_test.cpp
                matrix_search_test.cpp dp_test.cpp traversal_test.cpp
                representation_test.cpp disjoint_set_test.cpp
                greedy_test.cpp backtracking_test.cpp
-               branch_bound_test.cpp divide_test.cpp list_test.cpp)
+               branch_bound_test.cpp divide_test.cpp list_test.cpp
+               search_tree_test.cpp)
 target_link_libraries(algoviz_tests PRIVATE algoviz_lib ${refs} pq_cpp Threads::Threads m
                       GTest::gtest_main)
 target_compile_options(algoviz_tests PRIVATE ${ALGOVIZ_WARNINGS})
