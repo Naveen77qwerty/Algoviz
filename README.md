@@ -93,11 +93,12 @@ cmake --build --preset debug
 ctest --preset debug
 ```
 
-This builds with AddressSanitizer and UBSan. Each animated sort and search is checked against my
-own C and C++ implementations on 1,000 random inputs. Each stack, queue and priority queue is
-checked against them after every action of random scripts, down to the shape of the BST. Four of
-my C++ files (Stack, Queue, Circular Queue and Deque) are empty, so those four are only checked
-against the C.
+This builds with AddressSanitizer, UBSan and LeakSanitizer. Each animated sort and search is
+checked against my own C and C++ implementations on 1,000 random inputs. Each stack, queue and
+priority queue is checked against them after every action of random scripts, down to the shape of
+the BST. My C++ doubly and circular linked lists must print what the C ones print, on the
+animations' scripts and on random ones with out-of-range positions and deletes from empty lists.
+Where my C code has a free function the tests use it, so a leak in one of them fails its test.
 
 Each program drawn as pictures is linked with my C file and run on 40 to 80 problems. The tests
 compare what both print or return: tables, paths, tree shapes, draw orders and bit arrays. Every
@@ -111,7 +112,7 @@ caption must also fit at 80x24.
 | `src/recorders` | turns each algorithm into a list of steps to replay |
 | `src/ui` | screen drawing and colours |
 | `tests` | GoogleTest suites |
-| `third_party/dsa` | unmodified copy of my DSA code |
+| `third_party/dsa` | my DSA code, with the fixes listed in [CHANGES.md](third_party/dsa/CHANGES.md) |
 
 ## License
 
