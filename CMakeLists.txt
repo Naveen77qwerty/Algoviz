@@ -32,6 +32,7 @@ add_library(algoviz_lib
   src/recorders/dp/dp_variants.cpp
   src/recorders/film.cpp
   src/recorders/graphs/net.cpp
+  src/recorders/graphs/representations.cpp
   src/recorders/graphs/traversal.cpp
   src/recorders/graphs/tree_walks.cpp
   src/recorders/searching/matrix_search.cpp

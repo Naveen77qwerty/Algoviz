@@ -7,6 +7,7 @@
 #include <map>
 
 #include "recorders/dp/dp.hpp"
+#include "recorders/graphs/representations.hpp"
 #include "recorders/graphs/traversal.hpp"
 #include "recorders/graphs/tree_walks.hpp"
 #include "recorders/searching/matrix_search.hpp"
@@ -104,6 +105,15 @@ const std::map<std::string, Animation>& Animations() {
        Picture("O(n³)", "top-down with a memo", RecordMatrixChainVariants)},
       {"Algorithms/DP/BellmanFord", Picture("O(V · E)", "negative weights allowed", RecordBellmanFord)},
       {"Algorithms/DP/FloydWarshall", Picture("O(V³)", "every pair, one node at a time", RecordFloydWarshall)},
+      {"data_structures/non-linear/Graphs/AdjacencyListGraph",
+       Picture("O(V + E) space", "lists, newest first", RecordAdjacencyList)},
+      {"data_structures/non-linear/Graphs/AdjacencyMatrixGraph",
+       Picture("O(V²) space", "edge test in O(1)", RecordAdjacencyMatrix)},
+      {"data_structures/non-linear/Graphs/EdgeListGraph", Picture("O(E) space", "one flat list of edges", RecordEdgeList)},
+      {"data_structures/non-linear/Graphs/WeightedAdjacencyListGraph",
+       Picture("O(V + E) space", "lists of (node, weight)", RecordWeightedAdjacencyList)},
+      {"data_structures/non-linear/Graphs/WeightedGraph",
+       Picture("O(E) space", "(from, to, weight) triples", RecordWeightedEdgeList)},
       {"Algorithms/Traversal/BFS", Picture("O(V + E)", "a queue: nearest first", RecordBfs)},
       {"Algorithms/Traversal/DFS", Picture("O(V + E)", "recursive: deepest first", RecordDfs)},
       {"Algorithms/Traversal/IterativeDFS", Picture("O(V + E)", "a stack instead of recursion", RecordIterativeDfs)},
