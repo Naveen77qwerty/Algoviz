@@ -53,7 +53,9 @@ MerkleScript MakeMerkleScript(const std::vector<int>& input) {
   }
   for (char c : letters) script.blocks.push_back(std::string("tx-") + c);
   script.proven = static_cast<int>(rng() % script.blocks.size());
+  script.forged = Forged(script.blocks[static_cast<std::size_t>(script.proven)]);
   script.tampered = static_cast<int>(rng() % script.blocks.size());
+  script.changed = Forged(script.blocks[static_cast<std::size_t>(script.tampered)]);
   return script;
 }
 
@@ -153,7 +155,7 @@ Trace FilmMerkle(const MerkleScript& script, std::vector<std::uint64_t>* out) {
   const std::string& block = blocks[static_cast<std::size_t>(script.proven)];
   picture("Proof for " + block + ": its sibling on each level, " + S(static_cast<int>(proof.size())) + ".");
   // verify(): hash up from the block with the proof, and compare with the root
-  for (const std::string& claim : {block, Forged(block)}) {
+  for (const std::string& claim : {block, script.forged}) {
     std::uint64_t h = Hash(claim);
     int index = script.proven;
     relabel[{0, index}] = Short(h);
@@ -169,7 +171,7 @@ Trace FilmMerkle(const MerkleScript& script, std::vector<std::uint64_t>* out) {
   }
   // change one block and build again: every hash above it changes
   const std::string before = blocks[static_cast<std::size_t>(script.tampered)];
-  blocks[static_cast<std::size_t>(script.tampered)] = Forged(before);
+  blocks[static_cast<std::size_t>(script.tampered)] = script.changed;
   tones[{-1, script.tampered}] = Tone::Change;
   const auto old = level;
   build(false);
@@ -177,7 +179,8 @@ Trace FilmMerkle(const MerkleScript& script, std::vector<std::uint64_t>* out) {
     tones[{l, index}] = at(l, index) == old[static_cast<std::size_t>(l)][static_cast<std::size_t>(index)] ? Tone::Look : Tone::Change;
   result.push_back(level.back()[0]);
   picture(before + " becomes " + blocks[static_cast<std::size_t>(script.tampered)] + ": the root is now " + Short(level.back()[0]) + ".");
-  picture("Done: one block changed, and the root shows it.");
+  picture(level.back()[0] == root ? "Done: the same block, so the same root."
+                                  : "Done: one block changed, and the root shows it.");
   if (out) *out = result;
   return film.Take();
 }
@@ -264,7 +267,7 @@ Trace FilmBloom(const BloomScript& script, std::vector<int>* out) {
       }
     }
     result.push_back(maybe);
-    const bool was_added = q < 2;
+    const bool was_added = std::find(script.added.begin(), script.added.end(), item) != script.added.end();
     picture(checked, !maybe ? item + ": bit " + S(checked.back()) + " is 0, so surely absent."
                      : was_added ? item + ": all 3 bits are 1, probably present."
                                  : item + ": all 3 are 1, yet never added.");

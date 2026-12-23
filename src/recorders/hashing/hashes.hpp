@@ -12,9 +12,11 @@ namespace algoviz {
 // The calls MerkleTree.c's main() makes: build, a proof for one block, verifying it and a
 // forged block with that proof, then the root after one block changes.
 struct MerkleScript {
-  std::vector<std::string> blocks;
-  int proven = 0;    // the block a proof is made for
-  int tampered = 0;  // the block changed at the end
+  std::vector<std::string> blocks;  // 1 to 16, MAX_LEAVES in the C
+  int proven = 0;                   // the block a proof is made for
+  std::string forged = {};          // verified with that proof, as "tx-x" is
+  int tampered = 0;                 // the block changed at the end
+  std::string changed = {};         // what it becomes, as "tx-d" becomes "tx-D"
 };
 MerkleScript MakeMerkleScript(const std::vector<int>& input);
 // `out` receives the root, the proof's length, verify() for the real block and for the forged one

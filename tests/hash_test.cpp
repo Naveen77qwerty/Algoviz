@@ -1,11 +1,14 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <random>
 #include <string>
 #include <vector>
 
 #include "core/input.hpp"
+#include "fits.hpp"
 #include "recorders/hashing/hashes.hpp"
 
 // Your Merkle tree and Bloom filter files, renamed so they can be linked (see tests/CMakeLists.txt).
@@ -43,12 +46,7 @@ std::string Forged(std::string block) {
   return block;
 }
 
-TEST(Hashes, MerkleMatchesYourCode) {
-  for (const auto& input : Inputs()) {
-    const MerkleScript script = MakeMerkleScript(input);
-    std::vector<std::uint64_t> ours;
-    FilmMerkle(script, &ours);
-
+std::vector<std::uint64_t> TheirsMerkle(const MerkleScript& script) {
     std::vector<std::string> blocks = script.blocks;
     std::vector<const char*> pointers;
     for (const auto& block : blocks) pointers.push_back(block.c_str());
@@ -61,15 +59,50 @@ TEST(Hashes, MerkleMatchesYourCode) {
     theirs.push_back(static_cast<std::uint64_t>(length));
     const std::string& real = blocks[static_cast<std::size_t>(script.proven)];
     theirs.push_back(static_cast<std::uint64_t>(mk_verify(real.c_str(), script.proven, proof, length, mk_root(&t))));
-    theirs.push_back(static_cast<std::uint64_t>(mk_verify(Forged(real).c_str(), script.proven, proof, length, mk_root(&t))));
+    theirs.push_back(static_cast<std::uint64_t>(mk_verify(script.forged.c_str(), script.proven, proof, length, mk_root(&t))));
 
-    blocks[static_cast<std::size_t>(script.tampered)] = Forged(blocks[static_cast<std::size_t>(script.tampered)]);
+    blocks[static_cast<std::size_t>(script.tampered)] = script.changed;
     pointers.clear();
     for (const auto& block : blocks) pointers.push_back(block.c_str());
     CMerkle t2{};
     mk_build(&t2, pointers.data(), n);
     theirs.push_back(mk_root(&t2));
-    EXPECT_EQ(ours, theirs);
+    return theirs;
+}
+
+TEST(Hashes, MerkleMatchesYourCode) {
+  for (const auto& input : Inputs()) {
+    const MerkleScript script = MakeMerkleScript(input);
+    std::vector<std::uint64_t> ours;
+    FilmMerkle(script, &ours);
+    EXPECT_EQ(script.forged, Forged(script.blocks[static_cast<std::size_t>(script.proven)]));
+    EXPECT_EQ(script.changed, Forged(script.blocks[static_cast<std::size_t>(script.tampered)]));
+    EXPECT_EQ(ours, TheirsMerkle(script));
+  }
+}
+
+std::string Text(std::mt19937& rng, const std::string& letters, int shortest, int longest) {
+  std::string out;
+  for (int n = shortest + static_cast<int>(rng() % static_cast<unsigned>(longest - shortest + 1)); n > 0; --n)
+    out += letters[rng() % letters.size()];
+  return out;
+}
+
+// Your own blocks: 1 to 16 (MAX_LEAVES), repeated ones, a forgery that is the real block, a change
+// that changes nothing.
+TEST(Hashes, MerkleMatchesYourCodeOnAnyScript) {
+  std::mt19937 rng(41);
+  for (int round = 0; round < 300; ++round) {
+    MerkleScript script;
+    for (int k = 1 + static_cast<int>(rng() % 16); k > 0; --k) script.blocks.push_back(Text(rng, "ab", 1, 8));
+    const auto n = static_cast<unsigned>(script.blocks.size());
+    script.proven = static_cast<int>(rng() % n);
+    script.forged = rng() % 4 ? Text(rng, "ab", 1, 8) : script.blocks[static_cast<std::size_t>(script.proven)];
+    script.tampered = static_cast<int>(rng() % n);
+    script.changed = rng() % 4 ? Text(rng, "ab", 1, 8) : script.blocks[static_cast<std::size_t>(script.tampered)];
+    std::vector<std::uint64_t> ours;
+    EXPECT_EQ(BadCaption(FilmMerkle(script, &ours)), "") << "round " << round;
+    EXPECT_EQ(ours, TheirsMerkle(script)) << "round " << round;
   }
 }
 
@@ -100,6 +133,59 @@ TEST(Hashes, BloomMatchesYourCode) {
     EXPECT_EQ(ours[0], 1);  // no false negatives
     EXPECT_EQ(ours[1], 1);
   }
+}
+
+void ExpectSaysWhetherAdded(const BloomScript& script, const Trace& trace, const std::vector<int>& found);
+
+// Your own words, up to 12 letters: some added twice, queries of any of them or none.
+TEST(Hashes, BloomMatchesYourCodeOnAnyScript) {
+  std::mt19937 rng(42);
+  for (int round = 0; round < 300; ++round) {
+    BloomScript script;
+    for (int k = static_cast<int>(rng() % 12); k > 0; --k) script.added.push_back(Text(rng, "abc", 1, 12));
+    for (int k = static_cast<int>(rng() % 6); k > 0; --k)
+      script.queries.push_back(!script.added.empty() && rng() % 2 ? script.added[rng() % script.added.size()]
+                                                                  : Text(rng, "abc", 1, 12));
+    std::vector<int> ours;
+    const Trace trace = FilmBloom(script, &ours);
+    EXPECT_EQ(BadCaption(trace), "") << "round " << round;
+    CBloom bf;
+    std::memset(&bf, 0, sizeof bf);
+    for (const auto& item : script.added) bloom_add(&bf, item.c_str());
+    std::vector<int> theirs;
+    for (const auto& item : script.queries) theirs.push_back(bloom_mightContain(&bf, item.c_str()));
+    for (unsigned char byte : bf.bits) theirs.push_back(byte);
+    EXPECT_EQ(ours, theirs) << "round " << round;
+    ExpectSaysWhetherAdded(script, trace, ours);
+  }
+}
+
+// A query found in the filter is "probably present" if it was added, and a false positive if not.
+void ExpectSaysWhetherAdded(const BloomScript& script, const Trace& trace, const std::vector<int>& found) {
+  for (std::size_t q = 0; q < script.queries.size(); ++q) {
+    if (!found[q]) continue;
+    const std::string& item = script.queries[q];
+    const bool added = std::find(script.added.begin(), script.added.end(), item) != script.added.end();
+    const std::string said = added ? item + ": all 3 bits are 1, probably present." : item + ": all 3 are 1, yet never added.";
+    EXPECT_TRUE(std::any_of(trace.scenes.begin(), trace.scenes.end(), [&](const Scene& s) { return s.caption == said; }))
+        << said;
+  }
+}
+
+// A crowded filter: 60 words set about 180 of the 256 bits, so some word never added is found.
+TEST(Hashes, BloomCallsAFalsePositiveOne) {
+  BloomScript script;
+  for (int k = 0; k < 60; ++k) script.added.push_back("w" + std::to_string(k));
+  CBloom bf;
+  std::memset(&bf, 0, sizeof bf);
+  for (const auto& item : script.added) bloom_add(&bf, item.c_str());
+  for (int k = 0; k < 1000 && script.queries.size() < 2; ++k)
+    if (bloom_mightContain(&bf, ("x" + std::to_string(k)).c_str())) script.queries.push_back("x" + std::to_string(k));
+  ASSERT_EQ(script.queries.size(), 2u);
+  script.queries.push_back("w7");
+  std::vector<int> ours;
+  const Trace trace = FilmBloom(script, &ours);
+  ExpectSaysWhetherAdded(script, trace, ours);
 }
 
 }  // namespace
