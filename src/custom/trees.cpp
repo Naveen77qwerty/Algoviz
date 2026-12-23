@@ -5,6 +5,7 @@
 
 #include "custom/calls.hpp"
 #include "custom/registry.hpp"
+#include "recorders/trees/multiway_trees.hpp"
 #include "recorders/trees/search_trees.hpp"
 
 namespace algoviz {
@@ -228,6 +229,95 @@ Outcome RunPlain(const std::string& text) {
   return f.Run(FilmPlainTree({*preorder, a, b, *removed}));
 }
 
+// ---- B-tree and B+ tree: several keys a node ----
+
+// Measured at 50 by 15: a B-tree of 38 increasing keys is 16 nodes, drawn one a line; 34 still fit.
+constexpr int kMostBKeys = 24;
+// A B+ tree of 13 keys no longer stands up beside its chain of leaves.
+constexpr int kMostBPlusKeys = 12;
+
+std::string BTreeText(const std::vector<int>& input) {
+  const BTreeScript script = MakeBTreeScript(input);
+  return "insert: " + Join(script.keys) + "\ndelete: " + Join(script.removed);
+}
+
+// Notes for keys in one order, and for keys given twice; both B-trees keep a key given twice.
+void OrderNotes(Form& f, int line, const std::vector<int>& keys, const char* file) {
+  std::set<int> seen;
+  for (int key : keys) {
+    if (!seen.insert(key).second) {
+      f.Note(line, std::to_string(key) + " is inserted more than once: " + file + " keeps every copy, side by side.");
+      break;
+    }
+  }
+  // strictly, so that the same key over and over is not called an order
+  const bool up = std::ranges::adjacent_find(keys, std::greater_equal<>()) == keys.end();
+  const bool down = std::ranges::adjacent_find(keys, std::less_equal<>()) == keys.end();
+  if (keys.size() >= 6 && (up || down))
+    f.Note(line, std::string(up ? "In increasing order, each split leaves the node on the left"
+                                : "In decreasing order, each split leaves the node on the right") +
+                     " with 2 keys, and no later key goes there: more nodes than a mixed order makes.");
+}
+
+Outcome RunBTree(const std::string& text) {
+  Form f(text, {{"insert", "the keys, in the order inserted"}, {"delete", "keys to delete, in order", false}});
+  const auto inserted = f.Ints("insert", 0, 99, kTwoDigits, 1, kMostBKeys,
+                               "24 keys always fit on the screen, whatever their order");
+  const auto removed = Optional(f, "delete", 0, 999, kThreeDigits, 40, "that is more than were inserted");
+  if (!inserted || !removed) return f.Refused();
+  const int insert_line = LineOf(f, "insert"), delete_line = LineOf(f, "delete");
+  OrderNotes(f, insert_line, *inserted, "BTree.c");
+  std::multiset<int> in(inserted->begin(), inserted->end());
+  std::vector<int> missing;
+  int after_empty = 0;
+  for (int key : *removed) {
+    if (in.empty()) {
+      ++after_empty;
+    } else if (const auto at = in.find(key); at != in.end()) {
+      in.erase(at);
+    } else {
+      missing.push_back(key);
+    }
+  }
+  if (!missing.empty())
+    f.Note(delete_line, "`deleteKey " + std::to_string(missing[0]) + "`" +
+                            (missing.size() > 1 ? " (and " + std::to_string(missing.size() - 1) + " more)" : "") +
+                            ": not in the tree, so it prints \"Key " + std::to_string(missing[0]) +
+                            " not found\". It fills thin nodes on the way down first, so the shape can change.");
+  if (after_empty > 0)
+    f.Note(delete_line, "The tree is empty after " + std::to_string(removed->size() - after_empty) +
+                            " deletes; each one after prints \"Tree is empty\".");
+  return f.Run(FilmBTree({*inserted, *removed}));
+}
+
+std::string BPlusText(const std::vector<int>& input) {
+  const BPlusScript script = MakeBPlusScript(input);
+  return "insert: " + Join(script.keys) + "\nsearch: " + Join(script.searched) + "\nrange: " +
+         std::to_string(script.low) + " " + std::to_string(script.high);
+}
+
+Outcome RunBPlus(const std::string& text) {
+  Form f(text, {{"insert", "the keys, in the order inserted"},
+                {"search", "keys to look for", false},
+                {"range", "low and high: rangeQuery prints every key from low to high"}});
+  const auto inserted = f.Ints("insert", 0, 99, kTwoDigits, 1, kMostBPlusKeys,
+                               "with 12 the tree still stands up beside its chain of leaves");
+  const auto searched = Optional(f, "search", 0, 999, kThreeDigits, 8, "eight is plenty");
+  const auto range = f.Ints("range", 0, 999, kThreeDigits, 2, 2, "rangeQuery takes a low and a high");
+  if (!inserted || !searched || !range) return f.Refused();
+  const int low = (*range)[0], high = (*range)[1];
+  OrderNotes(f, LineOf(f, "insert"), *inserted, "B+Tree.c");
+  const int range_line = LineOf(f, "range");
+  if (low > high) {
+    f.Note(range_line, "low is above high, so no key is in range. rangeQuery still goes down to low's leaf and walks "
+                       "the chain to its end, printing nothing.");
+  } else if (high < *std::ranges::max_element(*inserted)) {
+    f.Note(range_line, "rangeQuery walks the chain to its very end, past the last key in range: it could stop at the "
+                       "first key above " + std::to_string(high) + ".");
+  }
+  return f.Run(FilmBPlusTree({*inserted, *searched, low, high}));
+}
+
 }  // namespace
 
 void AddTrees(Customs& all) {
@@ -270,6 +360,26 @@ void AddTrees(Customs& all) {
        {"an empty tree", "preorder: -1\nancestor: 1 2\ndelete: 1"},
        {"only one of the two is there", "preorder: 1 2 -1 -1 3 -1 -1\nancestor: 2 9\ndelete: 9"},
        {"a value of -2 (refused)", "preorder: 1 -2 -1\nancestor: 1 1\ndelete: 1"}}};
+  all[t + "BTree"] = {
+      "insert: up to 24 keys, 0 to 99, in order; delete: keys to delete",
+      BTreeText, RunBTree,
+      {{"a mixed order: splits on the way down", "insert: 50 20 80 10 30 60 90 40 70 15 25\ndelete: 50"},
+       {"delete until nodes merge", "insert: 10 20 30 40 50 60 70 80 90\ndelete: 40 50 60"},
+       {"delete every key", "insert: 3 1 2\ndelete: 1 2 3 3"},
+       {"a key not there", "insert: 10 20 30 40 50 60 70\ndelete: 35"},
+       {"a key inserted twice", "insert: 40 20 40 60 40"},
+       {"the most: 24 increasing keys",
+        "insert: 10 13 16 19 22 25 28 31 34 37 40 43 46 49 52 55 58 61 64 67 70 73 76 79\ndelete: 10 79"},
+       {"25 keys (refused)", "insert: 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25"}}};
+  all[t + "B+Tree"] = {
+      "insert: up to 12 keys, 0 to 99, in order; search: keys to look for; range: low high",
+      BPlusText, RunBPlus,
+      {{"a mixed order", "insert: 50 20 80 10 30 60 90 40\nsearch: 30 35\nrange: 25 65"},
+       {"a range past every key", "insert: 5 15 25 35 45\nrange: 10 99"},
+       {"low above high", "insert: 5 15 25 35 45\nrange: 40 20"},
+       {"a key inserted twice", "insert: 7 7 7 7 7\nsearch: 7\nrange: 7 7"},
+       {"the most: 12 keys", "insert: 99 88 77 66 55 44 33 22 11 10 20 30\nsearch: 44\nrange: 20 60"},
+       {"no range (refused)", "insert: 1 2 3"}}};
 }
 
 }  // namespace algoviz
