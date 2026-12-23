@@ -29,10 +29,12 @@ std::string Written(const Signature& s) {  // "insertAt p v"
   return out;
 }
 
-// A call written out in full, to show how: the first one taking `value` if there is one.
+// A call written out in full, to show how: the first one taking `value` if there is one, or its
+// example value if `value` is empty.
 std::string Like(const Calls& calls, const std::string& value) {
   for (const Signature& s : calls.signatures)
-    if (s.params.size() == 1) return std::string(s.name) + " " + value;
+    if (s.params.size() == 1)
+      return std::string(s.name) + " " + (value.empty() ? std::to_string(s.params[0].example) : value);
   const Signature& s = calls.signatures.front();
   std::string out = s.name;
   for (const Param& p : s.params) out += " " + std::to_string(p.example);
@@ -69,7 +71,7 @@ std::optional<std::vector<Called>> ReadCalls(Form& f, const char* key, const Cal
   const auto& tokens = field->tokens;
   if (tokens.empty()) {
     f.Refuse(field->line, "`" + std::string(key) + ":` is empty. Say what to do, like `" + key + ": " +
-                              Like(calls, "5") + "`.");
+                              Like(calls, "") + "`.");
     return std::nullopt;
   }
   const auto known = [&](const std::string& t) { return Find(calls, t) || calls.elsewhere.count(Lower(t)); };
@@ -97,7 +99,7 @@ std::optional<std::vector<Called>> ReadCalls(Form& f, const char* key, const Cal
       if (k + 1 == tokens.size() || known(tokens[k + 1].text)) {
         f.Refuse(t.line, "`" + std::string(s->name) + "` needs " +
                              (s->params.size() == 1 ? std::string("a value") : std::to_string(s->params.size()) + " values") +
-                             " after it, like `" + Like({calls.file, {*s}}, "5") + "`.");
+                             " after it, like `" + Like({calls.file, {*s}}, "") + "`.");
         return std::nullopt;
       }
       const auto value = f.Number(tokens[++k], p.lo, p.hi, p.why);
