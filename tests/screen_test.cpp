@@ -46,7 +46,7 @@ TEST(Catalog, ListsEveryProgramInBothLanguages) {
     EXPECT_FALSE(ReadLines(entry.c_file).empty()) << entry.c_file;
     animated += entry.animation != nullptr;
   }
-  EXPECT_EQ(animated, 106);
+  EXPECT_EQ(animated, 108);
 }
 
 TEST(Catalog, NamesAreSplitIntoWords) {
@@ -88,7 +88,7 @@ TEST(Screen, LibraryAsksForAChoice) {
 TEST(Screen, ListScrollsToTheSelection) {
   const auto out = Draw(Page::CSource, static_cast<int>(Catalog().size()) - 1, Player{});
   EXPECT_TRUE(Has(out, ("● " + Catalog().back().name).c_str()));
-  EXPECT_TRUE(Has(out, "source only"));
+  EXPECT_TRUE(Has(out, Catalog().back().animation ? "back to the animation" : "source only"));
 }
 
 TEST(Screen, BarsMoveAfterASwap) {

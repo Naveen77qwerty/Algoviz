@@ -266,6 +266,9 @@ add_renamed(bplus_c ${tr}/B+Tree.c bplus createNode findLeaf search insertIntoNo
 # sanitizer build would stop on it; the bounds check is off for this one file.
 target_compile_options(bplus_c PRIVATE -fno-sanitize=bounds)
 
+add_renamed(fenwick_c ${tr}/FenwickTree.c fen createFenwick update prefixSum rangeSum)
+add_renamed(segment_c ${tr}/SegmentTree.c seg build createSegmentTree query update)
+
 add_executable(algoviz_tests sort_test.cpp search_test.cpp player_test.cpp screen_test.cpp
                structure_test.cpp scene_test.cpp
                string_test.cpp picture_test.cpp
@@ -273,7 +276,7 @@ add_executable(algoviz_tests sort_test.cpp search_test.cpp player_test.cpp scree
                representation_test.cpp disjoint_set_test.cpp
                greedy_test.cpp backtracking_test.cpp
                branch_bound_test.cpp divide_test.cpp list_test.cpp
-               search_tree_test.cpp multiway_tree_test.cpp)
+               search_tree_test.cpp multiway_tree_test.cpp range_tree_test.cpp)
 target_link_libraries(algoviz_tests PRIVATE algoviz_lib ${refs} pq_cpp Threads::Threads m
                       GTest::gtest_main)
 target_compile_options(algoviz_tests PRIVATE ${ALGOVIZ_WARNINGS})
