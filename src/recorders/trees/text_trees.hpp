@@ -15,9 +15,9 @@ WordScript MakeWordScript(const std::vector<int>& input);
 // `printed` receives what display() prints after the inserts, then "word 1" or "word 0" per search.
 Trace FilmPatricia(const WordScript& script, std::string* printed = nullptr);
 
-// The calls Rope.c's main() makes: two concats, length, charAt, an insert and an erase.
+// The calls Rope.c's main() makes: concats, length, charAt, an insert and an erase.
 struct RopeScript {
-  std::vector<std::string> pieces;  // three leaves, joined left to right
+  std::vector<std::string> pieces;  // leaves, at least one, joined left to right
   int at = 0;                       // charAt(at)
   int insert_at = 0;
   std::string inserted;

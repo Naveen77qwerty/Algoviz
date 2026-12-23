@@ -74,7 +74,7 @@ Trace FilmPatricia(const WordScript& script, std::string* printed) {
         const int fresh = add(rest, true);
         slot(node, word[pos]) = fresh;
         tones[fresh] = Tone::Change;
-        picture(call + ": no edge starts '" + word[pos] + "'; hang " + Quoted(rest) + ".");
+        picture(call + ": no '" + word[pos] + "' edge, so a new one.");
         break;
       }
       ++film.Count("edges");
@@ -85,9 +85,10 @@ Trace FilmPatricia(const WordScript& script, std::string* printed) {
         node = ch;
         tones[ch] = Tone::Look;
         if (pos == word.size()) {
+          const bool again = at(ch).word;
           at(ch).word = true;
-          tones[ch] = Tone::Change;
-          picture(call + ": it ends on this edge; mark it a word.");
+          tones[ch] = again ? Tone::Done : Tone::Change;
+          picture(call + (again ? ": already a word; no change." : ": ends here; now a word."));
         }
         continue;
       }
@@ -106,7 +107,7 @@ Trace FilmPatricia(const WordScript& script, std::string* printed) {
       tones[split] = Tone::Change;
       if (pos < word.size()) tones[slot(split, word[pos])] = Tone::Change;
       ++film.Count("splits");
-      picture(call + ": the edge splits after " + Quoted(head) + ".");
+      picture(call + ": split after " + Quoted(head) + ".");
       break;
     }
   }
@@ -128,7 +129,7 @@ Trace FilmPatricia(const WordScript& script, std::string* printed) {
       if (ch < 0 || word.compare(pos, at(ch).label.size(), at(ch).label) != 0) {
         found = false;
         if (ch >= 0) tones[ch] = Tone::Look;
-        picture(call + (ch < 0 ? ": no edge for '" + std::string(1, word[pos]) + "'; not there." : ": it leaves this edge; not there."));
+        picture(call + (ch < 0 ? ": no edge for '" + std::string(1, word[pos]) + "'; not there." : ": leaves this edge; not there."));
         break;
       }
       pos += at(ch).label.size();
@@ -138,7 +139,7 @@ Trace FilmPatricia(const WordScript& script, std::string* printed) {
     if (found) {
       found = at(node).word;
       tones[node] = found ? Tone::Done : Tone::Look;
-      picture(call + (found ? ": found, and marked a word." : ": the letters are there, but no *."));
+      picture(call + (found ? ": found, and marked a word." : ": the letters are there, no *."));
     }
     out += word + " " + S(found) + "\n";
   }
@@ -202,8 +203,11 @@ Trace FilmRope(const RopeScript& script, std::string* printed) {
     std::replace(s.begin(), s.end(), ' ', '_');
     return s;
   };
-  // ropes side by side, each with a title
-  const auto picture = [&](const std::vector<std::pair<int, std::string>>& ropes, const std::string& caption) {
+  // ropes side by side, each with a title; an empty one is left out, so the rest fit beside each other
+  const auto picture = [&](const std::vector<std::pair<int, std::string>>& all, const std::string& caption) {
+    std::vector<std::pair<int, std::string>> ropes;
+    for (const auto& rope : all)
+      if (rope.first >= 0 || all.size() == 1) ropes.push_back(rope);
     std::vector<Panel> panels;
     std::string whole;
     for (const auto& [root, title] : ropes) {
@@ -229,12 +233,12 @@ Trace FilmRope(const RopeScript& script, std::string* printed) {
   std::string out;
   int r = leaf(script.pieces[0]);
   picture({{r, ""}}, "Leaves hold text; _ is a space.");
-  r = concat(r, leaf(script.pieces[1]));
-  tones[r] = Tone::Change;
-  picture({{r, ""}}, "concat: a new node over both, weight " + S(at(r).weight) + ".");
-  r = concat(r, leaf(script.pieces[2]));
-  tones[r] = Tone::Change;
-  picture({{r, ""}}, "concat again: weight = the left's length, " + S(at(r).weight) + ".");
+  for (std::size_t k = 1; k < script.pieces.size(); ++k) {
+    r = concat(r, leaf(script.pieces[k]));
+    tones[r] = Tone::Change;
+    picture({{r, ""}}, k == 1 ? "concat: a new node over both, weight " + S(at(r).weight) + "."
+                              : "concat again: weight = the left's length, " + S(at(r).weight) + ".");
+  }
   out += text(r) + "\n" + S(length(r)) + "\n";
   // charAt(): left if the index is under the weight, else right with the weight taken off
   int i = script.at, node = r;
@@ -277,7 +281,10 @@ Trace FilmRope(const RopeScript& script, std::string* printed) {
   };
   {  // insert(): split, then join the left part, the new leaf and the right part
     const auto [a, b] = split(r, script.insert_at);
-    picture({{a, "before " + S(script.insert_at)}, {b, "from " + S(script.insert_at)}}, "insert: split at " + S(script.insert_at) + ".");
+    picture({{a, "before " + S(script.insert_at)}, {b, "from " + S(script.insert_at)}},
+            a < 0   ? "insert: at the start, so nothing goes before it."
+            : b < 0 ? "insert: at the end, so nothing comes after it."
+                    : "insert: split at " + S(script.insert_at) + ".");
     const int piece = leaf(script.inserted);
     r = concat(concat(a, piece), b);
     tones[piece] = Tone::Change;
@@ -289,7 +296,8 @@ Trace FilmRope(const RopeScript& script, std::string* printed) {
     const auto [middle, c] = split(b, script.erase_length);
     tones[middle] = Tone::Dim;
     picture({{a, "keep"}, {middle, "drop"}, {c, "keep"}},
-            "erase: split at " + S(script.erase_at) + ", then " + S(script.erase_length) + " on.");
+            middle < 0 ? "erase: nothing from " + S(script.erase_at) + " on to drop."
+                       : "erase: split at " + S(script.erase_at) + ", then " + S(script.erase_length) + " on.");
     r = concat(a, c);
     tones[r] = Tone::Change;
     picture({{r, ""}}, "erase: join what is kept.");
