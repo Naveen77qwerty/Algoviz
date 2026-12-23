@@ -2,9 +2,11 @@
 #include <algorithm>
 #include <string>
 
+#include "custom/calls.hpp"
 #include "custom/form.hpp"
 #include "custom/net_text.hpp"
 #include "custom/registry.hpp"
+#include "recorders/graphs/disjoint_set.hpp"
 #include "recorders/graphs/representations.hpp"
 
 namespace algoviz {
@@ -140,6 +142,80 @@ std::vector<Example> StoreExamples(Store store) {
   return all;
 }
 
+// ---- union-find ----
+
+// Ten sets side by side fill the screen across; at 11 the labels touch.
+constexpr int kMostSets = 10;
+const char* kWhySets = "createSet(n) makes sets 0 to n-1, and 10 side by side is what fits across";
+
+const Calls& UnionCalls() {
+  static const Calls calls{"DisjointSet.c",
+                           {{"unionSets", {{"x", 0, kMostSets - 1, kWhySets, 0}, {"y", 0, kMostSets - 1, kWhySets, 1}}},
+                            {"connected", {{"x", 0, kMostSets - 1, kWhySets, 0}, {"y", 0, kMostSets - 1, kWhySets, 1}}},
+                            {"find", {{"x", 0, kMostSets - 1, kWhySets, 3}}}},
+                           {{"union", "is unionSets here: union is a word C keeps for itself"},
+                            {"merge", "is unionSets here"},
+                            {"join", "is unionSets here"},
+                            {"same", "is connected here"}}};
+  return calls;
+}
+
+Outcome RunUnions(const std::string& text) {
+  Form f(text, {{"sets", "how many: createSet(n) makes sets 0 to n-1"}, {"ops", "the calls, in order"}});
+  const auto n = f.Int("sets", 1, kMostSets, "a run needs a set, and 10 side by side is what fits across");
+  const auto calls = ReadCalls(f, "ops", UnionCalls());
+  if (!n || !calls) return f.Refused();
+  Unions unions;
+  unions.n = *n;
+  bool twice = false;
+  for (const Called& c : *calls) {
+    const Signature& s = UnionCalls().signatures[c.which];
+    for (int v : c.args)
+      if (v >= *n) {
+        f.Refuse(c.line, "`" + std::string(s.name) + " " + Join(c.args) + "`: there is no " + S(v) + "; with sets: " +
+                             S(*n) + " they are 0 to " + S(*n - 1) + ".");
+        return f.Refused();
+      }
+    const auto call = c.which == 0 ? Unions::Call::Union : c.which == 1 ? Unions::Call::Connected : Unions::Call::Find;
+    unions.ops.push_back({call, c.args[0], c.args.size() > 1 ? c.args[1] : 0});
+    if (call == Unions::Call::Union && c.args[0] == c.args[1] && !twice) {
+      twice = true;
+      f.Note(c.line, "unionSets " + S(c.args[0]) + " " + S(c.args[0]) + " names one set twice: both finds give the " +
+                         "same root, so it returns 0 and changes nothing.");
+    }
+  }
+  return f.Run(FilmDisjointSet(unions));
+}
+
+std::string UnionsText(const std::vector<int>& input) {
+  const Unions unions = MakeUnions(input);
+  std::vector<std::string> calls;
+  for (const auto& op : unions.ops)
+    calls.push_back(op.call == Unions::Call::Union       ? "unionSets " + S(op.a) + " " + S(op.b)
+                    : op.call == Unions::Call::Connected ? "connected " + S(op.a) + " " + S(op.b)
+                                                         : "find " + S(op.a));
+  return "sets: " + S(unions.n) + "\n" + Script("ops", calls);
+}
+
+std::vector<Example> UnionExamples() {
+  return {{"DisjointSet.c's own calls", "sets: 8\nops: unionSets 0 1, unionSets 2 3, unionSets 1 3, unionSets 5 6,\n"
+                                         "  connected 0 2, connected 0 5, unionSets 0 3"},
+          {"a chain, then find squashes it", "sets: 8\nops: unionSets 0 1, unionSets 2 3, unionSets 0 2,\n"
+                                              "  unionSets 4 5, unionSets 6 7, unionSets 4 6, unionSets 0 4, find 7"},
+          {"rank keeps trees short", "sets: 8\nops: unionSets 0 1, unionSets 0 2, unionSets 0 3, unionSets 0 4,\n"
+                                      "  unionSets 0 5, unionSets 0 6, unionSets 0 7"},
+          {"all ten into one", "sets: 10\nops: unionSets 0 1, unionSets 2 3, unionSets 4 5, unionSets 6 7,\n"
+                                "  unionSets 8 9, unionSets 1 3, unionSets 5 7, unionSets 3 7, unionSets 9 0,\n"
+                                "  connected 2 8"},
+          {"a set with itself", "sets: 3\nops: unionSets 1 1, find 1"},
+          {"find on its own", "sets: 4\nops: find 2, connected 0 3"},
+          {"a set that isn't there (refused)", "sets: 4\nops: unionSets 1 4"},
+          {"union, a C keyword (refused)", "sets: 4\nops: union 0 1"},
+          {"11 sets (refused)", "sets: 11\nops: unionSets 0 10"}};
+}
+
+// ---- the five ways to keep a graph ----
+
 const char* kHelp = "nodes: up to 9; edges: 0-1 2-3, in the order addEdge gets them; ask: a node";
 const char* kWeightedHelp = "nodes: up to 9; edges: 0-1:4, a weight from -9 to 99; ask: a node";
 
@@ -155,6 +231,8 @@ void AddGraphs(Customs& all) {
                                            RunStore<Store::WeightedList>, StoreExamples(Store::WeightedList)};
   all[g + "WeightedGraph"] = {kWeightedHelp, StoreText<Store::WeightedEdges>, RunStore<Store::WeightedEdges>,
                               StoreExamples(Store::WeightedEdges)};
+  all["data_structures/non-linear/DisjointSet/DisjointSet"] = {
+      "sets: up to 10; ops: unionSets x y, connected x y, find x", UnionsText, RunUnions, UnionExamples()};
 }
 
 }  // namespace algoviz
