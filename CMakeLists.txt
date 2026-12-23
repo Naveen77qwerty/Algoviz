@@ -51,6 +51,7 @@ add_library(algoviz_lib
   src/recorders/trees/multiway_trees.cpp
   src/recorders/trees/range_trees.cpp
   src/recorders/trees/search_trees.cpp
+  src/recorders/trees/text_trees.cpp
   src/ui/scene_view.cpp
   src/ui/screen.cpp
 )

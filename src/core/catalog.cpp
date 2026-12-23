@@ -24,6 +24,7 @@
 #include "recorders/trees/multiway_trees.hpp"
 #include "recorders/trees/range_trees.hpp"
 #include "recorders/trees/search_trees.hpp"
+#include "recorders/trees/text_trees.hpp"
 
 namespace algoviz {
 namespace {
@@ -84,6 +85,9 @@ const std::map<std::string, Animation>& Animations() {
        Picture("O(log n)", "lowest set bit picks the range", RecordFenwick)},
       {"data_structures/non-linear/Trees/SegmentTree",
        Picture("O(log n)", "each node sums a slice", RecordSegmentTree)},
+      {"data_structures/non-linear/Trees/PatriciaTree",
+       Picture("O(word length)", "a trie with chains merged", RecordPatricia)},
+      {"data_structures/non-linear/Trees/Rope", Picture("O(log n) if balanced", "text in pieces", RecordRope)},
       {"data_structures/non-linear/Trees/BTree", Picture("O(log n)", "2 to 5 keys a node", RecordBTree)},
       {"data_structures/non-linear/Trees/B+Tree",
        Picture("O(log n)", "keys in leaves, leaves linked", RecordBPlusTree)},
