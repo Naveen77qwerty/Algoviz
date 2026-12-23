@@ -53,6 +53,10 @@ bool Number(const std::string& text) {
 }  // namespace
 
 std::vector<Form::Key> NetKeys(const NetRules& rules) {
+  if (rules.weighted)
+    return {{"nodes", "how many nodes: they are numbered from 0"},
+            {"edges", rules.directed ? "the arcs, as 0>1:4 for one from 0 to 1 weighing 4"
+                                     : "the edges, as 0-1:4 for one joining 0 and 1, weighing 4"}};
   return {{"nodes", "how many nodes: they are numbered from 0"},
           {"edges", rules.directed ? "the arcs, as 0>1 for one from 0 to 1"
                                    : "the edges, as 0-1 for one joining 0 and 1"}};
@@ -65,6 +69,7 @@ std::optional<Net> ReadNet(Form& f, const NetRules& rules) {
   Net net;
   net.n = *n;
   net.directed = rules.directed;
+  net.weighted = rules.weighted;
   const char join = rules.directed ? '>' : '-';
   std::set<std::pair<int, int>> given;
   bool both_ways = false;
@@ -91,12 +96,34 @@ std::optional<Net> ReadNet(Form& f, const NetRules& rules) {
       continue;
     }
     const std::size_t colon = token.text.find(':');
-    if (colon != std::string::npos && Parse(token.text.substr(0, colon))) {
-      f.Refuse(token.line, shown + " has a weight, but these edges have none: write " + token.text.substr(0, colon) +
-                               ".");
+    const std::string edge = token.text.substr(0, colon);
+    if (colon != std::string::npos && !rules.weighted && Parse(edge)) {
+      f.Refuse(token.line, shown + " has a weight, but these edges have none: write " + edge + ".");
       continue;
     }
-    const auto w = Parse(token.text);
+    int weight = 1;
+    if (rules.weighted && Parse(edge)) {
+      const std::string after = colon == std::string::npos ? "" : token.text.substr(colon + 1);
+      std::size_t at = after.size() > 1 && after[0] == '-' ? 1 : 0;
+      const int digits = Digits(after, at);
+      if (colon == std::string::npos) {
+        f.Refuse(token.line, shown + " has no weight: write it after a colon, as " + edge + ":" +
+                                 S(std::max(rules.lightest, 1)) + ".");
+        continue;
+      }
+      if (digits < 0 || at != after.size()) {
+        f.Refuse(token.line, shown + ": the weight after the colon must be a whole number, as " + edge + ":" +
+                                 S(std::max(rules.lightest, 1)) + ".");
+        continue;
+      }
+      weight = after[0] == '-' ? -digits : digits;
+      if (weight < rules.lightest || weight > rules.heaviest) {
+        f.Refuse(token.line, shown + ": the weight " + S(weight) + " is not between " + S(rules.lightest) + " and " +
+                                 S(rules.heaviest) + ": " + rules.why_weight + ".");
+        continue;
+      }
+    }
+    const auto w = Parse(edge);
     if (w && w->nodes.size() > 2 && w->directed == rules.directed) {
       std::string pairs;
       for (std::size_t i = 0; i + 1 < w->nodes.size(); ++i)
@@ -144,7 +171,7 @@ std::optional<Net> ReadNet(Form& f, const NetRules& rules) {
       f.Note(token.line, S(to) + ">" + S(from) + " and " + plain +
                              " go both ways: a cycle of two, drawn as one line with a head at each end.");
     }
-    net.arcs.push_back({from, to});
+    net.arcs.push_back({from, to, weight});
   }
   if (!wrong.empty()) {
     const std::string which =
@@ -166,7 +193,8 @@ std::optional<Net> ReadNet(Form& f, const NetRules& rules) {
 std::string NetText(const Net& net) {
   std::string edges;
   for (const auto& arc : net.arcs)
-    edges += (edges.empty() ? "" : " ") + S(arc.from) + (net.directed ? ">" : "-") + S(arc.to);
+    edges += (edges.empty() ? "" : " ") + S(arc.from) + (net.directed ? ">" : "-") + S(arc.to) +
+             (net.weighted ? ":" + S(arc.weight) : "");
   return "nodes: " + S(net.n) + "\nedges: " + edges;
 }
 

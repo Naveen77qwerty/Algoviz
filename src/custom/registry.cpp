@@ -12,6 +12,7 @@ const Custom* CustomFor(const std::string& path) {
     AddTrees(made);
     AddHashing(made);
     AddTraversals(made);
+    AddGraphs(made);
     return made;
   }();
   const auto found = all.find(path);

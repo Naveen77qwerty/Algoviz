@@ -29,6 +29,7 @@ add_library(algoviz_lib
   src/core/player.cpp
   src/custom/calls.cpp
   src/custom/form.cpp
+  src/custom/graphs.cpp
   src/custom/lists.cpp
   src/custom/registry.cpp
   src/custom/searching.cpp

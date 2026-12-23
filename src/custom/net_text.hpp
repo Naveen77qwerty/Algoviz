@@ -8,7 +8,7 @@
 
 // A graph as you type it, for every program that runs on one:
 //   nodes: 5
-//   edges: 0-1 0-2 1-3     (0>1 when the edges have a direction)
+//   edges: 0-1 0-2 1-3     (0>1 when the edges have a direction, 0-1:4 when they have weights)
 // Edges are added in the order given, as the C's addEdge calls would add them.
 namespace algoviz {
 
@@ -17,6 +17,10 @@ struct NetRules {
   int most_nodes = 14;
   const char* why_most = "a graph needs a node, and 14 fit on the screen with the rows under them";
   const char* loop = "";  // what a loop would do in this C file, said when one is refused
+  bool weighted = false;
+  int lightest = 1;
+  int heaviest = 9;
+  const char* why_weight = "";  // where those limits come from
 };
 
 // The `nodes` and `edges` keys, for the Form.

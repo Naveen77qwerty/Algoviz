@@ -325,6 +325,19 @@ TEST(Graphs, AnEdgeTypedWrongSaysHowToWriteIt) {
   EXPECT_FALSE(Has(loop, "direction")) << loop;
 }
 
+TEST(Graphs, AWeightTypedWrongSaysWhatAWeightMustBe) {
+  const char* list = "data_structures/non-linear/Graphs/WeightedAdjacencyListGraph";
+  EXPECT_TRUE(Has(TryPath(list, "nodes: 3\nedges: 0-1"), "`0-1` has no weight: write it after a colon, as 0-1:1."));
+  EXPECT_TRUE(Has(TryPath(list, "nodes: 3\nedges: 0-1:x"), "the weight after the colon must be a whole number"));
+  EXPECT_TRUE(Has(TryPath(list, "nodes: 3\nedges: 0-1:-10"),
+                  "the weight -10 is not between -9 and 99: a weight is drawn at most two characters wide."));
+  bool ran = false;
+  TryPath(list, "nodes: 3\nedges: 0-1:-9 1-2:0", &ran);
+  EXPECT_TRUE(ran);
+  const std::string wide = TryPath(list, "nodes: 8\nedges: 0-1:11 0-2:12 0-3:13 0-4:14 0-5:15 0-6:16 0-7:17");
+  EXPECT_TRUE(Has(wide, "0's list holds 7 pairs like (1,11): a row 52 cells wide")) << wide;
+}
+
 TEST(Graphs, ANoteSaysWhatTheCDoesThatYouMightNotExpect) {
   bool ran = false;
   const std::string bfs = TryPath("Algorithms/Traversal/BFS", "nodes: 5\nedges: 0-1 0-2 3-4\nstart: 0", &ran);
