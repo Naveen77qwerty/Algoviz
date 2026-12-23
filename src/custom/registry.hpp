@@ -16,5 +16,6 @@ void AddSorting(Customs& all);
 void AddSearching(Customs& all);
 void AddStructures(Customs& all);
 void AddLists(Customs& all);
+void AddTrees(Customs& all);
 
 }  // namespace algoviz

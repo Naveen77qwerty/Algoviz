@@ -9,6 +9,7 @@ const Custom* CustomFor(const std::string& path) {
     AddSearching(made);
     AddStructures(made);
     AddLists(made);
+    AddTrees(made);
     return made;
   }();
   const auto found = all.find(path);
