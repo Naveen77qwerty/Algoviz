@@ -176,14 +176,21 @@ Canvas DrawGraph(const GraphPanel& graph, int width, int height) {
     for (const Spot& d : dots)
       if (!on_node(d.x / 2, d.y / 4)) canvas.Dot(d.x, d.y, colour);
     if (graph.directed) {  // an arrowhead just before the node it points at
-      for (auto it = dots.rbegin(); it != dots.rend(); ++it) {
-        if (on_node(it->x / 2, it->y / 4)) continue;
-        static constexpr const char* kArrows[] = {"→", "↘", "↓", "↙", "←", "↖", "↑", "↗"};
-        const double angle = std::atan2(2.0 * (b.y - a.y), static_cast<double>(b.x - a.x));
-        const int sector = (static_cast<int>(std::lround(angle / (M_PI / 4))) + 8) % 8;
-        arrows.push_back({it->x / 2, it->y / 4, kArrows[sector], edge->tone});
-        break;
-      }
+      static constexpr const char* kArrows[] = {"→", "↘", "↓", "↙", "←", "↖", "↑", "↗"};
+      const double angle = std::atan2(2.0 * (b.y - a.y), static_cast<double>(b.x - a.x));
+      int sector = (static_cast<int>(std::lround(angle / (M_PI / 4))) + 8) % 8;
+      // A slanted line's head goes in the row above or below its node, off any level line beside it.
+      const bool slanted = a.x != b.x && a.y != b.y;
+      if (slanted) sector = b.y > a.y ? (b.x > a.x ? 1 : 3) : (b.x > a.x ? 7 : 5);
+      const auto place = [&](bool off_row) {
+        for (auto it = dots.rbegin(); it != dots.rend(); ++it) {
+          if (on_node(it->x / 2, it->y / 4) || (off_row && it->y / 4 == b.y)) continue;
+          arrows.push_back({it->x / 2, it->y / 4, kArrows[sector], edge->tone});
+          return true;
+        }
+        return false;
+      };
+      if (!(slanted && place(true))) place(false);
     }
   }
   for (const GraphPanel::Edge* edge : edges) {  // weights in the middle of their lines
