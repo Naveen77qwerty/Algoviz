@@ -6,6 +6,7 @@
 #include <tuple>
 #include <map>
 
+#include "recorders/dp/dp.hpp"
 #include "recorders/searching/matrix_search.hpp"
 #include "recorders/searching/searches.hpp"
 #include "recorders/sorting/sorts.hpp"
@@ -80,6 +81,27 @@ const std::map<std::string, Animation>& Animations() {
        Picture("O(rows + cols)", "staircase from the top right", RecordRowColMatrixSearch)},
       {"Searching_algorithms/MatrixBinarySearch",
        Picture("O(log(r·c))", "one sorted array, row by row", RecordMatrixBinarySearch)},
+      {"Algorithms/DP/Fibonacci", Picture("O(n)", "bottom-up table", RecordFibonacci)},
+      {"Algorithms/DP/FibonacciVariants", Picture("O(n), O(log n)", "memo, two numbers, doubling", RecordFibonacciVariants)},
+      {"Algorithms/DP/CoinChange", Picture("O(amount · coins)", "fewest coins, bottom-up", RecordCoinChange)},
+      {"Algorithms/DP/CoinChangeVariants", Picture("O(amount · coins)", "memo, then breadth first", RecordCoinChangeVariants)},
+      {"Algorithms/DP/Knapsack01", Picture("O(n · W)", "take or skip each item", RecordKnapsack)},
+      {"Algorithms/DP/Knapsack01Variants", Picture("O(n · W)", "memo, then one row", RecordKnapsackVariants)},
+      {"Algorithms/DP/SubsetSum", Picture("O(n · sum)", "true / false table", RecordSubsetSum)},
+      {"Algorithms/DP/SubsetSumVariants", Picture("O(n · sum)", "memo, then one row", RecordSubsetSumVariants)},
+      {"Algorithms/DP/Levenshtein", Picture("O(m · n)", "insert, delete or replace", RecordLevenshtein)},
+      {"Algorithms/DP/LevenshteinVariants", Picture("O(m · n)", "memo, then two rows", RecordLevenshteinVariants)},
+      {"Algorithms/DP/LongestCommonSubsequence", Picture("O(m · n)", "table over two strings", RecordLcs)},
+      {"Algorithms/DP/LongestCommonSubsequenceVariants",
+       Picture("O(m · n)", "memo, then two rows", RecordLcsVariants)},
+      {"Algorithms/DP/LongestIncreasingSubsequence", Picture("O(n²)", "best run ending at each", RecordLis)},
+      {"Algorithms/DP/LongestIncreasingSubsequenceVariants",
+       Picture("O(n²), O(n log n)", "memo, then patience", RecordLisVariants)},
+      {"Algorithms/DP/MatrixChainMultiplication", Picture("O(n³)", "best split of each chain", RecordMatrixChain)},
+      {"Algorithms/DP/MatrixChainMultiplicationVariants",
+       Picture("O(n³)", "top-down with a memo", RecordMatrixChainVariants)},
+      {"Algorithms/DP/BellmanFord", Picture("O(V · E)", "negative weights allowed", RecordBellmanFord)},
+      {"Algorithms/DP/FloydWarshall", Picture("O(V³)", "every pair, one node at a time", RecordFloydWarshall)},
       {"Algorithms/Strings/KMP", Picture("O(n + m)", "never steps back in the text", RecordKmp)},
       {"Algorithms/Strings/BoyerMoore",
        Picture("O(n/m) to O(nm)", "compares right to left", RecordBoyerMoore)},

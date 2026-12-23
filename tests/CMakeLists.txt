@@ -103,6 +103,27 @@ target_compile_options(pq_cpp PRIVATE -w)
 # Matrix searches. MatrixBinarySearch.c only includes RowColMatrixSearch.c.
 add_reference(row_col_c C/Searching_algorithms/RowColMatrixSearch.c printMatrix=row_col_c_print)
 
+# Dynamic programming. Many of these share names (max, min, memo, topDown), so they are renamed.
+set(d C/Algorithms/DP)
+add_reference(fibonacci_c ${d}/Fibonacci.c)
+add_renamed(fibonacci_variants_c ${d}/FibonacciVariants.c fibv memo topDown spaceOptimized fastDoubling)
+add_renamed(coin_change_c ${d}/CoinChange.c coin min coinChange)
+add_renamed(coin_change_variants_c ${d}/CoinChangeVariants.c coinv memo topDown bfs)
+add_renamed(knapsack_c ${d}/Knapsack01.c knap max knapsack01)
+add_renamed(knapsack_variants_c ${d}/Knapsack01Variants.c knapv memo max topDown spaceOptimized)
+add_reference(subset_sum_c ${d}/SubsetSum.c)
+add_renamed(subset_sum_variants_c ${d}/SubsetSumVariants.c subv memo topDown spaceOptimized)
+add_renamed(levenshtein_c ${d}/Levenshtein.c lev min3 levenshtein)
+add_renamed(levenshtein_variants_c ${d}/LevenshteinVariants.c levv memo min3 topDown twoRow)
+add_renamed(lcs_c ${d}/LongestCommonSubsequence.c lcs max lcs)
+add_renamed(lcs_variants_c ${d}/LongestCommonSubsequenceVariants.c lcsv memo max topDown twoRow)
+add_reference(lis_c ${d}/LongestIncreasingSubsequence.c)
+add_renamed(lis_variants_c ${d}/LongestIncreasingSubsequenceVariants.c lisv memo endingAt topDown patience)
+add_reference(mcm_c ${d}/MatrixChainMultiplication.c)
+add_renamed(mcm_variants_c ${d}/MatrixChainMultiplicationVariants.c mcmv memo topDown)
+add_reference(bellman_ford_c ${d}/BellmanFord.c)
+add_renamed(floyd_warshall_c ${d}/FloydWarshall.c fw min floydWarshall)
+
 # String matching. The C++ versions return where they found it, so they are checked too.
 set(s Algorithms/Strings)
 add_reference(kmp_c C/${s}/KMP.c)
@@ -117,7 +138,7 @@ find_package(Threads REQUIRED)
 add_executable(algoviz_tests sort_test.cpp search_test.cpp player_test.cpp screen_test.cpp
                structure_test.cpp scene_test.cpp
                string_test.cpp picture_test.cpp
-               matrix_search_test.cpp)
+               matrix_search_test.cpp dp_test.cpp)
 target_link_libraries(algoviz_tests PRIVATE algoviz_lib ${refs} pq_cpp Threads::Threads m
                       GTest::gtest_main)
 target_compile_options(algoviz_tests PRIVATE ${ALGOVIZ_WARNINGS})

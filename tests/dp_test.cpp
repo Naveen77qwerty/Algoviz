@@ -1,0 +1,227 @@
+#include <gtest/gtest.h>
+
+#include <climits>
+#include <cstring>
+#include <regex>
+#include <sstream>
+#include <vector>
+
+#include "capture.hpp"
+#include "core/input.hpp"
+#include "core/player.hpp"
+#include "recorders/dp/dp.hpp"
+
+// Your C functions, renamed per file so they can all be linked (see tests/CMakeLists.txt).
+extern "C" {
+long long fibonacci(int n);
+extern long long fibv_memo[];
+long long fibv_topDown(int n);
+long long fibv_spaceOptimized(int n);
+void fibv_fastDoubling(int n, long long* f, long long* g);
+int coin_coinChange(int coins[], int n, int amount);
+extern int coinv_memo[];
+int coinv_topDown(int coins[], int n, int amount);
+int coinv_bfs(int coins[], int n, int amount);
+int knap_knapsack01(int weights[], int values[], int n, int capacity);
+extern int knapv_memo[51][501];
+int knapv_topDown(int wt[], int val[], int n, int i, int w);
+int knapv_spaceOptimized(int wt[], int val[], int n, int capacity);
+bool subsetSum(int set[], int n, int sum);
+extern int subv_memo[51][501];
+int subv_topDown(int arr[], int n, int i, int sum);
+int subv_spaceOptimized(int arr[], int n, int target);
+int lev_levenshtein(char* a, char* b);
+extern int levv_memo[101][101];
+int levv_topDown(const char* a, const char* b, int i, int j);
+int levv_twoRow(const char* a, const char* b);
+int lcs_lcs(char* a, char* b);
+extern int lcsv_memo[101][101];
+int lcsv_topDown(const char* a, const char* b, int i, int j);
+int lcsv_twoRow(const char* a, const char* b);
+int longestIncreasingSubsequence(int arr[], int n);
+int lisv_topDown(int arr[], int n);
+int lisv_patience(int arr[], int n);
+int matrixChainMultiplication(int dims[], int n);
+extern int mcmv_memo[20][20];
+int mcmv_topDown(int dims[], int i, int j);
+struct BellmanEdge {
+  int src, dest, weight;
+};
+void bellmanFord(BellmanEdge edges[], int V, int E, int source);
+void fw_floydWarshall(int graph[][4]);
+}
+
+namespace algoviz {
+namespace {
+
+std::vector<std::vector<int>> Inputs() {
+  std::vector<std::vector<int>> all;
+  for (std::uint32_t seed = 1; seed <= 60; ++seed)
+    all.push_back(MakeInput(seed % 3 ? InputKind::Random : InputKind::FewUnique, 4 + static_cast<int>(seed % 12) * 4, seed));
+  return all;
+}
+
+TEST(DynamicProgramming, FibonacciMatchesYourCode) {
+  for (int n = 2; n <= 16; ++n) {
+    long long a = 0, b = 0, f = 0, g = 0;
+    FilmFibonacci(n, &a);
+    FilmFibonacciVariants(n, &b);
+    for (int i = 0; i <= 91; ++i) fibv_memo[i] = -1;
+    fibv_fastDoubling(n, &f, &g);
+    EXPECT_EQ(a, fibonacci(n));
+    EXPECT_EQ(b, fibv_topDown(n));
+    EXPECT_EQ(b, fibv_spaceOptimized(n));
+    EXPECT_EQ(b, f);
+  }
+}
+
+TEST(DynamicProgramming, CoinChangeMatchesYourCode) {
+  int impossible = 0;
+  for (const auto& input : Inputs()) {
+    Coins p = MakeCoins(input);
+    long long a = 0, b = 0;
+    FilmCoinChange(p, &a);
+    FilmCoinChangeVariants(p, &b);
+    const int n = static_cast<int>(p.coins.size());
+    EXPECT_EQ(a, coin_coinChange(p.coins.data(), n, p.amount));
+    for (int i = 0; i <= 1000; ++i) coinv_memo[i] = -2;
+    EXPECT_EQ(b, coinv_topDown(p.coins.data(), n, p.amount));
+    EXPECT_EQ(b, coinv_bfs(p.coins.data(), n, p.amount));
+    impossible += a < 0;
+  }
+  EXPECT_GT(impossible, 0);  // some amounts cannot be made
+}
+
+TEST(DynamicProgramming, KnapsackMatchesYourCode) {
+  for (const auto& input : Inputs()) {
+    Knapsack p = MakeKnapsack(input);
+    long long a = 0, b = 0;
+    FilmKnapsack(p, &a);
+    FilmKnapsackVariants(p, &b);
+    const int n = static_cast<int>(p.weights.size());
+    EXPECT_EQ(a, knap_knapsack01(p.weights.data(), p.values.data(), n, p.capacity));
+    std::memset(knapv_memo, -1, sizeof knapv_memo);
+    EXPECT_EQ(b, knapv_topDown(p.weights.data(), p.values.data(), n, 0, p.capacity));
+    EXPECT_EQ(b, knapv_spaceOptimized(p.weights.data(), p.values.data(), n, p.capacity));
+  }
+}
+
+TEST(DynamicProgramming, SubsetSumMatchesYourCode) {
+  int yes = 0;
+  for (const auto& input : Inputs()) {
+    Subset p = MakeSubset(input);
+    long long a = 0, b = 0;
+    FilmSubsetSum(p, &a);
+    FilmSubsetSumVariants(p, &b);
+    const int n = static_cast<int>(p.set.size());
+    EXPECT_EQ(a, subsetSum(p.set.data(), n, p.sum));
+    std::memset(subv_memo, -1, sizeof subv_memo);
+    EXPECT_EQ(b, subv_topDown(p.set.data(), n, 0, p.sum));
+    EXPECT_EQ(b, subv_spaceOptimized(p.set.data(), n, p.sum));
+    yes += a == 1;
+  }
+  EXPECT_GT(yes, 0);
+  EXPECT_LT(yes, 60);  // both answers come up
+}
+
+TEST(DynamicProgramming, EditDistanceAndLcsMatchYourCode) {
+  for (const auto& input : Inputs()) {
+    for (Words p : {MakeWords(input), MakeLetters(input)}) {
+      long long a = 0, b = 0, c = 0, d = 0;
+      FilmLevenshtein(p, &a);
+      FilmLevenshteinVariants(p, &b);
+      FilmLcs(p, &c);
+      FilmLcsVariants(p, &d);
+      EXPECT_EQ(a, lev_levenshtein(p.a.data(), p.b.data())) << p.a << " " << p.b;
+      std::memset(levv_memo, -1, sizeof levv_memo);
+      EXPECT_EQ(b, levv_topDown(p.a.c_str(), p.b.c_str(), 0, 0));
+      EXPECT_EQ(b, levv_twoRow(p.a.c_str(), p.b.c_str()));
+      EXPECT_EQ(c, lcs_lcs(p.a.data(), p.b.data())) << p.a << " " << p.b;
+      std::memset(lcsv_memo, -1, sizeof lcsv_memo);
+      EXPECT_EQ(d, lcsv_topDown(p.a.c_str(), p.b.c_str(), 0, 0));
+      EXPECT_EQ(d, lcsv_twoRow(p.a.c_str(), p.b.c_str()));
+    }
+  }
+}
+
+TEST(DynamicProgramming, LisMatchesYourCode) {
+  for (const auto& input : Inputs()) {
+    std::vector<int> arr = MakeSequence(input);
+    long long a = 0, b = 0;
+    FilmLis(arr, &a);
+    FilmLisVariants(arr, &b);
+    const int n = static_cast<int>(arr.size());
+    EXPECT_EQ(a, longestIncreasingSubsequence(arr.data(), n));
+    EXPECT_EQ(b, lisv_topDown(arr.data(), n));
+    EXPECT_EQ(b, lisv_patience(arr.data(), n));
+  }
+}
+
+TEST(DynamicProgramming, MatrixChainMatchesYourCode) {
+  for (const auto& input : Inputs()) {
+    std::vector<int> dims = MakeDims(input);
+    long long a = 0, b = 0;
+    FilmMatrixChain(dims, &a);
+    FilmMatrixChainVariants(dims, &b);
+    const int n = static_cast<int>(dims.size());
+    EXPECT_EQ(a, matrixChainMultiplication(dims.data(), n));
+    std::memset(mcmv_memo, -1, sizeof mcmv_memo);
+    EXPECT_EQ(b, mcmv_topDown(dims.data(), 1, n - 1));
+  }
+}
+
+TEST(DynamicProgramming, BellmanFordEndsWithTheDistancesYourCodePrints) {
+  int cycles = 0;
+  for (const auto& input : Inputs()) {
+    const Net net = MakeShortestPaths(input, 4, 7, true);
+    std::vector<int> dist;
+    FilmBellmanFord(net, &dist);
+    std::vector<BellmanEdge> edges;
+    for (const auto& arc : net.arcs) edges.push_back({arc.from, arc.to, arc.weight});
+    const std::string out = Captured([&] { bellmanFord(edges.data(), net.n, static_cast<int>(edges.size()), 0); });
+    if (out.find("negative weight cycle") != std::string::npos) {
+      EXPECT_TRUE(dist.empty());
+      ++cycles;
+      continue;
+    }
+    std::vector<int> printed;
+    static const std::regex line("Vertex \\d+: (-?\\d+)");
+    for (auto it = std::sregex_iterator(out.begin(), out.end(), line); it != std::sregex_iterator(); ++it) {
+      const long long v = std::stoll((*it)[1]);
+      printed.push_back(v == INT_MAX ? kInfinity : static_cast<int>(v));
+    }
+    EXPECT_EQ(dist, printed) << out;
+  }
+  EXPECT_GT(cycles, 0);  // some graphs have a negative cycle to find
+}
+
+TEST(DynamicProgramming, FloydWarshallEndsWithTheMatrixYourCodePrints) {
+  for (const auto& input : Inputs()) {
+    const Net net = MakeShortestPaths(input, 4, 4, false);  // your file is fixed at V = 4
+    std::vector<int> dist;
+    FilmFloydWarshall(net, &dist);
+    int graph[4][4];
+    for (int i = 0; i < 4; ++i)
+      for (int j = 0; j < 4; ++j) graph[i][j] = i == j ? 0 : 99999;
+    for (const auto& arc : net.arcs) graph[arc.from][arc.to] = arc.weight;
+    std::istringstream out(Captured([&] { fw_floydWarshall(graph); }));
+    std::vector<int> printed;
+    for (std::string word; out >> word;) printed.push_back(word == "INF" ? kInfinity : std::stoi(word));
+    EXPECT_EQ(dist, printed);
+  }
+}
+
+TEST(DynamicProgramming, TheTableShowsWhichCellsACellIsMadeFrom) {
+  Player p;
+  p.Load(FilmLcs({"AB", "B"}));
+  p.ToEnd();
+  EXPECT_EQ(p.Picture()->caption, "Done: the longest common subsequence has 1.");
+  p.Back();
+  EXPECT_EQ(p.Picture()->caption, "B = B: the diagonal + 1 = 1.");
+  const auto& grid = std::get<GridPanel>(p.Picture()->panels[0]);
+  EXPECT_EQ(grid.cells[2][1].tone, Tone::Change);  // the cell being made
+  EXPECT_EQ(grid.cells[1][0].tone, Tone::Look);    // the diagonal it comes from
+}
+
+}  // namespace
+}  // namespace algoviz

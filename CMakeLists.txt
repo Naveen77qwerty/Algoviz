@@ -27,7 +27,11 @@ add_library(algoviz_lib
   src/core/catalog.cpp
   src/core/input.cpp
   src/core/player.cpp
+  src/recorders/dp/dp_graphs.cpp
+  src/recorders/dp/dp_tables.cpp
+  src/recorders/dp/dp_variants.cpp
   src/recorders/film.cpp
+  src/recorders/graphs/net.cpp
   src/recorders/searching/matrix_search.cpp
   src/recorders/searching/searches.cpp
   src/recorders/sorting/bubble.cpp

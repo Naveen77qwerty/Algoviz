@@ -409,9 +409,10 @@ Element SceneView(const Scene& scene, int width, int height) {
   constexpr int kGraphWidth = 46;   // the most a graph is given across
   constexpr int kGraphHeight = 13;  // and down
   constexpr int kGraphLeast = 28;   // across, to sit beside other panels
+  constexpr int kGraphRoomy = 34;   // across, to sit beside panels of only a line or two
   const std::size_t count = scene.panels.size();
   std::vector<std::optional<Canvas>> drawn(count);
-  int across = 0, down = 0, graphs = 0;
+  int across = 0, down = 0, graphs = 0, tallest = 0;
   for (std::size_t k = 0; k < count; ++k) {
     if (std::holds_alternative<GraphPanel>(scene.panels[k])) {
       ++graphs;
@@ -420,9 +421,13 @@ Element SceneView(const Scene& scene, int width, int height) {
     drawn[k] = Draw(scene.panels[k], width, height);
     across += drawn[k]->Width();
     down += drawn[k]->Height();
+    tallest = std::max(tallest, drawn[k]->Height());
   }
   const int gaps = count > 1 ? static_cast<int>(count) - 1 : 0;
-  const bool side = across + kGap * gaps + kGraphLeast * graphs <= width;
+  // A graph goes beside a matrix, but above a row or two, where it can be wider.
+  const int room = graphs ? (width - across - kGap * gaps) / graphs : 0;
+  const bool side = across + kGap * gaps + kGraphLeast * graphs <= width &&
+                    (!graphs || tallest > 4 || room >= kGraphRoomy);
   for (std::size_t k = 0; k < count; ++k) {
     if (drawn[k]) continue;
     const int w = side ? std::min(kGraphWidth, (width - across - kGap * gaps) / graphs) : std::min(width, kGraphWidth);
