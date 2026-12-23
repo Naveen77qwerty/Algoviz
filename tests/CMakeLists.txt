@@ -185,12 +185,20 @@ add_renamed(prim_c ${y}/Prim.c prim prim addEdge createGraph display)
 add_renamed(kruskal_c ${y}/Kruskal.c krus find unionSets compareEdges kruskal addEdge createGraph display)
 add_renamed(boruvka_c ${y}/Boruvka.c bor find unionSets boruvka addEdge createGraph display)
 
+# Backtracking.
+set(b C/Algorithms/Backtracking)
+add_renamed(graph_coloring_c ${b}/GraphColoring.c gcol isSafe graphColoring printSolution)
+add_renamed(hamiltonian_c ${b}/HamiltonianCycle.c ham isSafe hamCycle printSolution)
+add_renamed(nqueens_c ${b}/NQueens.c nq isSafe solveNQueens printSolution)
+add_renamed(nqueens_bitmask_c ${b}/NQueensBitmask.c nqb solve)
+add_renamed(sudoku_c ${b}/SudokuSolver.c sud isSafe solveSudoku printGrid)
+
 add_executable(algoviz_tests sort_test.cpp search_test.cpp player_test.cpp screen_test.cpp
                structure_test.cpp scene_test.cpp
                string_test.cpp picture_test.cpp
                matrix_search_test.cpp dp_test.cpp traversal_test.cpp
                representation_test.cpp disjoint_set_test.cpp
-               greedy_test.cpp)
+               greedy_test.cpp backtracking_test.cpp)
 target_link_libraries(algoviz_tests PRIVATE algoviz_lib ${refs} pq_cpp Threads::Threads m
                       GTest::gtest_main)
 target_compile_options(algoviz_tests PRIVATE ${ALGOVIZ_WARNINGS})

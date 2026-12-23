@@ -6,6 +6,7 @@
 #include <tuple>
 #include <map>
 
+#include "recorders/backtracking/backtracking.hpp"
 #include "recorders/dp/dp.hpp"
 #include "recorders/graphs/disjoint_set.hpp"
 #include "recorders/graphs/representations.hpp"
@@ -118,6 +119,11 @@ const std::map<std::string, Animation>& Animations() {
        Picture("O(E) space", "(from, to, weight) triples", RecordWeightedEdgeList)},
       {"data_structures/non-linear/DisjointSet/DisjointSet",
        Picture("O(α(n))", "union by rank, path compression", RecordDisjointSet)},
+      {"Algorithms/Backtracking/GraphColoring", Picture("O(mⱽ)", "first colour no neighbour has", RecordGraphColoring)},
+      {"Algorithms/Backtracking/HamiltonianCycle", Picture("O(V!)", "grow a path, back up at dead ends", RecordHamiltonianCycle)},
+      {"Algorithms/Backtracking/NQueens", Picture("O(n!)", "a queen per row, first safe column", RecordNQueens)},
+      {"Algorithms/Backtracking/NQueensBitmask", Picture("O(n!)", "counts them all with bit masks", RecordNQueensBitmask)},
+      {"Algorithms/Backtracking/SudokuSolver", Picture("O(9ᵏ), k blanks", "first digit that fits", RecordSudoku)},
       {"Algorithms/Greedy/ActivitySelection",
        Picture("O(n log n)", "earliest finish first", RecordActivitySelection)},
       {"Algorithms/Greedy/CoinChange", Picture("O(n log n + coins)", "biggest coin that fits", RecordGreedyCoinChange)},
