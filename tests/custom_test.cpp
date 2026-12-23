@@ -9,6 +9,7 @@
 #include <ftxui/screen/screen.hpp>
 
 #include "custom/form.hpp"
+#include "custom/registry.hpp"
 #include "fits.hpp"
 #include "ui/canvas.hpp"
 #include "ui/editor.hpp"
@@ -285,6 +286,54 @@ TEST(Custom, AnythingTypedRunsOrIsRefusedWithAReason) {
     for (const char* text : {"", "\n\n", "# only a comment", ":", "::::", "x:", "-", "\x7f"})
       ExpectSound(entry, text, entry.custom->run(text));
   }
+}
+
+std::string TryPath(const char* path, const std::string& text, bool* ran = nullptr) {
+  const Custom* custom = CustomFor(path);
+  EXPECT_NE(custom, nullptr) << path;
+  if (!custom) return "";
+  const Outcome o = custom->run(text);
+  if (ran) *ran = o.trace.has_value();
+  return Lessons(o.refused) + Lessons(o.notes);
+}
+
+TEST(Graphs, AnEdgeTypedWrongSaysHowToWriteIt) {
+  const char* bfs = "Algorithms/Traversal/BFS";
+  const char* kahn = "Algorithms/Traversal/TopologicalSort";
+  EXPECT_TRUE(Has(TryPath(bfs, "nodes: 3\nedges: 0 - 1\nstart: 0"),
+                  "`0 - 1`: write an edge with no spaces in it, as 0-1."));
+  EXPECT_TRUE(Has(TryPath(bfs, "nodes: 3\nedges: 0 1 1 2\nstart: 0"),
+                  "`0 1`: join the two nodes of an edge with a dash"));
+  EXPECT_TRUE(Has(TryPath(bfs, "nodes: 4\nedges: 0-1-2-3\nstart: 0"),
+                  "is a path, not one edge: write each of its edges, as 0-1 1-2 2-3."));
+  EXPECT_TRUE(Has(TryPath(bfs, "nodes: 3\nedges: 0-1:4\nstart: 0"),
+                  "has a weight, but these edges have none: write 0-1."));
+  EXPECT_TRUE(Has(TryPath(bfs, "nodes: 5\nedges: 0-5\nstart: 0"),
+                  "there is no node 5; with nodes: 5 they are 0 to 4."));
+  EXPECT_TRUE(Has(TryPath(bfs, "nodes: 3\nedges: 0-1 1-0\nstart: 0"), "`1-0` is the edge 0-1 again"));
+  EXPECT_TRUE(Has(TryPath(kahn, "nodes: 3\nedges: 0>1 0>1"), "`0>1` is given twice"));
+  // an edge copied from a program of the other kind is said once, however many there are
+  const std::string arcs = TryPath(bfs, "nodes: 4\nedges: 0>1 1>2 2>3\nstart: 0");
+  EXPECT_TRUE(Has(arcs, "`0>1` and 2 more have a direction, but these edges go both ways: write each with a dash"))
+      << arcs;
+  EXPECT_EQ(std::count(arcs.begin(), arcs.end(), '\n'), 1) << arcs;
+  EXPECT_TRUE(Has(TryPath(kahn, "nodes: 3\nedges: 0-1"),
+                  "`0-1` has no direction, but these arcs go one way: write 0>1"));
+  // a loop says what it would mean to this C file, and that before its direction
+  const std::string loop = TryPath("Algorithms/Traversal/BipartiteCheck", "nodes: 3\nedges: 1>1");
+  EXPECT_TRUE(Has(loop, "no graph with a loop is bipartite")) << loop;
+  EXPECT_FALSE(Has(loop, "direction")) << loop;
+}
+
+TEST(Graphs, ANoteSaysWhatTheCDoesThatYouMightNotExpect) {
+  bool ran = false;
+  const std::string bfs = TryPath("Algorithms/Traversal/BFS", "nodes: 5\nedges: 0-1 0-2 3-4\nstart: 0", &ran);
+  EXPECT_TRUE(ran);
+  EXPECT_TRUE(Has(bfs, "so 0 tries 2 and 1 in that order: the last given first.")) << bfs;
+  EXPECT_TRUE(Has(bfs, "3 and 4 can't be reached from 0")) << bfs;
+  EXPECT_TRUE(Has(TryPath("Algorithms/Traversal/Kosaraju", "nodes: 2\nedges: 0>1 1>0"), "a cycle of two"));
+  EXPECT_TRUE(Has(TryPath("Algorithms/Traversal/TopologicalSortDFS", "nodes: 2\nedges: 0>1 1>0"),
+                  "the C prints an order anyway"));
 }
 
 // ---- on screen ----

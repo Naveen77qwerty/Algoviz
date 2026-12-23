@@ -36,6 +36,7 @@ add_library(algoviz_lib
   src/custom/structures.cpp
   src/custom/trees.cpp
   src/custom/hashing.cpp
+  src/custom/net_text.cpp
   src/custom/traversals.cpp
   src/recorders/backtracking/backtracking.cpp
   src/recorders/branch_bound/branch_bound.cpp
