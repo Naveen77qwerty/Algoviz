@@ -170,8 +170,9 @@ std::optional<std::vector<int>> Form::Ints(const char* key, int lo, int hi, cons
     return std::nullopt;
   }
   if (count < fewest || count > most) {
-    const std::string limit = count < fewest ? "at least " + std::to_string(fewest) : "at most " + std::to_string(most);
-    Refuse(f->line, std::to_string(count) + (count == 1 ? " value" : " values") + " given, " + limit + " needed: " +
+    const std::string limit = count < fewest ? "at least " + std::to_string(fewest) + " needed"
+                                             : "at most " + std::to_string(most) + " allowed";
+    Refuse(f->line, std::to_string(count) + (count == 1 ? " value" : " values") + " given, " + limit + ": " +
                         why_count + ".");
     return std::nullopt;
   }

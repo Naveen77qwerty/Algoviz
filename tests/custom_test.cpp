@@ -81,7 +81,7 @@ TEST(Form, SaysWhichLineIsWrongAndWhy) {
   EXPECT_EQ(refused("values: 5\n -3"), (std::vector<Lesson>{{2, "-3 is not between 0 and 99: bars are drawn 0 to 99 tall."}}));
   EXPECT_EQ(refused("values: 99999999999"),
             (std::vector<Lesson>{{1, "99999999999 is not between 0 and 99: bars are drawn 0 to 99 tall."}}));
-  EXPECT_EQ(refused("values: 1 2 3 4 5"), (std::vector<Lesson>{{1, "5 values given, at most 4 needed: 4 fit."}}));
+  EXPECT_EQ(refused("values: 1 2 3 4 5"), (std::vector<Lesson>{{1, "5 values given, at most 4 allowed: 4 fit."}}));
   EXPECT_EQ(refused("values:"), (std::vector<Lesson>{{1, "`values` is empty: give at least 1 value."}}));
   EXPECT_EQ(refused(""), (std::vector<Lesson>{{0, "Add a line `values: ...` with the numbers to sort."}}));
   EXPECT_EQ(refused("5 3 8"), (std::vector<Lesson>{{1, "`5 3 8` has no name in front. Start the line with one, "
