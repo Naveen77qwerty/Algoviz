@@ -5,8 +5,7 @@
 A terminal app that visualizes my DSA code, step by step.
 
 It lists all 113 programs from my [DSA-C-family](https://github.com/Naveen77qwerty/DSA-C-family)
-repo, shows their C and C++ source, and animates the sorts, searches, stacks, queues and
-priority queues.
+repo, shows their C and C++ source, and animates every one of them.
 
 ## Features
 
@@ -23,13 +22,28 @@ priority queues.
   as nodes with their ends named, the heap and array queues as bars with free slots left blank, and
   the BST as a tree lying on its side (it uses the first 12 values, one line each). Sorted input
   shows the BST turning into a chain.
+- **Everything else is drawn as pictures**, one per step, with a caption saying what just happened:
+  - **Strings** (3): KMP, Boyer-Moore and Rabin-Karp slide the pattern along the text.
+  - **Matrix searches** (2) walk the grid.
+  - **Dynamic programming** (18) fills in the table cell by cell.
+  - **Traversals** (14): the graph walks, cycle checks, topological sorts, strongly connected
+    components and binary tree walks light each node as it is reached.
+  - **Graphs** (5) and the **disjoint set** (1): one graph kept five ways, and sets being merged.
+  - **Greedy** (10), **backtracking** (5), **branch and bound** (5) and **divide and conquer** (5)
+    show each choice as it is made.
+  - **Linked lists** (6): boxed nodes with their pointers named, plus Floyd's cycle check and the
+    skip list's levels.
+  - **Trees** (12): the plain binary tree, BST, AVL, red-black, B and B+ trees grow as keys go in
+    and change as keys come out, and the balanced ones rebalance. The Fenwick and segment trees
+    answer range queries, and the Patricia tree and rope hold text. The Merkle tree proves a
+    block, and the BSP tree sorts walls on a map, then paints them back to front from two places.
+  - **Hashing** (1): the Bloom filter's bit array, with a false positive when one happens.
 - **Step controls:** play, pause, step forward and back, and change the speed.
-- **Inputs:** random, reversed, nearly sorted or few unique values, 4 to 48 of them.
+- **Inputs:** random, reversed, nearly sorted or few unique values, 4 to 48 of them. The picture
+  programs make their problem (a graph, a board, a set of keys) from the input.
 - **Source view** for every program, in both C and C++.
 - **Find** by name or category.
 - Keyboard and mouse.
-
-The other 86 programs are source only for now.
 
 ## Build and run
 
@@ -49,7 +63,6 @@ folder, so rebuild if you move the folder.
 
 The app opens on a screen listing the keys. `enter` opens the library at the side, and `enter`
 again opens the highlighted program. In the list, the highlighted program has a filled circle.
-A green circle means it has an animation and a grey one means source only.
 
 | Key | Action |
 | --- | --- |
@@ -64,7 +77,7 @@ A green circle means it has an animation and a grey one means source only.
 | `Home` `End` | jump to the start or end |
 | `r` / `R` | new input / restart |
 | `+` `-` | faster or slower |
-| `[` `]` | fewer or more bars |
+| `[` `]` | a smaller or bigger input |
 | `i` | change the input type |
 | `?` | show the keys |
 | `esc` | go back |
@@ -85,6 +98,10 @@ own C and C++ implementations on 1,000 random inputs. Each stack, queue and prio
 checked against them after every action of random scripts, down to the shape of the BST. Four of
 my C++ files (Stack, Queue, Circular Queue and Deque) are empty, so those four are only checked
 against the C.
+
+Each program drawn as pictures is linked with my C file and run on 40 to 80 problems. The tests
+compare what both print or return: tables, paths, tree shapes, draw orders and bit arrays. Every
+caption must also fit at 80x24.
 
 ## Layout
 
