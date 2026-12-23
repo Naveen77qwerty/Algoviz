@@ -11,6 +11,7 @@ const Custom* CustomFor(const std::string& path) {
     AddLists(made);
     AddTrees(made);
     AddHashing(made);
+    AddTraversals(made);
     return made;
   }();
   const auto found = all.find(path);
