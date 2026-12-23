@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <random>
 #include <regex>
 #include <string>
 #include <vector>
@@ -72,19 +74,67 @@ std::vector<int> Numbers(const std::string& text) {
   return out;
 }
 
+std::vector<int> TheirsBst(const TreeScript& script) {
+  BNode* root = nullptr;
+  for (int key : script.keys) root = bst_insert(root, key);
+  std::vector<int> found;
+  for (int key : script.searched) found.push_back(bst_search(root, key));
+  for (int key : script.removed) root = bst_delete(root, key);
+  std::vector<int> theirs = Numbers(Captured([&] { bst_preOrder(root); }));
+  theirs.insert(theirs.end(), found.begin(), found.end());
+  int low = 0, high = 0;
+  Captured([&] { low = bst_findMin(root), high = bst_findMax(root); });  // "Tree is empty" if it is
+  theirs.insert(theirs.end(), {low, high, bst_height(root)});
+  bst_freeTree(root);
+  return theirs;
+}
+
+std::vector<int> TheirsAvl(const TreeScript& script) {
+  ANode* root = nullptr;
+  for (int key : script.keys) root = avl_insert(root, key);
+  for (int key : script.removed) root = avl_deleteNode(root, key);
+  std::vector<int> theirs = Numbers(Captured([&] { avl_preorder(root); }));
+  avl_freeTree(root);
+  return theirs;
+}
+
+std::string TheirsRedBlack(const TreeScript& script) {
+  CRbTree* tree = rb_createTree();
+  for (int key : script.keys) rb_insert(tree, key);
+  const std::string theirs = Captured([&] {
+    for (int key : script.removed) rb_deleteKey(tree, key);
+    rb_inorder(tree, tree->root);
+  });
+  rb_freeTree(tree);
+  return theirs;
+}
+
+// Your own input can insert a key twice, delete one that is not there, or empty the tree, and the
+// animations must still end as your C does. Keys come from a small range so that all of it happens.
+TEST(SearchTrees, TheyMatchYourCodeOnAnyScript) {
+  std::mt19937 rng(11);
+  for (int k = 0; k < 300; ++k) {
+    TreeScript script;
+    for (std::size_t n = rng() % 14; n > 0; --n) script.keys.push_back(static_cast<int>(rng() % 16));
+    for (std::size_t n = rng() % 4; n > 0; --n) script.searched.push_back(static_cast<int>(rng() % 16));
+    for (std::size_t n = rng() % 14; n > 0; --n) script.removed.push_back(static_cast<int>(rng() % 16));
+    std::vector<int> bst, avl;
+    std::string red_black;
+    FilmBst(script, &bst);
+    FilmAvl(script, &avl);
+    FilmRedBlack(script, &red_black);
+    ASSERT_EQ(bst, TheirsBst(script)) << "script " << k;
+    ASSERT_EQ(avl, TheirsAvl(script)) << "script " << k;
+    ASSERT_EQ(red_black, TheirsRedBlack(script)) << "script " << k;
+  }
+}
+
 TEST(SearchTrees, BstMatchesYourCode) {
   for (const auto& input : Inputs()) {
     const TreeScript script = MakeTreeScript(input);
     std::vector<int> ours;
     FilmBst(script, &ours);
-    BNode* root = nullptr;
-    for (int key : script.keys) root = bst_insert(root, key);
-    const int present = bst_search(root, script.present), absent = bst_search(root, script.absent);
-    for (int key : script.removed) root = bst_delete(root, key);
-    std::vector<int> theirs = Numbers(Captured([&] { bst_preOrder(root); }));
-    theirs.insert(theirs.end(), {present, absent, bst_findMin(root), bst_findMax(root), bst_height(root)});
-    bst_freeTree(root);
-    EXPECT_EQ(ours, theirs);
+    EXPECT_EQ(ours, TheirsBst(script));
   }
 }
 
@@ -94,11 +144,7 @@ TEST(SearchTrees, AvlMatchesYourCode) {
     const TreeScript script = MakeTreeScript(input);
     std::vector<int> ours;
     const Trace trace = FilmAvl(script, &ours);
-    ANode* root = nullptr;
-    for (int key : script.keys) root = avl_insert(root, key);
-    for (int key : script.removed) root = avl_deleteNode(root, key);
-    EXPECT_EQ(ours, Numbers(Captured([&] { avl_preorder(root); })));
-    avl_freeTree(root);
+    EXPECT_EQ(ours, TheirsAvl(script));
     rotated += trace.scenes.back().tally.find("rotations") != std::string::npos;
   }
   EXPECT_EQ(rotated, 60);  // the three rising keys at the start always need one
@@ -109,15 +155,23 @@ TEST(SearchTrees, RedBlackMatchesYourCode) {
     const TreeScript script = MakeTreeScript(input);
     std::string ours;
     FilmRedBlack(script, &ours);
-    CRbTree* tree = rb_createTree();
-    for (int key : script.keys) rb_insert(tree, key);
-    const std::string theirs = Captured([&] {
-      for (int key : script.removed) rb_deleteKey(tree, key);
-      rb_inorder(tree, tree->root);
-    });
-    rb_freeTree(tree);
-    EXPECT_EQ(ours, theirs);
+    EXPECT_EQ(ours, TheirsRedBlack(script));
   }
+}
+
+std::vector<int> TheirsPlain(const PlainTree& tree) {
+  std::vector<int> array = tree.preorder;
+  int idx = -1;
+  BNode* root = pt_buildTree(array.data(), static_cast<int>(array.size()), &idx);
+  std::vector<int> theirs = Numbers(Captured([&] { pt_preOrder(root); }));
+  const BNode* ancestor = pt_findCommonAncestor(root, tree.a, tree.b);
+  theirs.push_back(ancestor ? ancestor->data : -1);
+  theirs.push_back(pt_checkCompleteTree(root));
+  Captured([&] { root = pt_deleteNode(root, tree.removed); });  // "Value not found in tree"
+  for (int v : Numbers(Captured([&] { pt_preOrder(root); }))) theirs.push_back(v);
+  theirs.push_back(pt_height(root));
+  pt_freeTree(root);
+  return theirs;
 }
 
 TEST(SearchTrees, BinaryTreeMatchesYourCode) {
@@ -126,21 +180,32 @@ TEST(SearchTrees, BinaryTreeMatchesYourCode) {
     const PlainTree tree = MakePlainTree(input);
     std::vector<int> ours;
     FilmPlainTree(tree, &ours);
-    std::vector<int> array = tree.preorder;
-    int idx = -1;
-    BNode* root = pt_buildTree(array.data(), static_cast<int>(array.size()), &idx);
-    std::vector<int> theirs = Numbers(Captured([&] { pt_preOrder(root); }));
-    theirs.push_back(pt_findCommonAncestor(root, tree.a, tree.b)->data);
-    theirs.push_back(pt_checkCompleteTree(root));
-    complete += theirs.back();
-    root = pt_deleteNode(root, tree.removed);
-    for (int v : Numbers(Captured([&] { pt_preOrder(root); }))) theirs.push_back(v);
-    theirs.push_back(pt_height(root));
-    pt_freeTree(root);
+    const std::vector<int> theirs = TheirsPlain(tree);
     EXPECT_EQ(ours, theirs);
+    // after the preorder (every node, since a made-up array is read to the end) and the ancestor
+    const auto nodes = std::count_if(tree.preorder.begin(), tree.preorder.end(), [](int v) { return v != -1; });
+    complete += theirs[static_cast<std::size_t>(nodes) + 1];
   }
   EXPECT_GT(complete, 0);  // both answers turn up
   EXPECT_LT(complete, 60);
+}
+
+// Any array buildTree can be handed: one that runs out early, one with numbers left over, one that
+// starts with -1; values repeat, and the two for the common ancestor or the one deleted may not
+// be there.
+TEST(SearchTrees, BinaryTreeMatchesYourCodeOnAnyArray) {
+  std::mt19937 rng(13);
+  for (int k = 0; k < 400; ++k) {
+    PlainTree tree;
+    for (std::size_t n = rng() % 20; n > 0; --n)
+      tree.preorder.push_back(rng() % 5 < 2 ? -1 : static_cast<int>(rng() % 10));
+    tree.a = static_cast<int>(rng() % 12);
+    tree.b = static_cast<int>(rng() % 12);
+    tree.removed = static_cast<int>(rng() % 12);
+    std::vector<int> ours;
+    FilmPlainTree(tree, &ours);
+    ASSERT_EQ(ours, TheirsPlain(tree)) << "array " << k;
+  }
 }
 
 }  // namespace

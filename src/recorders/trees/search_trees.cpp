@@ -69,7 +69,7 @@ TreeScript MakeTreeScript(const std::vector<int>& input) {
   auto rng = Seeded(input);
   TreeScript script;
   script.keys = Keys(input, static_cast<std::size_t>(Sized(input, 6, 10)) + 1);
-  script.absent = script.keys.back();  // one more than needed, so it is never inserted
+  const int absent = script.keys.back();  // one more than needed, so it is never inserted
   script.keys.pop_back();
   // three rising keys first, so the balanced trees have to rotate early on
   std::sort(script.keys.begin(), script.keys.begin() + 3);
@@ -80,7 +80,7 @@ TreeScript MakeTreeScript(const std::vector<int>& input) {
     if (LastLevel(kept) > 8) kept.pop_back();
   }
   script.keys = kept;
-  script.present = script.keys[rng() % script.keys.size()];
+  script.searched = {script.keys[rng() % script.keys.size()], absent};
   script.removed = {script.keys[0], script.keys[rng() % (script.keys.size() - 1) + 1]};
   return script;
 }
@@ -105,9 +105,15 @@ Trace FilmBst(const TreeScript& script, std::vector<int>* out) {
     const std::string call = "insert(" + S(key) + ")";
     int parent = -1;
     bool is_left = false;
-    for (int at = t.root; at >= 0; at = is_left ? t.L(at) : t.R(at)) {
+    int at = t.root;
+    for (; at >= 0 && t.V(at) != key; at = is_left ? t.L(at) : t.R(at)) {
       is_left = step(call, at, key);
       parent = at;
+    }
+    if (at >= 0) {  // the C has no place for an equal key, so it drops it
+      tones[at] = Tone::Done;
+      picture(call + ": already in the tree, so dropped.");
+      continue;
     }
     const int node = t.Add(key);
     t.Slot(parent, is_left) = node;
@@ -116,7 +122,7 @@ Trace FilmBst(const TreeScript& script, std::vector<int>* out) {
                        : call + ": it hangs " + Side(is_left) + " of " + S(t.V(parent)) + ".");
   }
   std::vector<int> found;
-  for (int key : {script.present, script.absent}) {
+  for (int key : script.searched) {
     const std::string call = "search(" + S(key) + ")";
     int at = t.root, last = -1;
     while (at >= 0 && t.V(at) != key) {
@@ -127,6 +133,8 @@ Trace FilmBst(const TreeScript& script, std::vector<int>* out) {
     if (at >= 0) {
       tones[at] = Tone::Done;
       picture(call + ": found it.");
+    } else if (last < 0) {
+      picture(call + ": the tree is empty.");
     } else {
       tones[last] = Tone::Look;
       picture(call + ": no child there; not in the tree.");
@@ -137,7 +145,10 @@ Trace FilmBst(const TreeScript& script, std::vector<int>* out) {
   const std::function<void(int, bool, int)> remove = [&](int parent, bool is_left, int key) {
     const int node = t.Slot(parent, is_left);
     const std::string call = "delete(" + S(key) + ")";
-    if (node < 0) return;
+    if (node < 0) {
+      picture(call + (parent < 0 ? ": the tree is empty." : ": not in the tree; nothing changes."));
+      return;
+    }
     if (key != t.V(node)) {
       remove(node, step(call, node, key), key);
       return;
@@ -163,13 +174,18 @@ Trace FilmBst(const TreeScript& script, std::vector<int>* out) {
   for (int key : script.removed) remove(-1, false, key);
   std::vector<int> result;
   t.Preorder(t.root, result);
-  int low = t.root, high = t.root;
-  while (t.L(low) >= 0) low = t.L(low);
-  while (t.R(high) >= 0) high = t.R(high);
   result.insert(result.end(), found.begin(), found.end());
-  result.insert(result.end(), {t.V(low), t.V(high), t.Height(t.root)});
-  tones[low] = tones[high] = Tone::Done;
-  picture("Done: height " + S(t.Height(t.root)) + "; smallest " + S(t.V(low)) + ", largest " + S(t.V(high)) + ".");
+  if (t.root < 0) {  // findMin and findMax print "Tree is empty" and return -1
+    result.insert(result.end(), {-1, -1, 0});
+    picture("Done: the tree is empty.");
+  } else {
+    int low = t.root, high = t.root;
+    while (t.L(low) >= 0) low = t.L(low);
+    while (t.R(high) >= 0) high = t.R(high);
+    result.insert(result.end(), {t.V(low), t.V(high), t.Height(t.root)});
+    tones[low] = tones[high] = Tone::Done;
+    picture("Done: height " + S(t.Height(t.root)) + "; smallest " + S(t.V(low)) + ", largest " + S(t.V(high)) + ".");
+  }
   if (out) *out = result;
   return film.Take();
 }
@@ -236,15 +252,24 @@ Trace FilmAvl(const TreeScript& script, std::vector<int>* out) {
               (parent < 0 ? "the first key is the root." : "a leaf under " + S(t.V(parent)) + "."));
       return;
     }
+    if (key == t.V(node)) {  // a duplicate: returned as it is, nothing to rebalance
+      tones[node] = Tone::Done;
+      picture("insert(" + S(key) + "): already in the tree, so dropped.");
+      return;
+    }
     path.push_back(node);
     ++film.Count("compares");
     insert(node, key < t.V(node), key);
     rebalance(parent, is_left);
   };
+  bool missing = false;  // the key deleted was not there
   const std::function<void(int, bool, int)> remove = [&](int parent, bool is_left, int key) {
     const int node = t.Slot(parent, is_left);
     const std::string call = "deleteNode(" + S(key) + ")";
-    if (node < 0) return;
+    if (node < 0) {
+      missing = true;
+      return;
+    }
     if (key != t.V(node)) {
       path.push_back(node);
       ++film.Count("compares");
@@ -268,13 +293,15 @@ Trace FilmAvl(const TreeScript& script, std::vector<int>* out) {
   picture("An empty AVL tree.");
   for (int key : script.keys) insert(-1, false, key);
   for (int key : script.removed) {
+    missing = false;
     remove(-1, false, key);
-    picture("deleteNode(" + S(key) + "): done, and every ancestor checked.");
+    picture("deleteNode(" + S(key) + (missing ? "): not in the tree; no change." : "): done, and every ancestor checked."));
   }
   std::vector<int> result;
   t.Preorder(t.root, result);
-  picture("Done: " + S(static_cast<int>(script.keys.size() - script.removed.size())) + " keys, height " +
-          S(h(t.root)) + ".");
+  const int count = static_cast<int>(result.size());
+  picture(count ? "Done: " + S(count) + (count == 1 ? " key, height " : " keys, height ") + S(h(t.root)) + "."
+                : "Done: the tree is empty.");
   if (out) *out = result;
   return film.Take();
 }
@@ -334,13 +361,19 @@ Trace FilmRedBlack(const TreeScript& script, std::string* printed) {
   std::map<int, Tone> tones;
   const auto picture = [&](const std::string& caption) { film.Shot({t.Draw(tones)}, caption); };
   const auto name = [&](int k) { return S(t.V(k)); };
+  std::string printed_lines;  // what deleteKey prints for a key that is not there
   picture("Red nodes are drawn red, black ones plain.");
   for (int key : script.keys) {
     const std::string call = "insert(" + S(key) + ")";
-    int y = 0;
-    for (int x = t.root; x != 0; x = key < t.V(x) ? t.L(x) : t.R(x)) {
+    int y = 0, x = t.root;
+    for (; x != 0 && t.V(x) != key; x = key < t.V(x) ? t.L(x) : t.R(x)) {
       y = x;
       ++film.Count("compares");
+    }
+    if (x != 0) {  // the C frees the new node and returns
+      tones[x] = Tone::Done;
+      picture(call + ": already in the tree, so dropped.");
+      continue;
     }
     const int z = static_cast<int>(t.value.size());
     t.value.push_back(key);
@@ -394,7 +427,11 @@ Trace FilmRedBlack(const TreeScript& script, std::string* printed) {
       z = key < t.V(z) ? t.L(z) : t.R(z);
       ++film.Count("compares");
     }
-    if (z == 0) continue;  // the script only deletes keys it inserted
+    if (z == 0) {
+      printed_lines += "Key " + S(key) + " not found\n";
+      picture(call + ": not found; nothing changes.");
+      continue;
+    }
     int y = z, x = 0;
     bool removed_black = !t.Red(y);
     tones[z] = Tone::Mark;
@@ -480,8 +517,8 @@ Trace FilmRedBlack(const TreeScript& script, std::string* printed) {
   walk(t.root);
   int black_height = 0;
   for (int k = t.root; k != 0; k = t.L(k)) black_height += !t.Red(k);
-  picture("Done: every path down has " + S(black_height) + " black nodes.");
-  if (printed) *printed = inorder;
+  picture(t.root ? "Done: every path down has " + S(black_height) + " black nodes." : "Done: the tree is empty.");
+  if (printed) *printed = printed_lines + inorder;
   return film.Take();
 }
 
@@ -518,6 +555,21 @@ PlainTree MakePlainTree(const std::vector<int>& input) {
   return tree;
 }
 
+namespace {
+// The nodes hanging from the root: nodes cut off by a delete stay in the arrays.
+std::vector<int> Reachable(Bin& t) {
+  std::vector<int> found;
+  const std::function<void(int)> walk = [&](int k) {
+    if (k < 0) return;
+    found.push_back(k);
+    walk(t.L(k));
+    walk(t.R(k));
+  };
+  walk(t.root);
+  return found;
+}
+}  // namespace
+
 Trace FilmPlainTree(const PlainTree& plain, std::vector<int>* out) {
   Film film;
   Bin t;
@@ -547,13 +599,15 @@ Trace FilmPlainTree(const PlainTree& plain, std::vector<int>* out) {
   };
   picture("buildTree reads the array left to right.");
   // buildTree(): each number is a node, then its left subtree, then its right
+  const int n = static_cast<int>(plain.preorder.size());
   const std::function<void(int, bool)> build = [&](int parent, bool is_left) {
     ++idx;
-    const int v = At(plain.preorder, idx);
+    const bool ran_out = idx >= n;  // buildTree checks, and takes it as NULL
+    const int v = ran_out ? -1 : At(plain.preorder, idx);
     const std::string where = parent < 0 ? "the root" : S(t.V(parent)) + "'s " + Side(is_left);
     if (v == -1) {
       if (parent >= 0) tones[parent] = Tone::Look;
-      picture("-1: " + where + " stays empty.");
+      picture(ran_out ? "The array ran out: " + where + " is NULL." : "-1: " + where + " stays empty.");
       return;
     }
     const int node = t.Add(v);
@@ -564,6 +618,8 @@ Trace FilmPlainTree(const PlainTree& plain, std::vector<int>* out) {
     build(node, false);
   };
   build(-1, false);
+  if (idx + 1 < n) picture("The tree is whole: " + S(n - idx - 1) + (n - idx - 1 == 1 ? " number is" : " numbers are") +
+                           " never read.");
   building = false;
   t.Preorder(t.root, result);
   // findCommonAncestor(): the lowest node with a on one side and b on the other, or a or b itself
@@ -575,16 +631,32 @@ Trace FilmPlainTree(const PlainTree& plain, std::vector<int>* out) {
     return l >= 0 ? l : r;
   };
   const int ancestor = common(t.root);
-  for (int k = 0; k < static_cast<int>(t.value.size()); ++k)
+  bool has_a = false, has_b = false;
+  for (int k : Reachable(t)) {
+    has_a = has_a || t.V(k) == plain.a;
+    has_b = has_b || t.V(k) == plain.b;
     if (t.V(k) == plain.a || t.V(k) == plain.b) tones[k] = Tone::Look;
-  tones[ancestor] = Tone::Done;
-  result.push_back(t.V(ancestor));
-  picture("findCommonAncestor(" + S(plain.a) + ", " + S(plain.b) + "): it is " + S(t.V(ancestor)) + ".");
+  }
+  const std::string pair = S(plain.a) + ", " + S(plain.b);
+  if (ancestor < 0) {
+    result.push_back(-1);
+    picture("Ancestor of " + pair + ": neither is here; NULL.");
+  } else {
+    tones[ancestor] = Tone::Done;
+    result.push_back(t.V(ancestor));
+    picture(has_a && has_b ? "findCommonAncestor(" + pair + "): it is " + S(t.V(ancestor)) + "."
+                           : "Ancestor of " + pair + ": only " + S(t.V(ancestor)) + " found; returned.");
+  }
   // checkCompleteTree(): level by level, once a child is missing no more may follow
-  bool gap = false, complete = true;
+  bool gap = false, complete = t.root >= 0;  // the C returns 0 for an empty tree
   levels = true;
-  queue = {t.root};
-  picture("checkCompleteTree: level by level from the root.");
+  queue = {};
+  if (t.root >= 0) {
+    queue = {t.root};
+    picture("checkCompleteTree: level by level from the root.");
+  } else {
+    picture("checkCompleteTree: empty tree, so it returns 0.");
+  }
   std::vector<int> seen;
   while (!queue.empty() && complete) {
     const int n = queue.front();
@@ -620,27 +692,42 @@ Trace FilmPlainTree(const PlainTree& plain, std::vector<int>* out) {
   if (complete) picture("No node came after a gap, so it is complete.");
   // deleteNode(): the last node in level order gives up its value, then goes
   const std::string call = "deleteNode(" + S(plain.removed) + ")";
-  int target = -1, last = -1, parent_of_last = -1;
-  for (std::vector<int> level{t.root}; !level.empty();) {
-    last = level.front();
-    level.erase(level.begin());
-    if (t.V(last) == plain.removed) target = last;
-    for (int child : {t.L(last), t.R(last)}) {
-      if (child < 0) continue;
-      parent_of_last = last;
-      level.push_back(child);
+  if (t.root < 0) {
+    picture(call + ": the tree is empty.");
+  } else if (t.L(t.root) < 0 && t.R(t.root) < 0) {  // a lone root is only freed if it holds the value
+    tones[t.root] = t.V(t.root) == plain.removed ? Tone::Change : Tone::Look;
+    picture(call + (t.V(t.root) == plain.removed ? ": the only node, so it goes." : ": the only node is not it."));
+    if (t.V(t.root) == plain.removed) t.root = -1;
+  } else {
+    int target = -1, last = -1, parent_of_last = -1;
+    for (std::vector<int> level{t.root}; !level.empty();) {
+      last = level.front();
+      level.erase(level.begin());
+      if (t.V(last) == plain.removed) target = last;
+      for (int child : {t.L(last), t.R(last)}) {
+        if (child < 0) continue;
+        parent_of_last = last;
+        level.push_back(child);
+      }
+    }
+    if (target < 0) {
+      picture(call + ": \"Value not found in tree\".");
+    } else {
+      tones[target] = Tone::Mark;
+      tones[last] = Tone::Look;
+      picture(call + ": " + S(t.V(last)) + " is last in level order.");
+      At(t.value, target) = t.V(last);
+      (t.L(parent_of_last) == last ? t.L(parent_of_last) : t.R(parent_of_last)) = -1;
+      tones[target] = Tone::Change;
+      picture(call + ": " + S(t.V(target)) + " moves in; its old node goes.");
     }
   }
-  tones[target] = Tone::Mark;
-  tones[last] = Tone::Look;
-  picture(call + ": " + S(t.V(last)) + " is last in level order.");
-  At(t.value, target) = t.V(last);
-  (t.L(parent_of_last) == last ? t.L(parent_of_last) : t.R(parent_of_last)) = -1;
-  tones[target] = Tone::Change;
-  picture(call + ": " + S(t.V(target)) + " moves in; its old node goes.");
+  const std::size_t before = result.size();
   t.Preorder(t.root, result);
+  const int left = static_cast<int>(result.size() - before);
   result.push_back(t.Height(t.root));
-  picture("Done: " + S(static_cast<int>(plain.preorder.size() / 2) - 1) + " nodes, height " + S(t.Height(t.root)) + ".");
+  picture(left ? "Done: " + S(left) + (left == 1 ? " node, height " : " nodes, height ") + S(t.Height(t.root)) + "."
+               : "Done: the tree is empty.");
   if (out) *out = result;
   return film.Take();
 }

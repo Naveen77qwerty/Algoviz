@@ -8,16 +8,18 @@
 // tree, AVL, red-black, and a binary tree with no order at all.
 namespace algoviz {
 
+// A key inserted twice is dropped, as the C files drop it, and deleting a key that is not there
+// changes nothing.
 struct TreeScript {
-  std::vector<int> keys;     // inserted in this order
-  int present = 0;           // searched for
-  int absent = 0;            // searched for, never there
-  std::vector<int> removed;  // deleted in this order, after the searches
+  std::vector<int> keys;      // inserted in this order
+  std::vector<int> searched;  // looked for (the binary search tree only)
+  std::vector<int> removed;   // deleted in this order, after the searches
 };
+// Distinct keys, then one that is there and one that is not searched for, then two deleted.
 TreeScript MakeTreeScript(const std::vector<int>& input);
 
-// `out` receives the preorder after the script, then search(present), search(absent), the smallest
-// and largest keys, and the height.
+// `out` receives the preorder after the script, then search() of each key searched for, the
+// smallest and largest keys (-1 each for an empty tree), and the height.
 Trace FilmBst(const TreeScript& script, std::vector<int>* out = nullptr);
 // `out` receives the preorder after the script.
 Trace FilmAvl(const TreeScript& script, std::vector<int>* out = nullptr);
