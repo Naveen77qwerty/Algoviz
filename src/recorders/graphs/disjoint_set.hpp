@@ -7,10 +7,11 @@
 namespace algoviz {
 
 struct Unions {
+  enum class Call { Union, Connected, Find };  // unionSets(a, b), connected(a, b), find(a)
   struct Op {
-    bool join = true;  // unionSets, or else connected
+    Call call = Call::Union;
     int a = 0;
-    int b = 0;
+    int b = 0;  // not used by find
   };
   int n = 0;
   std::vector<Op> ops;
@@ -18,7 +19,8 @@ struct Unions {
 
 Unions MakeUnions(const std::vector<int>& input);
 
-// `out` receives what each call returns, then parent[], rank[] and the number of sets at the end.
+// `out` receives what each call returns (find: the root), then parent[], rank[] and the number of sets
+// at the end.
 Trace FilmDisjointSet(const Unions& unions, std::vector<int>* out = nullptr);
 Trace RecordDisjointSet(std::vector<int> input);
 

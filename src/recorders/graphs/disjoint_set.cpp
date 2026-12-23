@@ -20,7 +20,8 @@ Unions MakeUnions(const std::vector<int>& input) {
   const int count = Sized(input, 6, 12);
   for (int k = 0; k < count; ++k) {
     Unions::Op op;
-    op.join = k < 2 || rng() % 4 != 0;  // mostly unions, a connected() now and then
+    // mostly unions, a connected() now and then
+    op.call = k < 2 || rng() % 4 != 0 ? Unions::Call::Union : Unions::Call::Connected;
     op.a = static_cast<int>(rng() % static_cast<unsigned>(unions.n));
     do op.b = static_cast<int>(rng() % static_cast<unsigned>(unions.n));
     while (op.b == op.a);
@@ -48,7 +49,7 @@ Trace FilmDisjointSet(const Unions& unions, std::vector<int>* out) {
     };
     for (const auto& op : unions.ops) {
       int a = root(op.a), b = root(op.b);
-      if (!op.join || a == b) continue;
+      if (op.call != Unions::Call::Union || a == b) continue;
       if (r[static_cast<std::size_t>(a)] < r[static_cast<std::size_t>(b)]) std::swap(a, b);
       up[static_cast<std::size_t>(b)] = a;
       if (r[static_cast<std::size_t>(a)] == r[static_cast<std::size_t>(b)]) levels = std::max(levels, ++r[static_cast<std::size_t>(a)]);
@@ -141,10 +142,18 @@ Trace FilmDisjointSet(const Unions& unions, std::vector<int>* out) {
 
   picture("Each of the " + S(n) + " starts as a set of its own.");
   for (const auto& op : unions.ops) {
-    const std::string call = (op.join ? "union(" : "connected(") + S(op.a) + ", " + S(op.b) + ")";
+    if (op.call == Unions::Call::Find) {
+      const int root = find(op.a);
+      path.clear();
+      results.push_back(root);
+      picture("find(" + S(op.a) + ") returns " + S(root) + ", the root of its set.");
+      continue;
+    }
+    const bool join = op.call == Unions::Call::Union;
+    const std::string call = (join ? "union(" : "connected(") + S(op.a) + ", " + S(op.b) + ")";
     const int ra = find(op.a), rb = find(op.b);
     path.clear();
-    if (!op.join) {
+    if (!join) {
       results.push_back(ra == rb);
       picture(call + ": " + (ra == rb ? "same root, yes." : "roots " + S(ra) + " and " + S(rb) + ", no."));
       continue;
