@@ -164,6 +164,11 @@ std::optional<std::vector<int>> Form::Ints(const char* key, int lo, int hi, cons
   const Field* f = Need(key);
   if (!f) return std::nullopt;
   const int count = static_cast<int>(f->tokens.size());
+  if (count == 0 && fewest > 0) {  // why_count explains the most, which says nothing about none
+    Refuse(f->line, "`" + std::string(key) + "` is empty: give at least " + std::to_string(fewest) +
+                        (fewest == 1 ? " value." : " values."));
+    return std::nullopt;
+  }
   if (count < fewest || count > most) {
     const std::string limit = count < fewest ? "at least " + std::to_string(fewest) : "at most " + std::to_string(most);
     Refuse(f->line, std::to_string(count) + (count == 1 ? " value" : " values") + " given, " + limit + " needed: " +
