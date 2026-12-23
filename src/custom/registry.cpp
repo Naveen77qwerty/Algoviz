@@ -8,6 +8,7 @@ const Custom* CustomFor(const std::string& path) {
     AddSorting(made);
     AddSearching(made);
     AddStructures(made);
+    AddLists(made);
     return made;
   }();
   const auto found = all.find(path);

@@ -317,6 +317,22 @@ TEST(CustomScreen, EveryExampleDraws) {
   }
 }
 
+// 16 nodes take three rows, so the loop cannot be drawn under one: the last node names where it
+// goes back to, and that name must not be cut off at the edge.
+TEST(CustomScreen, ALoopOnSeveralRowsNamesTheNodeItGoesBackTo) {
+  const int open = Find("Floyd Cycle Detection");
+  ASSERT_GE(open, 0);
+  const Outcome outcome =
+      Catalog()[open].custom->run("values: 10 15 20 25 30 35 40 45 50 55 60 65 70 75 80 85\nback: 3");
+  ASSERT_TRUE(outcome.trace);
+  Player player;
+  player.Load(*outcome.trace);
+  const std::vector<std::string> source;
+  const std::string out =
+      Draw({Catalog(), open, open, Page::Animation, player, InputKind::Random, source, 0, false, false, "", nullptr, true});
+  EXPECT_TRUE(Has(out, "─▶↺25")) << out;
+}
+
 TEST(CustomScreen, TheEditPageShowsTheTextTheRulesAndWhyItWasRefused) {
   const int open = Find("Bubble Sort");
   ASSERT_GE(open, 0);

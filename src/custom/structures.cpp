@@ -4,7 +4,7 @@
 #include <cctype>
 #include <map>
 
-#include "custom/form.hpp"
+#include "custom/calls.hpp"
 #include "custom/registry.hpp"
 #include "recorders/structures/structures.hpp"
 
@@ -12,7 +12,7 @@ namespace algoviz {
 namespace {
 
 using Kind = Action::Kind;
-using Script = std::vector<Action>;
+using Actions = std::vector<Action>;
 
 constexpr int kMostNodes = 48;  // what the screen shows at 80 columns, as for the bars (kMaxBars)
 
@@ -27,7 +27,7 @@ struct Structure {
   const char* file;  // "Stack.c"
   const char* what;  // "stack"
   std::vector<Call> calls;
-  Trace (*run)(const Script&);
+  Trace (*run)(const Actions&);
   int most;              // values it may hold
   bool slot_per_insert;  // an array with a slot for every insert, so it is inserts that are counted
   const char* why_most;
@@ -41,99 +41,54 @@ std::string Lower(std::string s) {
   return s;
 }
 
-bool LooksLikeANumber(const std::string& t) {
-  const std::size_t digit = t[0] == '-' || t[0] == '+' ? 1 : 0;
-  return digit < t.size() && std::isdigit(static_cast<unsigned char>(t[digit]));
-}
-
-const Call* Find(const Structure& s, const std::string& token) {
-  for (const Call& c : s.calls)
-    if (Lower(c.name) == Lower(token)) return &c;
-  return nullptr;
-}
-
-const Call& Adder(const Structure& s) {  // the call that adds at the back, or the only one
-  const Call* found = nullptr;
-  for (const Call& c : s.calls)
-    if (c.kind == Kind::Add && (!found || found->front)) found = &c;
-  return *found;
-}
-
-std::string Calls(const Structure& s) {  // "push v, pop"
-  std::string out;
-  for (const Call& c : s.calls) out += (out.empty() ? "" : ", ") + std::string(c.name) + (c.kind == Kind::Add ? " v" : "");
-  return out;
-}
-
-// Whose function a name is, when it is not this structure's.
-const char* Owner(const std::string& token) {
-  static const std::map<std::string, const char*> owners = {
-      {"push", "a stack"},          {"pop", "a stack"},          {"enqueue", "a queue"},
-      {"dequeue", "a queue"},       {"insertfront", "a deque"},  {"insertrear", "a deque"},
-      {"deletefront", "a deque"},   {"deleterear", "a deque"},   {"insert", "a priority queue"},
+// The calls as the reader takes them. A name from another structure says whose it is.
+Calls CallsOf(const Structure& s) {
+  static const std::map<std::string, std::string> owners = {
+      {"push", "a stack"},         {"pop", "a stack"},          {"enqueue", "a queue"},
+      {"dequeue", "a queue"},      {"insertfront", "a deque"},  {"insertrear", "a deque"},
+      {"deletefront", "a deque"},  {"deleterear", "a deque"},   {"insert", "a priority queue"},
       {"extractmax", "a priority queue"}, {"peekmax", "a priority queue"}};
-  const auto found = owners.find(Lower(token));
-  return found == owners.end() ? nullptr : found->second;
+  Calls calls{s.file, {}, {}};
+  for (const Call& c : s.calls) {
+    calls.signatures.push_back({c.name});
+    if (c.kind == Kind::Add) calls.signatures.back().params.push_back({"v", 0, 99, s.why_value});
+  }
+  for (const auto& [name, owner] : owners) {
+    const bool ours = std::ranges::any_of(s.calls, [&](const Call& c) { return Lower(c.name) == name; });
+    if (!ours) calls.elsewhere[name] = "is what " + owner + " does";
+  }
+  return calls;
 }
 
 // The script typed, or nothing if it cannot be run. Taking from an empty structure is not refused:
 // the C files allow it, so it runs, with a note on what the C does.
-std::optional<Script> Read(Form& f, const Structure& s) {
-  const Form::Field* field = f.Need("ops");
-  if (!field) return std::nullopt;
-  const auto& tokens = field->tokens;
-  const std::string adder = Adder(s).name;
-  if (tokens.empty()) {
-    f.Refuse(field->line, "`ops:` is empty. Say what to do, like `ops: " + adder + " 5`.");
-    return std::nullopt;
-  }
-  Script script;
+std::optional<Actions> Read(Form& f, const Structure& s) {
+  const auto calls = ReadCalls(f, "ops", CallsOf(s));
+  if (!calls) return std::nullopt;
+  Actions script;
   int held = 0, inserts = 0;
   struct Empty {
     int line, times;
   };
   std::map<std::string, Empty> empty;  // by call: the first line it found the structure empty
-  const Call* before = nullptr;
-  for (std::size_t k = 0; k < tokens.size(); ++k) {
-    const Form::Token& t = tokens[k];
-    const Call* call = Find(s, t.text);
-    if (!call && LooksLikeANumber(t.text)) {
-      f.Refuse(t.line, before && before->kind != Kind::Add
-                           ? std::string(before->name) + " takes no value, so `" + Shown(t.text) +
-                                 "` is left over. To add it, write `" + adder + " " + Shown(t.text) + "`."
-                           : "`" + Shown(t.text) + "` has no function in front of it. Each value needs its own, like `" +
-                                 adder + " " + Shown(t.text) + "`.");
-      return std::nullopt;
-    }
-    if (!call) {
-      const char* owner = Owner(t.text);
-      f.Refuse(t.line, owner ? "`" + t.text + "` is what " + owner + " does. " + s.file + " has: " + Calls(s) + "."
-                             : "`" + Shown(t.text) + "` is not a function here. " + s.file + " has: " + Calls(s) + ".");
-      return std::nullopt;
-    }
-    before = call;
-    if (call->kind == Kind::Add) {
-      if (k + 1 == tokens.size() || Find(s, tokens[k + 1].text) || Owner(tokens[k + 1].text)) {
-        f.Refuse(t.line, std::string("`") + call->name + "` needs a value after it, like `" + call->name + " 5`.");
-        return std::nullopt;
-      }
-      const auto value = f.Number(tokens[++k], 0, 99, s.why_value);
-      if (!value) return std::nullopt;
+  for (const Called& called : *calls) {
+    const Call& call = s.calls[called.which];
+    if (call.kind == Kind::Add) {
       ++held;
       ++inserts;
       if ((s.slot_per_insert ? inserts : held) > s.most) {
-        f.Refuse(t.line, std::string("That ") + call->name + " is one too many: " + s.why_most + ".");
+        f.Refuse(called.line, std::string("That ") + call.name + " is one too many: " + s.why_most + ".");
         return std::nullopt;
       }
-      script.push_back({Kind::Add, *value, call->front});
+      script.push_back({Kind::Add, called.args[0], call.front});
       continue;
     }
     if (held == 0) {
-      ++empty.try_emplace(call->name, Empty{t.line, 0}).first->second.times;
-    } else if (call->kind == Kind::Remove) {
+      ++empty.try_emplace(call.name, Empty{called.line, 0}).first->second.times;
+    } else if (call.kind == Kind::Remove) {
       --held;
     }
-    script.push_back({call->kind, 0, call->front});
+    script.push_back({call.kind, 0, call.front});
   }
   for (const auto& [name, e] : empty) {
     f.Note(e.line, "`" + name + "` on an empty " + s.what + (e.times > 1 ? " (" + std::to_string(e.times) + " times)" : "") +
@@ -143,14 +98,14 @@ std::optional<Script> Read(Form& f, const Structure& s) {
 }
 
 // What the values inserted, in order, do to a heap or a search tree.
-std::vector<int> Inserted(const Script& script) {
+std::vector<int> Inserted(const Actions& script) {
   std::vector<int> v;
   for (const Action& a : script)
     if (a.kind == Kind::Add) v.push_back(a.value);
   return v;
 }
 
-void HeapNotes(Form& f, const Script& script) {
+void HeapNotes(Form& f, const Actions& script) {
   const std::vector<int> v = Inserted(script);
   if (v.size() < 3) return;
   if (std::ranges::adjacent_find(v, std::greater_equal<>()) == v.end())
@@ -160,7 +115,7 @@ void HeapNotes(Form& f, const Script& script) {
     f.Note(0, "Each value is no larger than the ones before it, so it stays where it lands: no swaps at all.");
 }
 
-void TreeNotes(Form& f, const Script& script) {
+void TreeNotes(Form& f, const Actions& script) {
   const std::vector<int> v = Inserted(script);
   if (v.size() < 3) return;
   if (std::ranges::is_sorted(v))  // ties go right as well
@@ -171,21 +126,25 @@ void TreeNotes(Form& f, const Script& script) {
               "and findMax is instant.");
 }
 
-using Notes = void (*)(Form&, const Script&);
-void NoNotes(Form&, const Script&) {}
+using Notes = void (*)(Form&, const Actions&);
+void NoNotes(Form&, const Actions&) {}
 
-// The script as text: six calls to a line.
-std::string Text(const Structure& s, const Script& script) {
-  std::string out = "ops:";
-  int count = 0;
+// The script as text.
+std::string Text(const Structure& s, const Actions& script) {
+  std::vector<std::string> calls;
   for (const Action& a : script) {
     const auto call = std::ranges::find_if(s.calls, [&](const Call& c) { return c.kind == a.kind && c.front == a.front; });
-    out += count == 0 ? " " : count % 6 == 0 ? ",\n  " : ", ";
-    out += call->name;
-    if (a.kind == Kind::Add) out += " " + std::to_string(a.value);
-    ++count;
+    calls.push_back(call->name + (a.kind == Kind::Add ? " " + std::to_string(a.value) : ""));
   }
-  return out;
+  return Script("ops", calls);
+}
+
+// The most a structure takes: `count` values added by `add`, then `then`.
+const char* Most(const char* add, int count, std::vector<std::string> then = {}) {
+  std::vector<std::string> calls;
+  for (int k = 0; k < count; ++k) calls.push_back(std::string(add) + " " + std::to_string((k * 37 + 11) % 100));
+  calls.insert(calls.end(), then.begin(), then.end());
+  return Kept(Script("ops", calls));
 }
 
 template <const Structure& S, Notes N>
@@ -241,8 +200,9 @@ std::string PriorityText(const std::vector<int>& input) {
   return Text(S, PriorityScript(input, Most));
 }
 
-std::vector<Example> Priority(const char* smallest_first, const char* largest_first) {
-  return {{"the largest comes out first", "ops: insert 30, insert 70, insert 10, insert 50,\n  extractMax, extractMax"},
+std::vector<Example> Priority(const char* smallest_first, const char* largest_first, int most) {
+  return {{"the most it takes", Most("insert", most, {"peekMax", "extractMax", "extractMax"})},
+          {"the largest comes out first", "ops: insert 30, insert 70, insert 10, insert 50,\n  extractMax, extractMax"},
           {"peekMax looks and leaves it in", "ops: insert 5, insert 9, peekMax, peekMax"},
           {smallest_first, "ops: insert 10, insert 20, insert 30, insert 40, insert 50,\n  insert 60, extractMax"},
           {largest_first, "ops: insert 60, insert 50, insert 40, insert 30, insert 20,\n  insert 10, extractMax"},
@@ -258,7 +218,8 @@ void AddStructures(Customs& all) {
   all[l + "Stack"] = {"ops: push v (v is 0 to 99) or pop, in order",
                       ListText<kStack, Ends::Stack>,
                       Run<kStack, NoNotes>,
-                      {{"last in, first out", "ops: push 1, push 2, push 3, pop, pop, pop"},
+                      {{"the most: 48 nodes", Most("push", kMostNodes, {"pop"})},
+                       {"last in, first out", "ops: push 1, push 2, push 3, pop, pop, pop"},
                        {"push and pop in turn", "ops: push 5, pop, push 6, pop, push 7"},
                        {"pop on an empty stack", "ops: push 4, pop, pop"},
                        {"a value with no push (refused)", "ops: push 5, 6"},
@@ -266,7 +227,8 @@ void AddStructures(Customs& all) {
   all[l + "Queue"] = {"ops: enqueue v (v is 0 to 99) or dequeue, in order",
                       ListText<kQueue, Ends::Queue>,
                       Run<kQueue, NoNotes>,
-                      {{"first in, first out", "ops: enqueue 1, enqueue 2, enqueue 3, dequeue, dequeue"},
+                      {{"the most: 48 nodes", Most("enqueue", kMostNodes, {"dequeue"})},
+                       {"first in, first out", "ops: enqueue 1, enqueue 2, enqueue 3, dequeue, dequeue"},
                        {"each enqueue walks further", "ops: enqueue 10, enqueue 20, enqueue 30, enqueue 40,\n  enqueue 50, enqueue 60"},
                        {"dequeue on an empty queue", "ops: dequeue, enqueue 8"},
                        {"a stack's push (refused)", "ops: push 5"},
@@ -274,14 +236,16 @@ void AddStructures(Customs& all) {
   all[l + "CircularQueue"] = {"ops: enqueue v (v is 0 to 99) or dequeue, in order",
                               ListText<kCircularQueue, Ends::Queue>,
                               Run<kCircularQueue, NoNotes>,
-                              {{"first in, first out", "ops: enqueue 1, enqueue 2, enqueue 3, dequeue, dequeue"},
+                              {{"the most: 48 nodes", Most("enqueue", kMostNodes, {"dequeue"})},
+                               {"first in, first out", "ops: enqueue 1, enqueue 2, enqueue 3, dequeue, dequeue"},
                                {"a tail pointer: no walk", "ops: enqueue 10, enqueue 20, enqueue 30, enqueue 40,\n  enqueue 50, enqueue 60"},
                                {"empty it, then fill it again", "ops: enqueue 1, dequeue, dequeue, enqueue 2"},
                                {"a stack's pop (refused)", "ops: enqueue 1, pop"}}};
   all[l + "Deque"] = {"ops: insertFront v, insertRear v (v is 0 to 99), deleteFront or deleteRear",
                       ListText<kDeque, Ends::Deque>,
                       Run<kDeque, NoNotes>,
-                      {{"both ends", "ops: insertFront 1, insertRear 2, insertFront 3,\n  deleteRear, deleteFront"},
+                      {{"the most: 48 nodes", Most("insertRear", kMostNodes, {"deleteFront", "deleteRear"})},
+                       {"both ends", "ops: insertFront 1, insertRear 2, insertFront 3,\n  deleteRear, deleteFront"},
                        {"one end only: a stack", "ops: insertFront 1, insertFront 2, insertFront 3,\n  deleteFront, deleteFront"},
                        {"in at the rear, out at the front: a queue",
                         "ops: insertRear 1, insertRear 2, insertRear 3,\n  deleteFront, deleteFront"},
@@ -289,12 +253,12 @@ void AddStructures(Customs& all) {
                        {"insertRear with no value (refused)", "ops: insertRear, deleteFront"}}};
   const char* pq_help = "ops: insert v (v is 0 to 99), extractMax or peekMax";
   all[l + "ArrayPriorityQueue"] = {pq_help, PriorityText<kArrayPq, ~std::size_t{0}>, Run<kArrayPq, NoNotes>,
-                                   Priority("inserted smallest first", "inserted largest first")};
+                                   Priority("inserted smallest first", "inserted largest first", kMostNodes)};
   all[p + "HeapPriorityQueue"] = {pq_help, PriorityText<kHeapPq, ~std::size_t{0}>, Run<kHeapPq, HeapNotes>,
-                                  Priority("smallest first: each climbs to the root", "largest first: no swaps")};
+                                  Priority("smallest first: each climbs to the root", "largest first: no swaps", kMostNodes)};
   all[p + "BSTPriorityQueue"] = {"ops: insert v (v is 0 to 99, 12 at once), extractMax or peekMax",
                                  PriorityText<kBstPq, 12>, Run<kBstPq, TreeNotes>,
-                                 Priority("smallest first: a chain to the right", "largest first: a chain to the left")};
+                                 Priority("smallest first: a chain to the right", "largest first: a chain to the left", 12)};
 }
 
 }  // namespace algoviz

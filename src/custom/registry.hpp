@@ -15,5 +15,6 @@ using Customs = std::map<std::string, Custom>;
 void AddSorting(Customs& all);
 void AddSearching(Customs& all);
 void AddStructures(Customs& all);
+void AddLists(Customs& all);
 
 }  // namespace algoviz
