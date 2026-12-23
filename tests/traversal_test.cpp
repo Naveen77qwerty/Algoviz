@@ -2,12 +2,14 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <random>
 #include <sstream>
 #include <string>
 #include <vector>
 
 #include "capture.hpp"
 #include "core/input.hpp"
+#include "fits.hpp"
 #include "recorders/graphs/traversal.hpp"
 #include "recorders/graphs/tree_walks.hpp"
 
@@ -253,10 +255,45 @@ TreeNode* Built(const BinaryTree& tree, Make make) {
   return nodes[static_cast<std::size_t>(tree.root)];
 }
 
+void ExpectWalksMatch(const BinaryTree& tree, const std::string& what);
+
 TEST(TreeTraversals, AllWalksMatchYourCode) {
-  for (const auto& input : Inputs()) {
-    const BinaryTree tree = MakeBinaryTree(input);
+  for (const auto& input : Inputs()) ExpectWalksMatch(MakeBinaryTree(input), "");
+}
+
+// Your own tree, in level order: any shape up to 5 levels, values repeated.
+TEST(TreeTraversals, AllWalksMatchYourCodeOnAnyShape) {
+  std::mt19937 rng(61);
+  for (int round = 0; round < 150; ++round) {
+    std::vector<int> level{static_cast<int>(rng() % 10)};
+    for (int k = static_cast<int>(rng() % 30); k > 0; --k) level.push_back(rng() % 3 ? static_cast<int>(rng() % 10) : -1);
+    BinaryTree tree = FromLevelOrder(level);
+    // keep it to 5 levels, as typed input is
+    std::vector<int> depth(tree.value.size(), 1);
+    for (std::size_t k = 0; k < tree.value.size(); ++k)
+      for (int* child : {&tree.left[k], &tree.right[k]})
+        if (*child >= 0) {
+          if (depth[k] == 5) *child = -1;
+          else depth[static_cast<std::size_t>(*child)] = depth[k] + 1;
+        }
+    ExpectWalksMatch(FromLevelOrder(LevelOrder(tree)), "round " + std::to_string(round));
+  }
+}
+
+TEST(TreeTraversals, LevelOrderWritesBackWhatItRead) {
+  const std::vector<int> c_tree{1, 2, 3, 4, 5, 6, 7}, gappy{1, -1, 2, 3, -1, -1, 4};
+  EXPECT_EQ(LevelOrder(FromLevelOrder(c_tree)), c_tree);
+  EXPECT_EQ(LevelOrder(FromLevelOrder(gappy)), gappy);
+  EXPECT_EQ(LevelOrder(FromLevelOrder({5, -1, -1, 9, 9})), std::vector<int>{5});  // whole after 3 values
+  EXPECT_EQ(FromLevelOrder({-1, 4}).root, -1);
+}
+
+void ExpectWalksMatch(const BinaryTree& tree, const std::string& what) {
+  {
     std::vector<int> recursive, iterative, morris;
+    EXPECT_EQ(BadCaption(FilmRecursiveTraversals(tree, &recursive)), "") << what;
+    EXPECT_EQ(BadCaption(FilmIterativeTraversals(tree, &iterative)), "") << what;
+    EXPECT_EQ(BadCaption(FilmMorrisTraversal(tree, &morris)), "") << what;
     FilmRecursiveTraversals(tree, &recursive);
     FilmIterativeTraversals(tree, &iterative);
     FilmMorrisTraversal(tree, &morris);

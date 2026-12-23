@@ -112,6 +112,40 @@ int LastLevel(const std::vector<int>& values) {
   return level;
 }
 
+BinaryTree FromLevelOrder(const std::vector<int>& values) {
+  BinaryTree tree;
+  std::size_t next = 0;
+  const auto take = [&]() -> int {  // a new node for the next value, or -1
+    if (next >= values.size() || values[next] == -1) return ++next, -1;
+    tree.value.push_back(values[next++]);
+    tree.left.push_back(-1);
+    tree.right.push_back(-1);
+    return static_cast<int>(tree.value.size()) - 1;
+  };
+  tree.root = take();
+  for (std::size_t at = 0; at < tree.value.size() && next < values.size(); ++at) {
+    const int left = take();
+    tree.left[at] = left;
+    const int right = take();
+    tree.right[at] = right;
+  }
+  return tree;
+}
+
+std::vector<int> LevelOrder(const BinaryTree& tree) {
+  std::vector<int> out;
+  std::vector<int> queue{tree.root};
+  for (std::size_t at = 0; at < queue.size(); ++at) {
+    const int node = queue[at];
+    out.push_back(node < 0 ? -1 : tree.value[static_cast<std::size_t>(node)]);
+    if (node < 0) continue;
+    queue.push_back(tree.left[static_cast<std::size_t>(node)]);
+    queue.push_back(tree.right[static_cast<std::size_t>(node)]);
+  }
+  while (!out.empty() && out.back() == -1) out.pop_back();
+  return out;
+}
+
 BinaryTree MakeBinaryTree(const std::vector<int>& input) {
   // the tree is drawn above two or three rows of calls and prints, so 15 lines leave it 5 levels
   constexpr int kMostLevels = 5;
@@ -123,7 +157,7 @@ BinaryTree MakeBinaryTree(const std::vector<int>& input) {
     values.push_back(v);
     if (LastLevel(values) > kMostLevels) values.pop_back();  // it would land too deep to draw
   }
-  return TreeOf(values);
+  return FromLevelOrder(LevelOrder(TreeOf(values)));  // numbered level by level, as a typed tree is
 }
 
 // ---- recursive: the calls waiting are the path from the root ----

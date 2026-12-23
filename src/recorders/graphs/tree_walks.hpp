@@ -19,6 +19,12 @@ BinaryTree MakeBinaryTree(const std::vector<int>& input);
 BinaryTree TreeOf(const std::vector<int>& values);
 // The level the last of `values` lands on in TreeOf(values), the root being level 1. Values are distinct.
 int LastLevel(const std::vector<int>& values);
+// A tree written level by level, left to right, -1 for an empty spot, as "1 2 3 -1 5": each node
+// takes the next two values as its children. Values after the tree is whole are not read; spots
+// past the end are empty. A first value of -1 is the empty tree.
+BinaryTree FromLevelOrder(const std::vector<int>& values);
+// The same, written back, with no -1 after the last node.
+std::vector<int> LevelOrder(const BinaryTree& tree);
 
 // `out` receives everything printed, one traversal after another, as the C files print them.
 Trace FilmRecursiveTraversals(const BinaryTree& tree, std::vector<int>* out = nullptr);  // pre, in, post, level
