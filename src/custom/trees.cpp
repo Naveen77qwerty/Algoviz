@@ -8,6 +8,7 @@
 #include "recorders/trees/multiway_trees.hpp"
 #include "recorders/trees/range_trees.hpp"
 #include "recorders/trees/search_trees.hpp"
+#include "recorders/trees/text_trees.hpp"
 
 namespace algoviz {
 namespace {
@@ -437,6 +438,224 @@ Outcome RunRange(const std::string& text) {
                         : FilmSegmentTree({*values, 0, low, high, at, amount}));
 }
 
+// ---- Patricia tree: words; rope: text ----
+
+constexpr std::size_t kLongestWord = 10;  // "insert(rubicundus): ..." still fits a caption
+constexpr int kMostEdges = 14;            // drawn one a line, under the root
+constexpr int kMostRope = 18;             // letters in the pieces and the insert together
+constexpr int kMostInserted = 6;
+
+// The words of a field: a to z only, as PatriciaTree.c indexes child[letter - 'a'].
+std::optional<std::vector<std::string>> Words(Form& f, const char* key, bool needed) {
+  const Form::Field* field = needed ? f.Need(key) : f.Find(key);
+  if (!field) return needed ? std::nullopt : std::optional<std::vector<std::string>>(std::vector<std::string>{});
+  if (field->tokens.empty()) {
+    f.Refuse(field->line, "`" + std::string(key) + "` is empty: give at least one word.");
+    return std::nullopt;
+  }
+  std::vector<std::string> out;
+  bool all = true;
+  for (const Form::Token& t : field->tokens) {
+    const auto bad = std::ranges::find_if(t.text, [](char c) { return c < 'a' || c > 'z'; });
+    if (bad != t.text.end()) {
+      const int slot = static_cast<unsigned char>(*bad) - 'a';
+      f.Refuse(t.line, "`" + Shown(t.text) + "`: PatriciaTree.c keeps child[26], one per letter, at letter - 'a'. '" +
+                           std::string(1, *bad) + "' would be child[" + std::to_string(slot) +
+                           "], outside it, so use small letters a to z.");
+      all = false;
+    } else if (t.text.size() > kLongestWord) {
+      f.Refuse(t.line, "`" + Shown(t.text) + "` is " + std::to_string(t.text.size()) +
+                           " letters; 10 fit in the captions.");
+      all = false;
+    } else {
+      out.push_back(t.text);
+    }
+  }
+  if (!all) return std::nullopt;
+  return out;
+}
+
+// The edges of the Patricia tree of these words: one for each prefix that is a word or where words
+// part ways.
+int Edges(const std::vector<std::string>& words) {
+  std::set<std::string> prefixes;
+  for (const auto& w : words)
+    for (std::size_t n = 1; n <= w.size(); ++n) prefixes.insert(w.substr(0, n));
+  int edges = 0;
+  for (const auto& p : prefixes) {
+    std::set<char> next;
+    for (const auto& w : words)
+      if (w.size() > p.size() && w.compare(0, p.size(), p) == 0) next.insert(w[p.size()]);
+    if (std::ranges::find(words, p) != words.end() || next.size() >= 2) ++edges;
+  }
+  return edges;
+}
+
+std::string PatriciaText(const std::vector<int>& input) {
+  const WordScript s = MakeWordScript(input);
+  std::string out = "insert:", search = "search:";
+  for (const auto& w : s.words) out += " " + w;
+  for (const auto& w : s.queries) search += " " + w;
+  return out + "\n" + search;
+}
+
+Outcome RunPatricia(const std::string& text) {
+  Form f(text, {{"insert", "the words, in the order inserted"}, {"search", "words to look for", false}});
+  const auto words = Words(f, "insert", true);
+  const auto queries = Words(f, "search", false);
+  if (!words || !queries) return f.Refused();
+  const int line = LineOf(f, "insert"), search_line = LineOf(f, "search");
+  if (const int edges = Edges(*words); edges > kMostEdges) {
+    f.Refuse(line, "These words make " + std::to_string(edges) + " edges; drawn one a line, 14 fit on the screen. "
+                   "Words that share their starts make fewer.");
+    return f.Refused();
+  }
+  for (std::size_t k = 0; k < words->size(); ++k) {
+    const std::string& w = (*words)[k];
+    if (std::find(words->begin(), words->begin() + static_cast<long>(k), w) != words->begin() + static_cast<long>(k)) {
+      f.Note(line, "`" + w + "` is inserted again: it is already a word, so nothing changes.");
+      break;
+    }
+  }
+  for (const auto& a : *words) {  // a word that ends inside another
+    const auto longer = std::ranges::find_if(*words, [&](const std::string& b) {
+      return b.size() > a.size() && b.compare(0, a.size(), a) == 0;
+    });
+    if (longer != words->end()) {
+      f.Note(line, "`" + a + "` is the start of `" + *longer + "`: the node where it ends is marked a word (*), "
+                   "and the rest hangs below it.");
+      break;
+    }
+  }
+  for (const auto& q : *queries) {
+    if (std::ranges::find(*words, q) != words->end()) continue;
+    const auto longer = std::ranges::find_if(*words, [&](const std::string& w) {
+      return w.size() > q.size() && w.compare(0, q.size(), q) == 0;
+    });
+    if (longer != words->end()) {
+      f.Note(search_line, "`" + q + "` is on the way to `" + *longer + "` but was never inserted: its letters are "
+                          "there, but no *, so search returns 0.");
+      break;
+    }
+  }
+  return f.Run(FilmPatricia({*words, *queries}));
+}
+
+// The strings of one line: "quoted, with spaces" or bare words, split by spaces or commas.
+std::optional<std::vector<std::string>> Strings(Form& f, int line, const std::string& typed) {
+  std::vector<std::string> out;
+  for (std::size_t k = 0; k < typed.size();) {
+    const char c = typed[k];
+    if (c == ' ' || c == ',') {
+      ++k;
+    } else if (c == '"') {
+      const auto end = typed.find('"', k + 1);
+      if (end == std::string::npos) {
+        f.Refuse(line, "A quote is not closed. (A # starts a comment, so it cannot be inside one.)");
+        return std::nullopt;
+      }
+      out.push_back(typed.substr(k + 1, end - k - 1));
+      k = end + 1;
+    } else {
+      const auto end = typed.find_first_of(" ,\"", k);
+      out.push_back(typed.substr(k, end == std::string::npos ? std::string::npos : end - k));
+      k = end == std::string::npos ? typed.size() : end;
+    }
+  }
+  for (const auto& piece : out) {
+    const auto odd = std::ranges::find_if(piece, [](char c) { return c < ' ' || c > '~'; });
+    if (odd != piece.end()) {
+      f.Refuse(line, "`" + Shown(piece) + "` is not plain ASCII. Rope.c counts bytes, and a letter like é is two of "
+                     "them, so its lengths and indices would not match the letters you see.");
+      return std::nullopt;
+    }
+  }
+  return out;
+}
+
+// All the lines of a field, read as strings.
+std::optional<std::vector<std::string>> FieldStrings(Form& f, const char* key) {
+  const Form::Field* field = f.Need(key);
+  if (!field) return std::nullopt;
+  std::vector<std::string> out;
+  for (const auto& [line, typed] : field->lines) {
+    const auto got = Strings(f, line, typed);
+    if (!got) return std::nullopt;
+    out.insert(out.end(), got->begin(), got->end());
+  }
+  return out;
+}
+
+std::string Quote(const std::string& s) { return "\"" + s + "\""; }
+
+std::string RopeText(const std::vector<int>& input) {
+  const RopeScript s = MakeRopeScript(input);
+  std::string pieces = "pieces:";
+  for (const auto& p : s.pieces) pieces += " " + Quote(p);
+  return pieces + "\nchar: " + std::to_string(s.at) + "\ninsert: " + std::to_string(s.insert_at) + " " +
+         Quote(s.inserted) + "\nerase: " + std::to_string(s.erase_at) + " " + std::to_string(s.erase_length);
+}
+
+Outcome RunRope(const std::string& text) {
+  Form f(text, {{"pieces", "the leaves, joined left to right; quote any with spaces, like \"Hello, \""},
+                {"char", "i: charAt(i)"},
+                {"insert", "a place and the text put there, like 5 \" there\""},
+                {"erase", "a place and how many letters to take out"}});
+  const auto pieces = FieldStrings(f, "pieces");
+  const auto inserting = FieldStrings(f, "insert");
+  const auto erase = Two(f, "erase", "a place and a length", 0, 99, "two digits is plenty", 0, 99,
+                         "two digits is plenty");
+  if (!pieces || !inserting || !erase) return f.Refused();
+  const int line = LineOf(f, "pieces"), insert_line = LineOf(f, "insert");
+  if (pieces->empty() || pieces->size() > 4) {
+    f.Refuse(line, std::to_string(pieces->size()) + " pieces given; give 1 to 4, so the tree and the pieces insert and "
+                   "erase cut it into stay on the screen.");
+    return f.Refused();
+  }
+  int length = 0;
+  for (const auto& p : *pieces) length += static_cast<int>(p.size());
+  if (length == 0) {
+    f.Refuse(line, "The pieces have no letters, and charAt needs one to find.");
+    return f.Refused();
+  }
+  const auto at = f.Int("char", 0, length - 1, "the text is " + std::to_string(length) + " letters, 0 to " +
+                                                   std::to_string(length - 1) + "; charAt does not check, and past "
+                                                   "the end it reads past its leaf");
+  if (inserting->size() != 2) {
+    f.Refuse(insert_line, "`insert` takes a place and a text, like `insert: 5 \" there\"`.");
+    return f.Refused();
+  }
+  const auto place = f.Number({(*inserting)[0], insert_line}, 0, 99, "two digits is plenty");
+  const std::string& inserted = (*inserting)[1];
+  if (!at || !place) return f.Refused();
+  if (static_cast<int>(inserted.size()) > kMostInserted) {
+    f.Refuse(insert_line, Quote(inserted) + " is " + std::to_string(inserted.size()) + " letters; 6 fit in the "
+                          "caption that names it.");
+    return f.Refused();
+  }
+  if (length + static_cast<int>(inserted.size()) > kMostRope) {
+    f.Refuse(line, "The pieces and the insert are " + std::to_string(length + inserted.size()) + " letters; 18 fit: "
+                   "each letter is a cell under the tree.");
+    return f.Refused();
+  }
+  if (std::ranges::find(*pieces, std::string()) != pieces->end() || inserted.empty())
+    f.Note(inserted.empty() ? insert_line : line,
+           "An empty string still becomes a leaf: concat only skips NULL, so it gets a node like any other.");
+  if (*place > length)
+    f.Note(insert_line, "The text is " + std::to_string(length) + " letters, so place " + std::to_string(*place) +
+                            " is past its end. split does not mind: all of it goes before, and the insert lands at "
+                            "the end.");
+  const auto [from, count] = *erase;
+  const int after = length + static_cast<int>(inserted.size());
+  if (count == 0 || from >= after)
+    f.Note(LineOf(f, "erase"), "Nothing is in that stretch, so erase drops nothing: after the insert the text is " +
+                                   std::to_string(after) + " letters, 0 to " + std::to_string(after - 1) + ".");
+  else if (from + count > after)
+    f.Note(LineOf(f, "erase"), "The stretch runs past the end of the " + std::to_string(after) +
+                                   " letters: erase takes what is there.");
+  return f.Run(FilmRope({*pieces, *at, *place, inserted, from, count}));
+}
+
 }  // namespace
 
 void AddTrees(Customs& all) {
@@ -519,6 +738,26 @@ void AddTrees(Customs& all) {
        {"the most: 12 values", "values: 1 2 3 4 5 6 7 8 9 10 11 12\nrange: 3 9\nupdate: 11 -5"},
        {"12 values of -99 (refused)", "values: -99 -99 -99 -99 -99 -99 -99 -99 -99 -99 -99 -99\nrange: 0 11\nupdate: 0 1"},
        {"an index past the end (refused)", "values: 1 2 3\nrange: 0 2\nupdate: 3 5"}}};
+  all[t + "PatriciaTree"] = {
+      "insert: words of a to z, up to 10 letters; search: words to look for",
+      PatriciaText, RunPatricia,
+      {{"the C's own words", "insert: romane romanus romulus rubens ruber rubicon rubicundus\n"
+                             "search: romulus rubicon roman rub ruby"},
+       {"a word inside another", "insert: team tea\nsearch: te tea"},
+       {"a word inserted again", "insert: rope rope ropes"},
+       {"words with nothing shared", "insert: cat dog emu fox\nsearch: cow"},
+       {"the most: 14 edges", "insert: ab abc abd abe ac acd ace ad ade ae aef aeg b\nsearch: ae af"},
+       {"a capital letter (refused)", "insert: Rome"}}};
+  all[t + "Rope"] = {
+      "pieces: 1 to 4, quoted if they have spaces; char: i; insert: place \"text\"; erase: place length",
+      RopeText, RunRope,
+      {{"the C's own example", "pieces: \"Hello, \" \"world\"\nchar: 7\ninsert: 5 \" there\"\nerase: 5 6"},
+       {"one piece", "pieces: rope\nchar: 0\ninsert: 4 s\nerase: 0 1"},
+       {"insert at the start", "pieces: \"big \" fox\nchar: 4\ninsert: 0 \"the \"\nerase: 3 1"},
+       {"erase past the end", "pieces: abc def\nchar: 5\ninsert: 3 xy\nerase: 6 20"},
+       {"the most: 18 letters", "pieces: \"the \" \"big \" \"red\"\nchar: 10\ninsert: 8 \"tough \"\n"
+                                "erase: 0 0"},
+       {"charAt past the end (refused)", "pieces: abc\nchar: 3\ninsert: 0 x\nerase: 0 1"}}};
 }
 
 }  // namespace algoviz
