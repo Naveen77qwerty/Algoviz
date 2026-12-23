@@ -15,6 +15,14 @@ bool Listed(Store store) { return store == Store::List || store == Store::Weight
 
 }  // namespace
 
+int Busiest(const Net& net) {
+  const auto next = net.Next();
+  int busy = 0;
+  for (int v = 1; v < net.n; ++v)
+    if (next[static_cast<std::size_t>(v)].size() > next[static_cast<std::size_t>(busy)].size()) busy = v;
+  return busy;
+}
+
 Net MakeStored(const std::vector<int>& input, Store store) {
   auto rng = Seeded(input);
   NetShape shape;
@@ -22,7 +30,7 @@ Net MakeStored(const std::vector<int>& input, Store store) {
   return MakeNet(rng, Sized(input, 5, 8), shape);
 }
 
-Trace FilmStore(const Net& net, Store store, std::vector<int>* printed) {
+Trace FilmStore(const Net& net, Store store, std::vector<int>* printed, int ask) {
   Film film;
   const auto n = static_cast<std::size_t>(net.n);
   const bool weighted = Weighted(store);
@@ -114,10 +122,7 @@ Trace FilmStore(const Net& net, Store store, std::vector<int>* printed) {
   fresh.clear();
 
   // ---- reading it: who are the neighbours of the busiest node? ----
-  const auto next = net.Next();
-  int busy = 0;
-  for (int v = 1; v < net.n; ++v)
-    if (next[static_cast<std::size_t>(v)].size() > next[static_cast<std::size_t>(busy)].size()) busy = v;
+  const int busy = ask >= 0 ? ask : Busiest(net);
   const std::string who = S(busy);
   std::vector<int> found;
   film.Shot(picture(busy, net.arcs.size()), "Now: which nodes are next to " + who + "?");
@@ -152,8 +157,10 @@ Trace FilmStore(const Net& net, Store store, std::vector<int>* printed) {
   }
   std::string names;
   for (int v : found) names += (names.empty() ? "" : " ") + S(v);
+  const std::string reads = " (" + S(film.Count("read")) + (film.Count("read") == 1 ? " read)." : " reads).");
   film.Shot(picture(busy, net.arcs.size()),
-            "Done: next to " + who + ": " + names + " (" + S(film.Count("read")) + " reads).");
+            found.empty() ? "Done: nothing is next to " + who + reads
+                          : "Done: next to " + who + ": " + names + reads);
 
   if (printed) {  // what display() prints
     printed->clear();

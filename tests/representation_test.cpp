@@ -1,11 +1,15 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <random>
 #include <regex>
 #include <string>
 #include <vector>
 
 #include "capture.hpp"
 #include "core/input.hpp"
+#include "core/player.hpp"
+#include "fits.hpp"
 #include "recorders/graphs/representations.hpp"
 
 // Your five graph files, renamed per file so they can all be linked (see tests/CMakeLists.txt).
@@ -90,6 +94,83 @@ TEST(GraphStores, WhatIsShownIsWhatYourDisplayPrints) {
     EXPECT_EQ(shown, Numbers(Captured([&] { wg_display(g); })));
     EXPECT_EQ(shown.size(), 3 * net.arcs.size());
     wg_freeGraph(g);
+  }
+}
+
+// The neighbours the last caption names, "Done: next to 3: 4 0 1 (9 reads).", sorted; empty for
+// "Done: nothing is next to 3 (9 reads).".
+std::vector<int> Named(const Trace& trace) {
+  Player p;
+  p.Load(trace);
+  p.ToEnd();
+  const std::string caption = p.Picture()->caption;
+  const std::size_t colon = caption.find(": ", 6), paren = caption.find(" (");
+  if (colon == std::string::npos || colon > paren) return {};
+  std::vector<int> named = Numbers(caption.substr(colon + 2, paren - colon - 2));
+  std::sort(named.begin(), named.end());
+  return named;
+}
+
+TEST(GraphStores, AnyGraphShowsWhatYourDisplayPrintsAndAnyNodesNeighbours) {
+  std::mt19937 rng(41);
+  for (int round = 0; round < 150; ++round) {
+    Net net;
+    net.n = 1 + static_cast<int>(rng() % 9);
+    const int percent = std::vector<int>{0, 20, 50, 100}[rng() % 4];
+    for (int a = 0; a < net.n; ++a)
+      for (int b = a + 1; b < net.n; ++b)
+        if (static_cast<int>(rng() % 100) < percent) {
+          const bool flip = rng() % 2;  // written b-a
+          net.arcs.push_back({flip ? b : a, flip ? a : b, -9 + static_cast<int>(rng() % 109)});
+        }
+    std::shuffle(net.arcs.begin(), net.arcs.end(), rng);
+    Place(net);
+    const int ask = static_cast<int>(rng() % static_cast<unsigned>(net.n));
+    std::vector<int> truth = net.Next()[static_cast<std::size_t>(ask)];
+    std::sort(truth.begin(), truth.end());
+    const std::string what = "round " + std::to_string(round) + ", ask " + std::to_string(ask);
+    for (Store store : {Store::List, Store::Matrix, Store::Edges, Store::WeightedList, Store::WeightedEdges}) {
+      net.weighted = store == Store::WeightedList || store == Store::WeightedEdges;
+      std::vector<int> shown;
+      const Trace trace = FilmStore(net, store, &shown, ask);
+      EXPECT_EQ(BadCaption(trace), "") << what;
+      EXPECT_EQ(Named(trace), truth) << what << ", store " << static_cast<int>(store);
+      void* g = nullptr;
+      std::string printed;
+      switch (store) {
+        case Store::List:
+          g = alg_createGraph(net.n);
+          for (const auto& arc : net.arcs) alg_addEdge(g, arc.from, arc.to);
+          printed = Captured([&] { alg_display(g); });
+          alg_freeGraph(g);
+          break;
+        case Store::Matrix:
+          g = amg_createGraph(net.n);
+          for (const auto& arc : net.arcs) amg_addEdge(g, arc.from, arc.to);
+          printed = Captured([&] { amg_display(g); });
+          amg_freeGraph(g);
+          break;
+        case Store::Edges:
+          g = elg_createGraph(net.n);
+          for (const auto& arc : net.arcs) elg_addEdge(g, arc.from, arc.to);
+          printed = Captured([&] { elg_display(g); });
+          elg_freeGraph(g);
+          break;
+        case Store::WeightedList:
+          g = walg_createGraph(net.n);
+          for (const auto& arc : net.arcs) walg_addEdge(g, arc.from, arc.to, arc.weight);
+          printed = Captured([&] { walg_display(g); });
+          walg_freeGraph(g);
+          break;
+        case Store::WeightedEdges:
+          g = wg_createGraph(net.n);
+          for (const auto& arc : net.arcs) wg_addEdge(g, arc.from, arc.to, arc.weight);
+          printed = Captured([&] { wg_display(g); });
+          wg_freeGraph(g);
+          break;
+      }
+      EXPECT_EQ(shown, Numbers(printed)) << what << ", store " << static_cast<int>(store);
+    }
   }
 }
 
