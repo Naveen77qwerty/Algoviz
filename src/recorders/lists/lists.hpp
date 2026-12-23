@@ -31,14 +31,19 @@ Loop MakeLoop(const std::vector<int>& input);
 // values of the list once the cycle is removed.
 Trace FilmFloydCycle(const Loop& loop, std::vector<int>* found = nullptr);
 
+struct SkipOp {
+  enum Kind { Insert, Search, Delete };
+  Kind kind = Insert;
+  int key = 0;
+};
 struct SkipScript {
   unsigned seed = 1;  // for rand(), which picks each new node's level as SkipList.c does
-  std::vector<int> keys;
-  int present = 0, absent = 0, removed = 0;  // searched for, searched for, deleted
+  std::vector<SkipOp> ops;
 };
+// Every key inserted, then one searched for that is there and one that is not, and one deleted.
 SkipScript MakeSkipScript(const std::vector<int>& input);
-// `printed`: display() after the inserts, "search k: 1" (or 0) for each search, "delete k: 1", then
-// display() again.
+// `printed`: "search k: 1" (or 0) for each search, "delete k: 1" (or 0) for each delete, then
+// display().
 Trace FilmSkipList(const SkipScript& script, std::string* printed = nullptr);
 
 Trace RecordSinglyLinkedList(std::vector<int> input);

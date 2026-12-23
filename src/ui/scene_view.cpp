@@ -335,7 +335,10 @@ Canvas DrawList(const ListPanel& list, int width, int height) {
   const int pitch = inner + 4;  // the box, then the link to the next one
   const bool loop = list.back >= 0;
   const int end = loop ? 2 : 3;  // "─╮" or "─▶∅"
-  const int per_row = std::clamp((width - end + 2) / pitch, 1, count);
+  const auto fit = [&](int ending) { return std::clamp((width - ending + 2) / pitch, 1, count); };
+  int per_row = fit(end);
+  // a loop on more than one row ends "─▶↺" and the label of the node it goes back to
+  if (loop && per_row < count) per_row = fit(3 + Glyphs(list.nodes[static_cast<std::size_t>(list.back)].label));
   const int rows = (count + per_row - 1) / per_row;
   const bool drawn_loop = loop && rows == 1;  // a loop is drawn under a single row
   std::vector<bool> named(static_cast<std::size_t>(rows), false);

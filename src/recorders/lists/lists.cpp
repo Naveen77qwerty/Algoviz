@@ -112,6 +112,24 @@ Trace FilmList(ListKind kind, const std::vector<ListOp>& script, std::string* pr
     return k < size() ? k : -1;
   };
   const char* kind_name[] = {"singly", "doubly", "circular singly", "circular doubly"};
+  const bool singly = kind == ListKind::Singly;
+  const std::string out_of_range = singly ? "Position out of range" : "Invalid position";
+  // What deleting prints. The circular files put a space before the colon, except where noted.
+  const std::string deleted = ring ? "Deleted value : " : "Deleted value: ";
+  // node k is unlinked and freed, and `said` printed with its value
+  const auto remove = [&](const std::string& call, int k, const std::string& said) {
+    const int gone = At(list, k);
+    printed += said + S(gone) + "\n";
+    tones[k] = Tone::Change;
+    picture(call + ": unlink " + S(gone) + ".");
+    list.erase(list.begin() + k);
+    picture(call + ": " + S(gone) + " is gone; links close the gap.");
+  };
+  const auto refuse = [&](const std::string& call) {  // a position the file does not accept
+    printed += out_of_range + "\n";
+    picture(call + ": " + out_of_range + ".");
+  };
+  const auto empty = [&](const std::string& call) { picture(call + ": the list is empty."); };
   picture(std::string("An empty ") + kind_name[static_cast<int>(kind)] + " linked list.");
   for (const ListOp& op : script) {
     ++film.Count("calls");
@@ -131,6 +149,23 @@ Trace FilmList(ListKind kind, const std::vector<ListOp>& script, std::string* pr
       }
       case ListOp::InsertAt: {
         const std::string call = "insertAt(" + S(op.a) + ", " + S(op.b) + ")";
+        if (op.a > size()) {
+          if (singly) walk(call, "temp", size() - 1);  // walks on until temp is NULL
+          refuse(call);
+          break;
+        }
+        if (op.a == 0) {  // insertFirst
+          list.insert(list.begin(), op.b);
+          tones[0] = Tone::Change;
+          picture(call + ": the new head.");
+          break;
+        }
+        if (op.a == size() && (kind == ListKind::Doubly || kind == ListKind::CircularSingly)) {  // insertLast
+          list.push_back(op.b);
+          tones[size() - 1] = Tone::Change;
+          picture(call + ": straight after the tail.");
+          break;
+        }
         walk(call, "temp", op.a - 1);
         list.insert(list.begin() + op.a, op.b);
         Name(names, op.a - 1, "temp");
@@ -140,6 +175,11 @@ Trace FilmList(ListKind kind, const std::vector<ListOp>& script, std::string* pr
       }
       case ListOp::Search: {
         const std::string call = "search(" + S(op.a) + ")";
+        if (list.empty()) {
+          printed += "Empty\n";
+          empty(call);
+          break;
+        }
         const int k = seek(call, op.a);
         if (k >= 0) {
           Name(names, k, "temp");
@@ -153,45 +193,70 @@ Trace FilmList(ListKind kind, const std::vector<ListOp>& script, std::string* pr
         break;
       }
       case ListOp::DeleteFirst:
+        if (list.empty()) empty("deleteFirst()");
+        else remove("deleteFirst()", 0, deleted);
+        break;
       case ListOp::DeleteLast:
-      case ListOp::DeleteAt:
-      case ListOp::DeleteKey: {
-        std::string call;
-        int k = 0;
-        if (op.kind == ListOp::DeleteFirst) {
-          call = "deleteFirst()";
-        } else if (op.kind == ListOp::DeleteLast) {
-          call = "deleteLast()";
-          if (!doubly && size() > 1) walk(call, "temp", size() - 2);  // no prev: find the one before
-          k = size() - 1;
-        } else if (op.kind == ListOp::DeleteAt) {
-          call = "deleteAt(" + S(op.a) + ")";
-          // Doubly.c walks to the node itself; the singly lists stop one before it
-          if (op.a > 0 && op.a < size() - (doubly ? 1 : 0)) walk(call, "temp", doubly ? op.a : op.a - 1);
-          k = op.a;
-        } else {
-          call = "deleteKey(" + S(op.a) + ")";
-          k = seek(call, op.a);
-          if (k < 0) {
-            printed += kind == ListKind::Doubly ? std::string("Data not found\n")
-                                                : "Node with given data: " + S(op.a) + " not found\n";
-            picture(call + ": not in the list.");
-            break;
-          }
+        if (list.empty()) {
+          empty("deleteLast()");
+          break;
         }
-        // The circular files print "Deleted value : ", but CircularDoubly's deleteKey prints the
-        // other spelling when it unlinks a node in the middle itself.
-        const bool middle = op.kind == ListOp::DeleteKey && k != 0 && k != size() - 1;
-        const bool spaced = ring && !(kind == ListKind::CircularDoubly && middle);
-        const int gone = At(list, k);
-        printed += (spaced ? "Deleted value : " : "Deleted value: ") + S(gone) + "\n";
-        tones[k] = Tone::Change;
-        picture(call + ": unlink " + S(gone) + ".");
-        list.erase(list.begin() + k);
-        picture(call + ": " + S(gone) + " is gone; links close the gap.");
+        if (!doubly && size() > 1) walk("deleteLast()", "temp", size() - 2);  // no prev: find the one before
+        remove("deleteLast()", size() - 1, deleted);
+        break;
+      case ListOp::DeleteAt: {
+        const std::string call = "deleteAt(" + S(op.a) + ")";
+        if (kind == ListKind::Doubly) {  // checks the position first, even on an empty list
+          if (op.a >= size()) refuse(call);
+          else if (op.a == 0 || op.a == size() - 1) remove(call, op.a, deleted);  // deleteFirst, deleteLast
+          else {
+            walk(call, "temp", op.a);  // to the node itself: it has prev
+            remove(call, op.a, deleted);
+          }
+          break;
+        }
+        if (list.empty()) {
+          empty(call);
+          break;
+        }
+        if (op.a == 0) {  // deleteFirst
+          remove(call, 0, deleted);
+          break;
+        }
+        if (kind == ListKind::CircularSingly && op.a >= size()) {  // checked before the walk
+          refuse(call);
+          break;
+        }
+        walk(call, "temp", std::min(op.a - 1, size() - 1));  // to the one before, or the last
+        if (op.a >= size()) refuse(call);
+        else remove(call, op.a, kind == ListKind::CircularDoubly ? "Deleted: " : deleted);
+        break;
+      }
+      case ListOp::DeleteKey: {
+        const std::string call = "deleteKey(" + S(op.a) + ")";
+        if (list.empty()) {
+          empty(call);
+          break;
+        }
+        const int k = seek(call, op.a);
+        if (k < 0) {
+          printed += kind == ListKind::Doubly ? std::string("Data not found\n")
+                                              : "Node with given data: " + S(op.a) + " not found\n";
+          picture(call + ": not in the list.");
+          break;
+        }
+        // CircularDoubly hands the head and the tail to deleteFirst and deleteLast, which put a space
+        // before the colon; it unlinks the only node, or one in the middle, itself, without.
+        const bool handed = kind == ListKind::CircularDoubly && size() > 1 && (k == 0 || k == size() - 1);
+        remove(call, k, handed ? "Deleted value : " : "Deleted value: ");
         break;
       }
       case ListOp::Reverse:
+        if (list.empty()) {
+          if (kind == ListKind::CircularDoubly) printed += "Empty List\n";
+          empty("reverse()");
+          break;
+        }
         if (!doubly) {  // prev, current, next: each node in turn is pointed back at the one before
           reversing = true;
           picture("reverse(): take nodes off the front, one by one.");
@@ -217,6 +282,11 @@ Trace FilmList(ListKind kind, const std::vector<ListOp>& script, std::string* pr
         picture("reverse(): head and tail trade places.");
         break;
       case ListOp::Middle:
+        if (list.empty()) {
+          printed += "List is empty\n";
+          empty("findMiddle()");
+          break;
+        }
         for (int slow = 0, fast = 0;; ++slow, fast += 2) {
           Name(names, slow, "slow");
           if (fast < size()) Name(names, fast, "fast");
@@ -235,8 +305,12 @@ Trace FilmList(ListKind kind, const std::vector<ListOp>& script, std::string* pr
     line += S(v) + (doubly ? " <-> " : " -> ");
     shown += (shown.empty() ? "" : " ") + S(v);
   }
-  printed += line + (ring ? "(back to head)\n" : "NULL\n");
-  picture("Done: head to tail, " + shown + ".");
+  printed += ring && list.empty() ? "Empty\n" : line + (ring ? "(back to head)\n" : "NULL\n");
+  // the values if they fit on the caption's line, else the ends
+  const std::string all = "Done: head to tail, " + shown + ".";
+  picture(list.empty()       ? "Done: the list is empty."
+          : all.size() <= 49 ? all
+                             : "Done: " + S(size()) + " nodes, " + S(list.front()) + " to " + S(list.back()) + ".");
   if (printed_out) *printed_out = printed;
   return film.Take();
 }
@@ -333,11 +407,12 @@ Trace FilmFloydCycle(const Loop& loop, std::vector<int>* found_out) {
 SkipScript MakeSkipScript(const std::vector<int>& input) {
   auto rng = Seeded(input);
   SkipScript script;
-  script.seed = static_cast<unsigned>(rng());
-  script.keys = Values(input, static_cast<std::size_t>(Sized(input, 6, 10)));
-  script.present = script.keys[rng() % script.keys.size()];
-  script.absent = 100;  // keys have two digits
-  script.removed = script.keys[rng() % script.keys.size()];
+  script.seed = static_cast<unsigned>(rng() % 1000);  // short enough to type as your own
+  const auto keys = Values(input, static_cast<std::size_t>(Sized(input, 6, 10)));
+  for (int key : keys) script.ops.push_back({SkipOp::Insert, key});
+  script.ops.push_back({SkipOp::Search, keys[rng() % keys.size()]});
+  script.ops.push_back({SkipOp::Search, 100});  // keys have two digits
+  script.ops.push_back({SkipOp::Delete, keys[rng() % keys.size()]});
   return script;
 }
 
@@ -395,32 +470,48 @@ Trace FilmSkipList(const SkipScript& script, std::string* printed_out) {
   // rand() is the C library's, seeded as the test seeds it, so the levels match SkipList.c's
   std::srand(script.seed);
   picture("Sorted lists in levels; each one up skips more.");
-  for (int key : script.keys) {
-    walk(key);
-    picture("insert(" + S(key) + "): walk right, then down, to its place.");
-    int height = 0;
-    while (std::rand() % 2 == 0 && height < kMaxLevel - 1) ++height;  // randomLevel()
-    top[key] = height;
-    level = std::max(level, height);
-    fresh = key;
-    picture("Coin flips put " + S(key) + (height ? " on levels 0 to " + S(height) + "." : " on level 0 only."));
+  for (const SkipOp& op : script.ops) {
+    const std::string key = S(op.key);
+    walk(op.key);
+    const bool there = top.count(op.key) > 0;
+    switch (op.kind) {
+      case SkipOp::Insert: {
+        if (there) {  // no duplicates, and no coin flips for one
+          hit = op.key;
+          picture("insert(" + key + "): already there; no duplicates.");
+          break;
+        }
+        picture("insert(" + key + "): walk right, then down, to its place.");
+        int height = 0;
+        while (std::rand() % 2 == 0 && height < kMaxLevel - 1) ++height;  // randomLevel()
+        top[op.key] = height;
+        level = std::max(level, height);
+        fresh = op.key;
+        picture("Coin flips put " + key + (height ? " on levels 0 to " + S(height) + "." : " on level 0 only."));
+        break;
+      }
+      case SkipOp::Search:
+        hit = there ? op.key : -1;
+        printed += "search " + key + ": " + S(there) + "\n";
+        picture("search(" + key + "): " + (there ? "found." : "the next key is bigger: not here."));
+        break;
+      case SkipOp::Delete:
+        printed += "delete " + key + ": " + S(there) + "\n";
+        if (!there) {
+          picture("delete(" + key + "): not here; returns 0.");
+          break;
+        }
+        fresh = op.key;
+        picture("delete(" + key + "): unlink it on every level.");
+        top.erase(op.key);
+        while (level > 0 && std::none_of(top.begin(), top.end(), [&](const auto& kv) { return kv.second >= level; }))
+          --level;
+        break;
+    }
   }
   display();
-  for (int key : {script.present, script.absent}) {
-    walk(key);
-    const bool found = top.count(key) > 0;
-    hit = found ? key : -1;
-    printed += "search " + S(key) + ": " + S(found) + "\n";
-    picture("search(" + S(key) + "): " + (found ? "found." : "the next key is bigger: not here."));
-  }
-  walk(script.removed);
-  fresh = script.removed;
-  picture("delete(" + S(script.removed) + "): unlink it on every level.");
-  top.erase(script.removed);
-  while (level > 0 && std::none_of(top.begin(), top.end(), [&](const auto& kv) { return kv.second >= level; })) --level;
-  printed += "delete " + S(script.removed) + ": 1\n";
-  display();
-  picture("Done: " + S(static_cast<int>(top.size())) + " keys on " + S(level + 1) + (level ? " levels." : " level."));
+  picture("Done: " + S(static_cast<int>(top.size())) + (top.size() == 1 ? " key on " : " keys on ") + S(level + 1) +
+          (level ? " levels." : " level."));
   if (printed_out) *printed_out = printed;
   return film.Take();
 }

@@ -20,7 +20,9 @@ struct SNode {
 SNode* sll_insertFirst(SNode*, int);
 SNode* sll_insertLast(SNode*, int);
 SNode* sll_insertAt(SNode*, int, int);
+SNode* sll_deleteFirst(SNode*);
 SNode* sll_deleteLast(SNode*);
+SNode* sll_deleteAt(SNode*, int);
 SNode* sll_deleteKey(SNode*, int);
 SNode* sll_search(SNode*, int);
 SNode* sll_reverse(SNode*);
@@ -260,28 +262,132 @@ TEST(LinkedLists, YourCppListsMatchYourCOnAnyScript) {
   }
 }
 
+std::string TheirsSingly(const std::vector<ListOp>& script) {
+  SNode* head = nullptr;
+  const std::string printed = Captured([&] {
+    for (const ListOp& op : script) {
+      switch (op.kind) {
+        case ListOp::InsertFirst: head = sll_insertFirst(head, op.a); break;
+        case ListOp::InsertLast: head = sll_insertLast(head, op.a); break;
+        case ListOp::InsertAt: head = sll_insertAt(head, op.a, op.b); break;
+        case ListOp::DeleteFirst: head = sll_deleteFirst(head); break;
+        case ListOp::DeleteLast: head = sll_deleteLast(head); break;
+        case ListOp::DeleteAt: head = sll_deleteAt(head, op.a); break;
+        case ListOp::DeleteKey: head = sll_deleteKey(head, op.a); break;
+        case ListOp::Search: sll_search(head, op.a); break;
+        case ListOp::Reverse: head = sll_reverse(head); break;
+        case ListOp::Middle: sll_findMiddle(head); break;
+      }
+    }
+    sll_traverse(head);
+  });
+  sll_freeList(head);
+  return printed;
+}
+
+// Your own scripts can make any call in any order, so the animation must print what your C prints
+// on any script: deletes from an empty list, positions past the end, keys not there. Positions are
+// never negative: your own input refuses them, since they count from the head.
+TEST(LinkedLists, TheAnimationPrintsWhatYourCPrintsOnAnyScript) {
+  const struct {
+    ListKind kind;
+    const Api* c;  // null for the singly list, which takes and returns its head
+    std::vector<ListOp::Kind> calls;
+  } lists[] = {
+      {ListKind::Singly, nullptr,
+       {ListOp::InsertFirst, ListOp::InsertLast, ListOp::InsertAt, ListOp::DeleteFirst, ListOp::DeleteLast,
+        ListOp::DeleteAt, ListOp::DeleteKey, ListOp::Search, ListOp::Reverse, ListOp::Middle}},
+      {ListKind::Doubly, &kDoubly,
+       {ListOp::InsertFirst, ListOp::InsertLast, ListOp::InsertAt, ListOp::DeleteFirst, ListOp::DeleteLast,
+        ListOp::DeleteAt, ListOp::DeleteKey, ListOp::Search, ListOp::Reverse}},
+      {ListKind::CircularSingly, &kCircularSingly,
+       {ListOp::InsertFirst, ListOp::InsertLast, ListOp::InsertAt, ListOp::DeleteFirst, ListOp::DeleteLast,
+        ListOp::DeleteAt, ListOp::Search}},
+      {ListKind::CircularDoubly, &kCircularDoubly,
+       {ListOp::InsertFirst, ListOp::InsertLast, ListOp::InsertAt, ListOp::DeleteFirst, ListOp::DeleteLast,
+        ListOp::DeleteAt, ListOp::DeleteKey, ListOp::Search, ListOp::Reverse}}};
+  std::mt19937 rng(5);
+  for (const auto& list : lists) {
+    for (int k = 0; k < 300; ++k) {
+      std::vector<ListOp> script(rng() % 30);
+      for (ListOp& op : script) {
+        op.kind = list.calls[rng() % list.calls.size()];
+        op.a = static_cast<int>(rng() % 8);  // a position, or a value often in the list
+        op.b = static_cast<int>(rng() % 8);
+      }
+      const std::string theirs = list.c ? Theirs(*list.c, script) : TheirsSingly(script);
+      ASSERT_EQ(Ours(list.kind, script), theirs) << "list " << static_cast<int>(list.kind) << ", script " << k;
+    }
+  }
+}
+
+std::vector<int> TheirsFloyd(const Loop& loop) {
+  std::vector<FNode*> nodes;
+  for (int v : loop.values) nodes.push_back(floyd_createNode(v));
+  for (std::size_t k = 0; k + 1 < nodes.size(); ++k) nodes[k]->next = nodes[k + 1];
+  if (loop.back >= 0) nodes.back()->next = nodes[static_cast<std::size_t>(loop.back)];
+  FNode* head = nodes.front();
+  const bool cycle = floyd_hasCycle(head);
+  FNode* start = floyd_findCycleStart(head);
+  std::vector<int> theirs{cycle, start ? start->data : -1, floyd_getCycleLength(head)};
+  floyd_removeCycle(head);
+  for (int v : Numbers(Captured([&] { floyd_printList(head, 20); }))) theirs.push_back(v);
+  floyd_freeList(head);
+  return theirs;
+}
+
 TEST(LinkedLists, FloydFindsWhatYourCodeFinds) {
   int loops = 0;
   for (const auto& input : Inputs()) {
     const Loop loop = MakeLoop(input);
     std::vector<int> ours;
     FilmFloydCycle(loop, &ours);
-    std::vector<FNode*> nodes;
-    for (int v : loop.values) nodes.push_back(floyd_createNode(v));
-    for (std::size_t k = 0; k + 1 < nodes.size(); ++k) nodes[k]->next = nodes[k + 1];
-    if (loop.back >= 0) nodes.back()->next = nodes[static_cast<std::size_t>(loop.back)];
-    FNode* head = nodes.front();
-    const bool cycle = floyd_hasCycle(head);
-    FNode* start = floyd_findCycleStart(head);
-    std::vector<int> theirs{cycle, start ? start->data : -1, floyd_getCycleLength(head)};
-    floyd_removeCycle(head);
-    for (int v : Numbers(Captured([&] { floyd_printList(head, 20); }))) theirs.push_back(v);
-    floyd_freeList(head);
-    EXPECT_EQ(ours, theirs);
-    loops += cycle;
+    EXPECT_EQ(ours, TheirsFloyd(loop));
+    loops += ours[0];
   }
   EXPECT_GT(loops, 20);  // most inputs make a loop, some don't
   EXPECT_LT(loops, 60);
+}
+
+// Every list your own input can make: 1 to 16 nodes, the last pointing nowhere or back to any of
+// them. Values repeat, since the pointers compare nodes, not values.
+TEST(LinkedLists, FloydFindsWhatYourCodeFindsOnEveryShape) {
+  for (int n = 1; n <= 16; ++n) {
+    for (int back = -1; back < n; ++back) {
+      Loop loop{{}, back};
+      for (int k = 0; k < n; ++k) loop.values.push_back(10 + k % 4);
+      std::vector<int> ours;
+      FilmFloydCycle(loop, &ours);
+      ASSERT_EQ(ours, TheirsFloyd(loop)) << n << " nodes, back to " << back;
+    }
+  }
+}
+
+std::string TheirsSkip(const SkipScript& script) {
+  std::srand(script.seed);
+  CSkipList* list = skip_createSkipList();
+  std::string theirs;
+  for (const SkipOp& op : script.ops) {
+    const std::string key = std::to_string(op.key);
+    if (op.kind == SkipOp::Insert) skip_insert(list, op.key);
+    if (op.kind == SkipOp::Search) theirs += "search " + key + ": " + std::to_string(skip_search(list, op.key)) + "\n";
+    if (op.kind == SkipOp::Delete) theirs += "delete " + key + ": " + std::to_string(skip_delete(list, op.key)) + "\n";
+  }
+  theirs += Captured([&] { skip_display(list); });
+  skip_freeSkipList(list);
+  return theirs;
+}
+
+// Any calls in any order: keys inserted twice (no coin flips then), deleted when not there.
+TEST(LinkedLists, TheSkipListPrintsWhatYourCPrintsOnAnyScript) {
+  std::mt19937 rng(9);
+  for (int k = 0; k < 300; ++k) {
+    SkipScript script{static_cast<unsigned>(rng()), std::vector<SkipOp>(rng() % 30)};
+    for (SkipOp& op : script.ops) op = {static_cast<SkipOp::Kind>(rng() % 3), static_cast<int>(rng() % 12)};
+    std::string ours;
+    FilmSkipList(script, &ours);
+    ASSERT_EQ(ours, TheirsSkip(script)) << "script " << k;
+  }
 }
 
 TEST(LinkedLists, SkipListPrintsWhatYourCodePrints) {
@@ -289,16 +395,7 @@ TEST(LinkedLists, SkipListPrintsWhatYourCodePrints) {
     const SkipScript script = MakeSkipScript(input);
     std::string ours;
     FilmSkipList(script, &ours);
-    std::srand(script.seed);
-    CSkipList* list = skip_createSkipList();
-    for (int key : script.keys) skip_insert(list, key);
-    std::string theirs = Captured([&] { skip_display(list); });
-    for (int key : {script.present, script.absent})
-      theirs += "search " + std::to_string(key) + ": " + std::to_string(skip_search(list, key)) + "\n";
-    theirs += "delete " + std::to_string(script.removed) + ": " + std::to_string(skip_delete(list, script.removed)) + "\n";
-    theirs += Captured([&] { skip_display(list); });
-    skip_freeSkipList(list);
-    EXPECT_EQ(ours, theirs);
+    EXPECT_EQ(ours, TheirsSkip(script));
   }
 }
 
