@@ -47,6 +47,15 @@ std::string Lessons(const std::vector<Lesson>& lessons) {
 
 // ---- the form ----
 
+std::string Try(const std::string& name, const std::string& text, bool* ran = nullptr) {
+  const int i = Find(name);
+  EXPECT_GE(i, 0) << name;
+  if (i < 0) return "";
+  const Outcome o = Catalog()[i].custom->run(text);
+  if (ran) *ran = o.trace.has_value();
+  return Lessons(o.refused) + Lessons(o.notes);
+}
+
 TEST(Form, ReadsKeysValuesCommentsAndValuesCarriedOnToTheNextLines) {
   Form f("# a comment\nvalues: 5 3,8 # and one here\n  1\n\nfind: 3\n", {{"values", "numbers"}, {"find", "one"}});
   EXPECT_EQ(f.Ints("values", 0, 99, "why", 1, 9, "why"), (std::vector<int>{5, 3, 8, 1}));
@@ -260,6 +269,52 @@ std::string Draw(const View& view) {
   auto screen = ftxui::Screen::Create(ftxui::Dimension::Fixed(80), ftxui::Dimension::Fixed(24));
   ftxui::Render(screen, RenderScreen(view, 80, 24));
   return std::regex_replace(screen.ToString(), std::regex("\x1b\\[[0-9;]*m"), "");
+}
+
+TEST(Structures, TakingFromEmptyRunsAndSaysWhatTheCDoes) {
+  bool ran = false;
+  const std::string out = Try("Stack", "ops: pop, pop, push 3", &ran);
+  EXPECT_TRUE(ran);
+  EXPECT_TRUE(Has(out, "[line 1] `pop` on an empty stack (2 times): Stack.c returns NULL")) << out;
+  EXPECT_TRUE(Has(Try("Array Priority Queue", "ops: peekMax"), "prints \"Queue is empty\" and returns -1"));
+}
+
+TEST(Structures, AWordFromAnotherStructureIsRefusedWithThisOnesWords) {
+  EXPECT_TRUE(Has(Try("Queue", "ops: enqueue 1\npush 5"),
+                  "[line 2] `push` is what a stack does. Queue.c has: enqueue v, dequeue."));
+  EXPECT_TRUE(Has(Try("Stack", "ops: push 5 pop 5"), "pop takes no value, so `5` is left over"));
+  EXPECT_TRUE(Has(Try("Deque", "ops: insertRear deleteFront"), "`insertRear` needs a value after it"));
+  EXPECT_TRUE(Has(Try("Stack", "ops: push x"), "`x` is not a number."));
+}
+
+TEST(Structures, TooManyValuesOrStepsSayWhatLimitsThem) {
+  std::string many = "ops:";
+  for (int k = 0; k < 13; ++k) many += " insert 1";
+  EXPECT_TRUE(Has(Try("BST Priority Queue", many), "12 nodes at once is what fits"));
+  std::string slow = "ops:";
+  for (int k = 0; k < 48; ++k) slow += " insert 9";
+  for (int k = 0; k < 200; ++k) slow += " peekMax";
+  const std::string out = Try("Array Priority Queue", slow);
+  EXPECT_TRUE(Has(out, "a run keeps at most 4000. Each peekMax and extractMax scans the whole array, O(n).")) << out;
+}
+
+// Every example that runs draws at 80 by 24. One frame each, halfway, where marks and ghosts are
+// drawn too; a frame takes a while under the sanitizers.
+TEST(CustomScreen, EveryExampleDraws) {
+  const std::vector<std::string> source;
+  for (int i : WithCustom()) {
+    for (const Example& example : Catalog()[i].custom->examples) {
+      const Outcome outcome = Catalog()[i].custom->run(example.text);
+      if (!outcome.trace) continue;
+      Player player;
+      player.Load(*outcome.trace);
+      while (player.Position() < player.Total() / 2 && player.Forward()) {
+      }
+      const std::string out =
+          Draw({Catalog(), i, i, Page::Animation, player, InputKind::Random, source, 0, false, false, "", nullptr, true});
+      EXPECT_TRUE(Has(out, "· yours")) << Catalog()[i].name << ": " << example.name << "\n" << out;
+    }
+  }
 }
 
 TEST(CustomScreen, TheEditPageShowsTheTextTheRulesAndWhyItWasRefused) {

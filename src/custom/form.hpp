@@ -50,17 +50,22 @@ class Form {
   void Refuse(int line, std::string text);
   void Note(int line, std::string text);
   bool Ok() const { return refused_.empty(); }
-  // The trace and any notes if nothing was refused, else the reasons.
-  Outcome Run(Trace trace) const;
+  // The trace and any notes if nothing was refused, else the reasons. A trace too long to keep is
+  // refused too, and `why_long` says what made it long.
+  Outcome Run(Trace trace, const std::string& why_long = "") const;
   Outcome Refused() const;
 
  private:
   std::vector<Key> keys_;
   std::vector<Field> fields_;
   std::vector<Lesson> refused_, notes_;
+  bool unread_ = false;  // too long to read at all
 };
 
 // "5 3 8"
 std::string Join(const std::vector<int>& values);
+
+// A token as a lesson quotes it: cut short if it is long, so the lesson stays short.
+std::string Shown(const std::string& token);
 
 }  // namespace algoviz

@@ -14,5 +14,6 @@ const Custom* CustomFor(const std::string& path);
 using Customs = std::map<std::string, Custom>;
 void AddSorting(Customs& all);
 void AddSearching(Customs& all);
+void AddStructures(Customs& all);
 
 }  // namespace algoviz

@@ -9,6 +9,7 @@ namespace algoviz {
 namespace {
 
 constexpr std::size_t kLongest = 4000;  // characters; far more than any program here can show
+constexpr std::size_t kMostSteps = 4000;  // a run keeps every step, and a picture for each one
 
 std::string Trim(const std::string& s) {
   const auto first = s.find_first_not_of(" \t\r");
@@ -35,16 +36,17 @@ std::optional<std::string> KeyOf(const std::string& line, std::size_t* after) {
   return Lower(line.substr(start, end - start));
 }
 
-std::string Shown(const std::string& token) {  // a long token is cut, so a lesson stays short
+}  // namespace
+
+std::string Shown(const std::string& token) {
   return token.size() <= 12 ? token : token.substr(0, 10) + "..";
 }
-
-}  // namespace
 
 Form::Form(const std::string& text, std::vector<Key> keys) : keys_(std::move(keys)) {
   if (text.size() > kLongest) {
     Refuse(0, "That is " + std::to_string(text.size()) + " characters; nothing here can show more than " +
                   std::to_string(kLongest) + ".");
+    unread_ = true;
     return;
   }
   std::istringstream in(text);
@@ -114,6 +116,7 @@ const Form::Field* Form::Find(const char* key) const {
 
 const Form::Field* Form::Need(const char* key) {
   if (const Field* f = Find(key)) return f;
+  if (unread_) return nullptr;  // it was never read, so it is not known to be missing
   const auto known = std::find_if(keys_.begin(), keys_.end(), [&](const Key& k) { return std::string(k.name) == key; });
   Refuse(0, "Add a line `" + std::string(key) + ": ...` with " +
                 (known == keys_.end() ? std::string("its values") : std::string(known->holds)) + ".");
@@ -216,8 +219,13 @@ std::optional<std::vector<std::vector<int>>> Form::Rows(const char* key, int lo,
 void Form::Refuse(int line, std::string text) { refused_.push_back({line, std::move(text)}); }
 void Form::Note(int line, std::string text) { notes_.push_back({line, std::move(text)}); }
 
-Outcome Form::Run(Trace trace) const {
+Outcome Form::Run(Trace trace, const std::string& why_long) const {
   if (!Ok()) return Refused();
+  if (trace.steps.size() > kMostSteps) {
+    std::string text = "That makes " + std::to_string(trace.steps.size()) + " steps; a run keeps at most " +
+                       std::to_string(kMostSteps) + ".";
+    return {std::nullopt, {{0, text + (why_long.empty() ? "" : " " + why_long)}}, {}};
+  }
   return {std::move(trace), {}, notes_};
 }
 
