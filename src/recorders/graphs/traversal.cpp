@@ -102,6 +102,10 @@ struct Paint {
   GraphPanel Panel(const std::string& title = "") const { return Draw(net, node, arc, title); }
 };
 
+std::string Components(int count) {
+  return "Done: " + S(count) + (count == 1 ? " strongly connected component." : " strongly connected components.");
+}
+
 // The same graph with every arc turned round, for the second pass of Kosaraju.
 Net Reversed(Net net) {
   for (auto& arc : net.arcs) std::swap(arc.from, arc.to);
@@ -510,7 +514,7 @@ Trace FilmKosaraju(const Net& net, std::vector<int>* out) {
     ++count;
     collect(collect, u);
   }
-  shot(net, -1, "Done: " + S(count) + " strongly connected components.");
+  shot(net, -1, Components(count));
   if (out) *out = scc;
   return film.Take();
 }
@@ -566,12 +570,13 @@ Trace FilmTarjan(const Net& net, std::vector<int>* out) {
       } while (w != u);
       const std::string popped = "low = disc at " + S(u) + ": pop SCC " + S(count);
       const std::string named = popped + ": " + Joined(members) + ".";  // or, if too long, how many
-      shot(u, -1, Tone::Plain, named.size() <= 49 ? named : popped + ", " + S(static_cast<int>(members.size())) + " nodes.");
+      const std::string counted = popped + ", " + S(static_cast<int>(members.size())) + " nodes.";
+      shot(u, -1, Tone::Plain, named.size() <= 49 ? named : counted);
     }
   };
   for (int u = 0; u < net.n; ++u)
     if (!disc[u]) dfs(dfs, u);
-  shot(-1, -1, Tone::Plain, "Done: " + S(count) + " strongly connected components.");
+  shot(-1, -1, Tone::Plain, Components(count));
   if (out) *out = scc;
   return film.Take();
 }
