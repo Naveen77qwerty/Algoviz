@@ -5,7 +5,7 @@
 A terminal app that visualizes my DSA code, step by step.
 
 It lists all 113 programs from my [DSA-C-family](https://github.com/Naveen77qwerty/DSA-C-family)
-repo, shows their C and C++ source, and animates every one of them.
+repo, shows their C and C++ source, and animates every one of them, on generated input or your own.
 
 ## Features
 
@@ -20,8 +20,8 @@ repo, shows their C and C++ source, and animates every one of them.
   Heap and BST Priority Queues. Each runs a script made from the input: every value is added, some
   are taken out, and the priority queues also peek and extract the largest. Linked lists are drawn
   as nodes with their ends named, the heap and array queues as bars with free slots left blank, and
-  the BST as a tree lying on its side (it uses the first 12 values, one line each). Sorted input
-  shows the BST turning into a chain.
+  the BST as a tree of the first 12 values, standing up where there is room and on its side where
+  there is not. Sorted input shows the BST turning into a chain.
 - **Everything else is drawn as pictures**, one per step, with a caption saying what just happened:
   - **Strings** (3): KMP, Boyer-Moore and Rabin-Karp slide the pattern along the text.
   - **Matrix searches** (2) walk the grid.
@@ -88,10 +88,12 @@ With the mouse, click a program to open it and use the wheel to move through the
 
 ### Your own input
 
-`e` opens the problem on screen as text, such as `values: 5 3 8 1`, to change as you like.
+`e` opens the problem on screen as text, such as `values: 5 3 8 1`, to change as you like. Every
+program takes it: numbers, strings, graphs as `nodes:` and `edges:`, grids, points and matrices.
 `ctrl+s` runs it, `tab` puts in the next example (sorted, reversed, all the same, and inputs that
 are refused on purpose), and `esc` goes back. Text that cannot run is refused with its line and
-the reason, such as a bar too tall to draw. Text that runs but defeats the algorithm runs anyway,
+the reason, such as a bar too tall to draw, or what the C file would do with it, such as read past
+an array. Text that runs but defeats the algorithm, or that the C file gets wrong, runs anyway,
 with a note on what to watch: sorted input for quick sort is its worst case. `r`, `[` `]` and `i`
 go back to generated input.
 
@@ -114,12 +116,18 @@ Each program drawn as pictures is linked with my C file and run on 40 to 80 prob
 compare what both print or return: tables, paths, tree shapes, draw orders and bit arrays. Every
 caption must also fit at 80x24.
 
+Your own input is checked too. Each program's examples must run, or be refused when they are meant
+to be. Random text must run or be refused with a reason. The text of each generated problem must
+play the same animation. Each family is also run against my C files on problems up to the limits
+the editor takes, and every picture must fit.
+
 ## Layout
 
 | Path | Contents |
 | --- | --- |
 | `src/core` | program catalog, input generator and step player |
 | `src/recorders` | turns each algorithm into a list of steps to replay |
+| `src/custom` | reads your own input, refuses what cannot run and says why |
 | `src/ui` | screen drawing and colours |
 | `tests` | GoogleTest suites |
 | `third_party/dsa` | my DSA code, with the fixes listed in [CHANGES.md](third_party/dsa/CHANGES.md) |
