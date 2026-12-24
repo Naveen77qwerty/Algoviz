@@ -19,6 +19,7 @@ const Custom* CustomFor(const std::string& path) {
     AddDynamicProgramming(made);
     AddBacktracking(made);
     AddBranchAndBound(made);
+    AddDivideAndConquer(made);
     return made;
   }();
   const auto found = all.find(path);

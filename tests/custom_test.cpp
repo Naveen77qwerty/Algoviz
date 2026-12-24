@@ -2,6 +2,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <random>
 #include <regex>
 #include <string>
@@ -220,6 +221,14 @@ void ExpectSound(const Entry& entry, const std::string& text, const Outcome& out
     EXPECT_EQ(p.Picture()->caption.rfind("Done", 0), 0u) << entry.name << " ends on: " << p.Picture()->caption;
   } else {
     p.ToEnd();
+  }
+}
+
+TEST(Custom, EveryProgramTakesYourOwnInput) {
+  EXPECT_EQ(Catalog().size(), 113u);
+  for (const Entry& entry : Catalog()) {
+    EXPECT_NE(entry.animation, nullptr) << entry.c_file;
+    EXPECT_NE(entry.custom, nullptr) << entry.c_file;
   }
 }
 
@@ -834,6 +843,98 @@ TEST(BranchAndBoundInput, ANoteSaysWhatTheCWillDoWithThisInput) {
   EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 3\nedges: 0-1:4 1-2:5 2-0:6", "change it to #define N 3"));
   EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 5\nedges: 0-1:3 1-2:4 2-0:5 0-3:6 3-4:7 4-0:8",
                    "minimum cost of 2147483647"));
+}
+
+TEST(DivideAndConquerInput, EachLimitFitsAtItsEdgeAndSaysWhyPastIt) {
+  const std::string dc = "Algorithms/DivideAndConquer/";
+  const auto fits = [&](const std::string& name, const std::string& text) {
+    return RunsAndFits((dc + name).c_str(), text);
+  };
+  const auto refused = [&](const std::string& name, const std::string& text, const std::string& why) {
+    return Has(TryPath((dc + name).c_str(), text), why);
+  };
+  // the widest numbers in every column of the table, and the most columns
+  EXPECT_TRUE(fits("ClosestPairOfPoints", "points:" + Repeated("999 -99,", 11) + " -99 999"));
+  EXPECT_TRUE(refused("ClosestPairOfPoints", "points:" + Repeated("1 1", 13), "and 12 fit"));
+  EXPECT_TRUE(refused("ClosestPairOfPoints", "points: 0 0, 1000 1", "three places wide"));
+  EXPECT_TRUE(refused("ClosestPairOfPoints", "points: 0 0, -100 1", "three places wide"));
+  for (const char* numbers : {"x: 99999\ny: 99999", "x: -99999\ny: 99999", "x: 10000\ny: 99999", "x: 98765\ny: 9"})
+    EXPECT_TRUE(fits("Karatsuba", numbers));
+  EXPECT_TRUE(refused("Karatsuba", "x: 100000\ny: 2", "5 digits fit"));
+  EXPECT_TRUE(refused("Karatsuba", "x: 2\ny: -100000", "5 digits fit"));
+  // 15 corners: every point is on the hull, and the last caption names them all
+  std::string ring = "points:";
+  for (int k = 0; k < 15; ++k) {
+    const double a = 2 * 3.14159265358979 * k / 15;
+    ring += " " + std::to_string(std::lround(9999 * std::cos(a)));
+    ring += " " + std::to_string(std::lround(9999 * std::sin(a)));
+  }
+  EXPECT_TRUE(fits("QuickHull", ring));
+  EXPECT_TRUE(refused("QuickHull", ring + " 0 0", "15 fit"));
+  EXPECT_TRUE(refused("QuickHull", "points: 0 0, 10000 0, 0 1", "4 digits keep that from overflowing"));
+  // the widest numbers there are: the products reach 78408 and -42768, and C reaches 39204
+  const std::string wide = "99 99 99 99\n-9 99 -9 99\n99 99 99 99\n-9 99 -9 99";
+  EXPECT_TRUE(fits("StrassenMatrixMultiplication", "a:\n" + wide + "\nb:\n" + wide));
+  const std::string nines = "99 99 99 99\n99 99 99 99\n99 99 99 99\n99 99 99 99";
+  EXPECT_TRUE(fits("StrassenMatrixMultiplication", "a:\n" + nines + "\nb:\n" + wide));
+  EXPECT_TRUE(refused("StrassenMatrixMultiplication", "a:\n-10 0\n0 0\nb:\n0 0\n0 0", "two places wide"));
+  EXPECT_TRUE(refused("StrassenMatrixMultiplication",
+                      "a:\n" + Repeated(Repeated("1", 9) + "\n", 9) + "b:\n" + Repeated(Repeated("1", 9) + "\n", 9),
+                      "at most 8 rows of 8"));
+}
+
+TEST(DivideAndConquerInput, WrongInputSaysWhatTheCWouldDoWithIt) {
+  const std::string dc = "Algorithms/DivideAndConquer/";
+  const auto says = [&](const std::string& name, const std::string& text, const std::string& why) {
+    bool ran = true;
+    const std::string out = TryPath((dc + name).c_str(), text, &ran);
+    return !ran && Has(out, why);
+  };
+  EXPECT_TRUE(says("ClosestPairOfPoints", "points: 3 4", "340282346638528859811704183484516925440.0000"));
+  EXPECT_TRUE(says("ClosestPairOfPoints", "points:", "No points make no pair"));
+  EXPECT_TRUE(says("ClosestPairOfPoints", "points: 2 3, 12", "`12` is an x with no y after it"));
+  EXPECT_TRUE(says("ClosestPairOfPoints", "points: (2, 3), (4, x)", "`x` is not a number"));
+  EXPECT_TRUE(says("Karatsuba", "x: 12.5\ny: 4", "not a whole number"));
+  EXPECT_TRUE(says("Karatsuba", "x: 12\n", "the second number"));
+  EXPECT_TRUE(says("QuickHull", "points: 0 0, 5 5", "requires at least 3 points"));
+  EXPECT_TRUE(says("QuickHull", "points: 0 0", "1 point: quickHull() prints"));
+  EXPECT_TRUE(says("StrassenMatrixMultiplication", "a:\n1 2 3\n4 5 6\n7 8 9\nb:\n1 2 3\n4 5 6\n7 8 9",
+                   "3 / 2 = 1 leaves row 2 and column 2 out"));
+  EXPECT_TRUE(says("StrassenMatrixMultiplication",
+                   "a:" + Repeated(Repeated("1", 6) + "\n", 6) + "b:" + Repeated(Repeated("1", 6) + "\n", 6),
+                   "Halving 6 comes to 3, and 3 / 2 = 1 leaves a row and a column of each block out"));
+  EXPECT_TRUE(says("StrassenMatrixMultiplication", "a:\n1 2\n3 4\nb:\n5 6\n7 8", "top-left corners of 4 by 4"));
+  EXPECT_TRUE(says("StrassenMatrixMultiplication", "a:\n7\nb:\n6", "strassen() takes 1 by 1 too"));
+  EXPECT_TRUE(says("StrassenMatrixMultiplication",
+                   "a:" + Repeated(Repeated("1", 8) + "\n", 8) + "b:" + Repeated(Repeated("1", 8) + "\n", 8),
+                   "8 by 8 is more than the picture holds"));
+  EXPECT_TRUE(says("StrassenMatrixMultiplication", "a:\n1 2 3 4\n5 6 7 8\nb:\n1 2\n3 4", "A is 2 rows of 4"));
+  EXPECT_TRUE(says("StrassenMatrixMultiplication", "a:\n1 2\n3 4\nb:\n1 2 3\n4 5 6\n7 8 9", "takes one n for both"));
+}
+
+TEST(DivideAndConquerInput, ANoteSaysWhatTheCWillDoWithThisInput) {
+  const std::string dc = "Algorithms/DivideAndConquer/";
+  const auto says = [&](const std::string& name, const std::string& text, const std::string& note) {
+    return Has(TryPath((dc + name).c_str(), text), note);
+  };
+  EXPECT_EQ(TryPath("Algorithms/DivideAndConquer/ClosestPairOfPoints", "points: 0 0, 5 1, 9 7"), "");
+  EXPECT_TRUE(says("ClosestPairOfPoints", "points: 5 5, 1 9, 5 5", "B and C are the same point, (5, 5)"));
+  EXPECT_TRUE(says("ClosestPairOfPoints", "points: 4 7, 0 0, 4 3", "B and C share x = 4"));
+  // pasted as the C file writes it
+  EXPECT_TRUE(says("ClosestPairOfPoints", "points: {{2, 3}, {12, 30}, {40, 50}, {5, 1}, {12, 10}, {3, 4}}",
+                   "D and E share x = 12"));
+  EXPECT_EQ(TryPath("Algorithms/DivideAndConquer/Karatsuba", "x: 1234\ny: 5678"), "");
+  EXPECT_TRUE(says("Karatsuba", "x: 12\ny: -3", "-3 is below 10"));
+  EXPECT_EQ(TryPath("Algorithms/DivideAndConquer/QuickHull", "points: 0 0, 9 0, 4 6, 4 2"), "");
+  EXPECT_TRUE(says("QuickHull", "points: 3 5, 3 0, 3 9", "it missed B and C, the two ends"));
+  EXPECT_TRUE(says("QuickHull", "points: 3 0, 3 5, 3 9", "it missed C, the other end"));
+  EXPECT_TRUE(says("QuickHull", "points: 1 1, 1 1, 1 1", "Every point is (1, 1)"));
+  EXPECT_TRUE(says("QuickHull", "points: 0 0, 2 1, 4 2", "its two ends, C and A"));
+  EXPECT_TRUE(says("QuickHull", "points: 0 0, 2 0, 4 0, 2 3", "B is on the edge from C to A"));
+  EXPECT_TRUE(says("QuickHull", "points: 0 2, 0 0, 0 4, 4 0, 4 4", "with the smallest x, 0"));
+  EXPECT_TRUE(says("QuickHull", "points: 4 2, 4 0, 4 4, 0 0, 0 4", "with the largest x, 4"));
+  EXPECT_TRUE(says("QuickHull", "points: 0 0, 4 0, 2 4, 1 4, 3 4", "just as far from the line"));
+  EXPECT_TRUE(says("QuickHull", "points: 0 0, 6 0, 3 5, 3 5", "C and D are the same point"));
 }
 
 // ---- on screen ----

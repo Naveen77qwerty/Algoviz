@@ -1,11 +1,14 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <random>
 #include <regex>
 #include <string>
 #include <vector>
 
 #include "capture.hpp"
 #include "core/input.hpp"
+#include "fits.hpp"
 #include "recorders/divide/divide.hpp"
 
 // Your divide and conquer files, renamed per file so they can all be linked (see tests/CMakeLists.txt).
@@ -95,6 +98,129 @@ TEST(DivideAndConquer, StrassenMatchesYourCode) {
     str_freeMatrix(ca, 4);
     str_freeMatrix(cb, 4);
     str_freeMatrix(cc, 4);
+  }
+}
+
+// Every picture of the film fits the screen, and its captions are sound.
+void ExpectFits(const Trace& trace) {
+  std::string why;
+  for (const Scene& scene : trace.scenes) ASSERT_TRUE(Fits(scene, &why)) << scene.caption << "\n" << why;
+  EXPECT_EQ(BadCaption(trace), "");
+}
+
+// n points from lo to hi; a small range gives points that share an x, or a spot.
+Points Scattered(std::mt19937& rng, int n, int lo, int hi) {
+  Points points;
+  for (int k = 0; k < n; ++k)
+    points.emplace_back(lo + static_cast<int>(rng() % static_cast<unsigned>(hi - lo + 1)),
+                        lo + static_cast<int>(rng() % static_cast<unsigned>(hi - lo + 1)));
+  return points;
+}
+
+TEST(DivideAndConquer, ClosestPairMatchesYourCodeOnAnyPoints) {
+  std::mt19937 rng(41);
+  int shared_x = 0, same_spot = 0;
+  for (int round = 0; round < 150; ++round) {
+    const int n = 2 + round % 11;
+    const Points points = round % 3 == 0 ? Scattered(rng, n, 0, 3) : round % 3 == 1 ? Scattered(rng, n, -99, 999)
+                                                                                     : Scattered(rng, n, -99, 99);
+    float ours = 0;
+    const Trace trace = FilmClosestPair(points, &ours);
+    std::vector<FloatPoint> theirs;
+    for (auto [x, y] : points) theirs.push_back({static_cast<float>(x), static_cast<float>(y)});
+    ASSERT_EQ(ours, cp_closestPair(theirs.data(), n));
+    ExpectFits(trace);
+    Points sorted = points;
+    std::sort(sorted.begin(), sorted.end());
+    for (std::size_t k = 1; k < sorted.size(); ++k) {
+      shared_x += sorted[k].first == sorted[k - 1].first && sorted[k] != sorted[k - 1];
+      same_spot += sorted[k] == sorted[k - 1];
+    }
+  }
+  EXPECT_GT(shared_x, 0);
+  EXPECT_GT(same_spot, 0);
+}
+
+TEST(DivideAndConquer, KaratsubaMatchesYourCodeOnAnyNumbers) {
+  std::vector<long long> some = {0, 1, 9, 10, 11, 99, 100, 101, 999, 1000, 9999, 10000, 10001, 54321, 99999};
+  for (std::size_t k = 0, n = some.size(); k < n; ++k) some.push_back(-some[k]);
+  std::mt19937 rng(43);
+  for (int k = 0; k < 40; ++k) some.push_back(static_cast<long long>(rng() % 199999) - 99999);
+  for (std::size_t i = 0; i < some.size(); ++i)
+    for (std::size_t j = 0; j < some.size(); ++j) {
+      const long long x = some[i], y = some[j];
+      long long ours = 0;
+      const Trace trace = FilmKaratsuba(x, y, &ours);
+      ASSERT_EQ(ours, kar_karatsuba(x, y)) << x << " × " << y;
+      ASSERT_EQ(ours, x * y);
+      EXPECT_EQ(trace.scenes.back().caption.ends_with(", in one multiply."), x < 10 || y < 10) << x << " × " << y;
+      if (i < 30 && j < 30 && (i + j) % 3 == 0) ExpectFits(trace);  // drawing is slow: the picked numbers, often
+    }
+}
+
+TEST(DivideAndConquer, QuickHullMatchesYourCodeOnAnyPoints) {
+  std::mt19937 rng(47);
+  int one_x = 0;
+  for (int round = 0; round < 130; ++round) {
+    const int n = 3 + round % 13;
+    Points points = round % 3 == 0 ? Scattered(rng, n, 0, 4) : Scattered(rng, n, -9999, 9999);
+    if (round % 10 == 0)
+      for (auto& p : points) p.first = 7;  // every point at one x
+    one_x += std::all_of(points.begin(), points.end(), [&](const auto& p) { return p.first == points[0].first; });
+    Points ours;
+    const Trace trace = FilmQuickHull(points, &ours);
+    std::vector<IntPoint> theirs;
+    for (auto [x, y] : points) theirs.push_back({x, y});
+    std::vector<int> flat;
+    for (auto [x, y] : ours) flat.insert(flat.end(), {x, y});
+    ASSERT_EQ(flat, Numbers(Captured([&] { qh_quickHull(theirs.data(), n); })));
+    ExpectFits(trace);
+  }
+  EXPECT_GT(one_x, 0);
+}
+
+TEST(DivideAndConquer, StrassenMatchesYourCodeOnAnyMatrices) {
+  std::mt19937 rng(53);
+  for (int round = 0; round < 60; ++round) {
+    Square a{}, b{};
+    for (Square* m : {&a, &b})
+      for (auto& row : *m)
+        for (int& v : row)
+          v = round % 2 ? (rng() % 2 ? -9 : 99) : -9 + static_cast<int>(rng() % 109);  // the ends, or anything
+    Square ours{};
+    const Trace trace = FilmStrassen(a, b, &ours);
+    int** ca = str_allocMatrix(4);
+    int** cb = str_allocMatrix(4);
+    for (std::size_t i = 0; i < 4; ++i)
+      for (std::size_t j = 0; j < 4; ++j) {
+        ca[i][j] = a[i][j];
+        cb[i][j] = b[i][j];
+      }
+    int** cc = str_strassen(ca, cb, 4);
+    for (std::size_t i = 0; i < 4; ++i)
+      for (std::size_t j = 0; j < 4; ++j) EXPECT_EQ(ours[i][j], cc[i][j]);
+    str_freeMatrix(ca, 4);
+    str_freeMatrix(cb, 4);
+    str_freeMatrix(cc, 4);
+    ExpectFits(trace);
+  }
+}
+
+TEST(DivideAndConquer, PointsLeftOfOrBelowZeroStayInThePicture) {
+  std::mt19937 rng(59);
+  for (int round = 0; round < 200; ++round) {
+    const Points points = Scattered(rng, 3 + round % 10, round % 2 ? -9999 : -99, round % 4 < 2 ? -1 : 999);
+    for (const Trace& trace : {FilmClosestPair(points), FilmQuickHull(points)}) {
+      const auto& plot = std::get<GraphPanel>(trace.scenes.at(0).panels.at(0));
+      for (const auto& node : plot.nodes) {
+        EXPECT_TRUE(node.x >= 0 && node.x <= 100 && node.y >= 0 && node.y <= 100) << node.x << " " << node.y;
+      }
+      // the leftmost point at the left edge, when it lies left of 0
+      const auto left = [](const auto& p, const auto& q) { return p.x < q.x; };
+      if (std::min_element(points.begin(), points.end())->first <= 0) {
+        EXPECT_EQ(std::min_element(plot.nodes.begin(), plot.nodes.end(), left)->x, 0);
+      }
+    }
   }
 }
 

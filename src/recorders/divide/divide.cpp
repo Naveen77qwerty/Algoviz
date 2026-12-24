@@ -33,16 +33,20 @@ Points Spread(const std::vector<int>& input, int n, int height) {
   return points;
 }
 
-// The points as nodes where they lie, y upwards, labelled with `names`.
+// The points as nodes where they lie, y upwards, labelled with `names`; 0, 0 is the bottom left
+// corner unless a point lies left of it or below it.
 GraphPanel Plot(const Points& points, const std::vector<std::string>& names, const std::vector<Tone>& tones) {
-  int top = 1, right = 1;
+  int top = 1, right = 1, bottom = 0, left = 0;
   for (auto [x, y] : points) {
     top = std::max(top, y);
     right = std::max(right, x);
+    bottom = std::min(bottom, y);
+    left = std::min(left, x);
   }
   GraphPanel plot;
   for (std::size_t k = 0; k < points.size(); ++k)
-    plot.nodes.push_back({names[k], points[k].first * 100 / right, (top - points[k].second) * 100 / top, tones[k]});
+    plot.nodes.push_back({names[k], (points[k].first - left) * 100 / (right - left),
+                          (top - points[k].second) * 100 / (top - bottom), tones[k]});
   return plot;
 }
 
@@ -223,7 +227,9 @@ Trace FilmKaratsuba(long long x0, long long y0, long long* product_out) {
       const long long p = x * y;
       stack.back().result = S(p);
       ++film.Count("multiplies");
-      picture(S(x) + " or " + S(y) + " is one digit: just multiply, " + S(p) + ".");
+      // x < 10 holds for any negative x, so a negative number is multiplied at once, never split
+      picture(x < 0 || y < 0 ? S(x < 10 ? x : y) + " < 10: just multiply, " + S(p) + "."
+                             : S(x) + " or " + S(y) + " is one digit: just multiply, " + S(p) + ".");
       stack.pop_back();
       return p;
     }
@@ -247,7 +253,9 @@ Trace FilmKaratsuba(long long x0, long long y0, long long* product_out) {
   const long long p = rec(rec, x0, y0);
   stack.push_back({x0, y0});
   stack.back().result = S(p);
-  picture("Done: " + S(p) + " with " + S(film.Count("multiplies")) + " one-digit multiplies.");
+  const std::string multiplies = S(film.Count("multiplies"));
+  picture(film.Count("calls") == 1 ? "Done: " + S(p) + ", in one multiply."
+                                   : "Done: " + S(p) + " with " + multiplies + " one-digit multiplies.");
   if (product_out) *product_out = p;
   return film.Take();
 }
@@ -431,8 +439,18 @@ Trace FilmStrassen(const Square& a, const Square& b, Square* product_out) {
     }
     return grid;
   };
+  // A over B in one grid: beside it there is room for the products, or for C, even when the
+  // numbers in A and B have two digits, as in StrassenMatrixMultiplication.c's main()
+  const auto both = [&] {
+    GridPanel grid = matrix("", a, lit_a, nullptr, -1);
+    const GridPanel lower = matrix("", b, lit_b, nullptr, -1);
+    grid.cells.insert(grid.cells.end(), lower.cells.begin(), lower.cells.end());
+    grid.rows = {"A", "", "", "", "B", "", "", ""};
+    return grid;
+  };
   // A and B with the products while they are made, then C with the products while it is put
-  // together, then A, B and C: three panels at most, so they sit side by side at 80 columns
+  // together, then A, B and C: two panels, side by side at 80 columns, but for five-digit
+  // products, which put C above them
   enum class Phase { Products, Combine, Done };
   Phase phase = Phase::Products;
   const auto picture = [&](const std::string& caption) {
@@ -446,10 +464,7 @@ Trace FilmStrassen(const Square& a, const Square& b, Square* product_out) {
       products.cells.push_back({{S(v[0][0]), tone}, {S(v[0][1]), tone}, {S(v[1][0]), tone}, {S(v[1][1]), tone}});
     }
     std::vector<Panel> panels;
-    if (phase != Phase::Combine) {
-      panels.push_back(matrix("A", a, lit_a, nullptr, -1));
-      panels.push_back(matrix("B", b, lit_b, nullptr, -1));
-    }
+    if (phase != Phase::Combine) panels.push_back(both());
     if (phase != Phase::Products) panels.push_back(matrix("C = A × B", c, {}, &filled, lit_c));
     if (phase != Phase::Done && shown) panels.push_back(products);
     film.Shot(panels, caption);

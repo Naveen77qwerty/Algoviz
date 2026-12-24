@@ -36,6 +36,7 @@ add_library(algoviz_lib
   src/custom/dp.cpp
   src/custom/backtracking.cpp
   src/custom/branch_bound.cpp
+  src/custom/divide.cpp
   src/custom/registry.cpp
   src/custom/searching.cpp
   src/custom/sorting.cpp
