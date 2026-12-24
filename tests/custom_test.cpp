@@ -749,6 +749,93 @@ TEST(BacktrackingInput, ANoteSaysWhatTheCWillDoWithThisInput) {
                    "finds no solution."));
 }
 
+TEST(BranchAndBoundInput, EachLimitFitsAtItsEdgeAndSaysWhyPastIt) {
+  const std::string bb = "Algorithms/BranchAndBound/";
+  const auto fits = [&](const std::string& name, const std::string& text) {
+    return RunsAndFits((bb + name).c_str(), text);
+  };
+  const auto refused = [&](const std::string& name, const std::string& text, const std::string& why) {
+    return Has(TryPath((bb + name).c_str(), text), why);
+  };
+  // a snake down the columns: the longest way there is, so f reaches three digits
+  const auto snake = [](int rows, int cols) {
+    std::string text = "grid:";
+    for (int r = 0; r < rows; ++r) {
+      text += "\n";
+      for (int c = 0; c < cols; ++c) {
+        const bool gap = c % 2 == 0 || r == ((c / 2) % 2 ? 0 : rows - 1);
+        text += (c ? " " : "") + std::string(gap ? "0" : "1");
+      }
+    }
+    return text;
+  };
+  EXPECT_TRUE(fits("AStar", snake(14, 12) + "\ngoal: 0 11"));  // 89 steps away
+  EXPECT_TRUE(refused("AStar", snake(15, 12), "at most 14 rows of 12"));
+  EXPECT_TRUE(refused("AStar", snake(14, 13), "at most 14 rows of 12"));
+  const std::string five = "costs:\n99 98 97 99 98\n97 99 98 99 97\n98 97 99 97 99\n99 99 98 98 97\n97 98 99 97 98";
+  EXPECT_TRUE(fits("JobAssignmentProblem", five));
+  EXPECT_TRUE(refused("JobAssignmentProblem", "costs:" + Repeated("\n1 1 1 1 1 1", 6).substr(0), "5 fit"));
+  const std::string seven = "items:\n99 999\n98 998\n97 997\n96 996\n95 995\n94 994\n93 993";
+  EXPECT_TRUE(fits("KnapsackBranchAndBound", seven + "\ncapacity: 999"));
+  EXPECT_TRUE(fits("KnapsackBranchAndBound", seven + "\ncapacity: 300"));
+  EXPECT_TRUE(refused("KnapsackBranchAndBound", seven + "\n1 1\ncapacity: 9", "7 fit across"));
+  EXPECT_TRUE(fits("NQueensBranchAndBound", "n: 8"));
+  EXPECT_TRUE(refused("NQueensBranchAndBound", "n: 9", "sized by #define N 8"));
+  EXPECT_TRUE(fits("TravelingSalesmanProblem",
+                   "nodes: 5\nedges: 0-1:99 0-2:98 0-3:97 0-4:96 1-2:95 1-3:94 1-4:93 2-3:92 2-4:91 3-4:90"));
+  EXPECT_TRUE(refused("TravelingSalesmanProblem", "nodes: 6\nedges: 0-1:1", "5 on a ring"));
+}
+
+TEST(BranchAndBoundInput, WrongInputSaysWhatTheCWouldDoWithIt) {
+  const std::string bb = "Algorithms/BranchAndBound/";
+  const auto says = [&](const std::string& name, const std::string& text, const std::string& why) {
+    bool ran = true;
+    const std::string out = TryPath((bb + name).c_str(), text, &ran);
+    return !ran && Has(out, why);
+  };
+  EXPECT_TRUE(says("AStar", "grid:\n0 0\n0 0\nstart: 0 2", "would read gScore past them"));
+  EXPECT_TRUE(says("AStar", "grid:\n0 0\n0 0\ngoal: 1", "takes a row and then a column"));
+  EXPECT_TRUE(says("AStar", "grid:\n0 3\n0 0", "isValid() walks only where it finds 0"));
+  EXPECT_TRUE(says("AStar", "grid:\n..#\n...", "write 0 for an open cell and 1 for a wall"));
+  EXPECT_TRUE(says("AStar", "grid:\n0010\n0000", "put a space between the numbers"));
+  EXPECT_TRUE(says("JobAssignmentProblem", "costs:\n1 2 3\n4 5 6", "the costs are N by N"));
+  EXPECT_TRUE(says("JobAssignmentProblem", "costs:\n1 2\n3 100", "two digits wide"));
+  EXPECT_TRUE(says("KnapsackBranchAndBound", "items:\n0 5\ncapacity: 4", "sortItems() divide by 0"));
+  EXPECT_TRUE(says("KnapsackBranchAndBound", "items:\n-2 5\ncapacity: 4", "make room in the bag"));
+  EXPECT_TRUE(says("KnapsackBranchAndBound", "items:\n2 5\ncapacity: -1", "less than nothing"));
+  EXPECT_TRUE(says("NQueensBranchAndBound", "n: 0", "returns 1 at once"));
+  EXPECT_TRUE(says("NQueensBranchAndBound", "n: -2", "loop over columns would never run"));
+  EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 4\nedges: 0-1:5 1-2:5 2-0:5 2-3:5", "City 3 has 1 road"));
+  EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 3\nedges: 0-1:5 1-2:5", "secondMin() returns INT_MAX"));
+  EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 1\nedges:", "firstMin() returns INT_MAX"));
+  EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 3\nedges: 0-1:0 1-2:5 2-0:5", "holds 0 where there is no road"));
+  EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 3\nedges: 0-1:4 1-2:5 2-0:5 1-1:2", "cost[i][i] must stay 0"));
+  EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 3\nedges: 0>1:4 1-2:5 2-0:5", "go both ways"));
+}
+
+TEST(BranchAndBoundInput, ANoteSaysWhatTheCWillDoWithThisInput) {
+  const std::string bb = "Algorithms/BranchAndBound/";
+  const auto says = [&](const std::string& name, const std::string& text, const std::string& note) {
+    return Has(TryPath((bb + name).c_str(), text), note);
+  };
+  EXPECT_EQ(TryPath("Algorithms/BranchAndBound/AStar", "grid:\n0 0 0 0 1\n1 1 0 1 0\n0 0 0 0 0\n0 1 1 1 0\n0 0 0 0 0"),
+            "");
+  EXPECT_TRUE(says("AStar", "grid:\n0 0 0\n0 0 0", "change them to 2 and 3"));
+  EXPECT_TRUE(says("AStar", "grid:\n1 0\n0 0", "never checks it"));
+  EXPECT_TRUE(says("AStar", "grid:\n0 0\n0 1", "never lets the search into it"));
+  EXPECT_TRUE(says("AStar", "grid:\n0 0\n0 0\nstart: 1 0\ngoal: 1 0", "at a cost of 0"));
+  EXPECT_TRUE(says("JobAssignmentProblem", "costs:\n7", "for this 1 worker"));
+  EXPECT_TRUE(says("JobAssignmentProblem", "costs:\n1 2 3\n4 5 6\n7 8 9", "change it to #define N 3"));
+  EXPECT_TRUE(says("KnapsackBranchAndBound", "items:\n1 10\n1 4\n1 -5\ncapacity: 3", "missed 14 and returns 10"));
+  EXPECT_TRUE(says("KnapsackBranchAndBound", "items:\n1 10\n1 -5\ncapacity: 1", "still finds the best, 10"));
+  EXPECT_TRUE(says("KnapsackBranchAndBound", "items:\n1 10\ncapacity: 0", "bound() gives it 0"));
+  EXPECT_TRUE(says("KnapsackBranchAndBound", "items:\ncapacity: 5", "already n - 1"));
+  EXPECT_TRUE(says("NQueensBranchAndBound", "n: 3", "No way exists to place 3 queens"));
+  EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 3\nedges: 0-1:4 1-2:5 2-0:6", "change it to #define N 3"));
+  EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 5\nedges: 0-1:3 1-2:4 2-0:5 0-3:6 3-4:7 4-0:8",
+                   "minimum cost of 2147483647"));
+}
+
 // ---- on screen ----
 
 std::string Draw(const View& view) {

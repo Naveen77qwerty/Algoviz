@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "recorders/film.hpp"
+#include "recorders/graphs/net.hpp"
 
 namespace algoviz {
 namespace {
@@ -27,41 +28,43 @@ std::string OneDecimal(float v) {
 
 Maze MakeMaze(const std::vector<int>& input) {
   auto rng = Seeded(input);
-  Maze maze{};
+  Maze maze;
+  maze.cells.assign(5, std::vector<int>(5, 0));
   const int walls = 5 + static_cast<int>(rng() % 5);
   for (int k = 0; k < walls; ++k) {
     const int r = static_cast<int>(rng() % 5), c = static_cast<int>(rng() % 5);
     if ((r == 0 && c == 0) || (r == 4 && c == 4)) continue;
-    maze[static_cast<std::size_t>(r)][static_cast<std::size_t>(c)] = 1;
+    maze.cells[static_cast<std::size_t>(r)][static_cast<std::size_t>(c)] = 1;
   }
   return maze;
 }
 
 Trace FilmAStar(const Maze& maze, std::vector<int>* path_out) {
-  constexpr int R = 5, C = 5, dest_r = 4, dest_c = 4;
+  const int R = static_cast<int>(maze.cells.size()), C = static_cast<int>(maze.cells.front().size());
+  const int src_r = maze.start.first, src_c = maze.start.second, dest_r = maze.goal.first, dest_c = maze.goal.second;
+  const auto wall = [&](int r, int c) {
+    return maze.cells[static_cast<std::size_t>(r)][static_cast<std::size_t>(c)] != 0;
+  };
   Film film;
-  int g[R][C], parent_r[R][C] = {}, parent_c[R][C] = {};
-  bool closed[R][C] = {};
-  for (auto& row : g)
-    for (int& v : row) v = INT_MAX;
-  g[0][0] = 0;
-  const auto h = [](int r, int c) { return std::abs(r - dest_r) + std::abs(c - dest_c); };
+  using Grid = std::vector<std::vector<int>>;
+  Grid g(static_cast<std::size_t>(R), std::vector<int>(static_cast<std::size_t>(C), INT_MAX));
+  Grid parent_r(g.size(), std::vector<int>(static_cast<std::size_t>(C))), parent_c = parent_r, closed = parent_r;
+  g[static_cast<std::size_t>(src_r)][static_cast<std::size_t>(src_c)] = 0;
+  const auto h = [&](int r, int c) { return std::abs(r - dest_r) + std::abs(c - dest_c); };
   int cur_r = -1, cur_c = -1;
   std::vector<std::pair<int, int>> changed, path;
   const auto picture = [&](const std::string& caption) {
     GridPanel grid;
-    for (int k = 0; k < R; ++k) {
-      grid.rows.push_back(S(k));
-      grid.columns.push_back(S(k));
-    }
+    for (int k = 0; k < R; ++k) grid.rows.push_back(S(k));
+    for (int k = 0; k < C; ++k) grid.columns.push_back(S(k));
     for (int r = 0; r < R; ++r) {
       grid.cells.emplace_back();
       for (int c = 0; c < C; ++c) {
         Cell cell{"·", Tone::Plain};
-        if (maze[static_cast<std::size_t>(r)][static_cast<std::size_t>(c)]) {
+        if (wall(r, c)) {
           cell = {"██", Tone::Dim};
         } else if (g[r][c] != INT_MAX) {
-          cell = {S(g[r][c] + h(r, c)), closed[r][c] ? Tone::Done : Tone::Look};
+          cell = {S(g[r][c] + h(r, c)), closed[r][c] != 0 ? Tone::Done : Tone::Look};
         } else if (r == dest_r && c == dest_c) {
           cell = {"G", Tone::Plain};
         }
@@ -73,7 +76,7 @@ Trace FilmAStar(const Maze& maze, std::vector<int>* path_out) {
     }
     film.Shot({grid}, caption);
   };
-  picture("From (0,0) to G. Each cell shows f = g + h.");
+  picture("From (" + S(src_r) + "," + S(src_c) + ") to G. Each cell shows f = g + h.");
   const int dr[] = {-1, 1, 0, 0}, dc[] = {0, 0, -1, 1};
   std::vector<int> out;
   for (;;) {
@@ -97,7 +100,7 @@ Trace FilmAStar(const Maze& maze, std::vector<int>* path_out) {
     if (x == dest_r && y == dest_c) {
       for (int r = x, c = y;;) {
         path.insert(path.begin(), {r, c});
-        if (r == 0 && c == 0) break;
+        if (r == src_r && c == src_c) break;
         const int pr = parent_r[r][c], pc = parent_c[r][c];
         r = pr;
         c = pc;
@@ -111,9 +114,7 @@ Trace FilmAStar(const Maze& maze, std::vector<int>* path_out) {
     closed[x][y] = true;
     for (int d = 0; d < 4; ++d) {
       const int nx = x + dr[d], ny = y + dc[d];
-      if (nx < 0 || nx >= R || ny < 0 || ny >= C || maze[static_cast<std::size_t>(nx)][static_cast<std::size_t>(ny)] ||
-          closed[nx][ny])
-        continue;
+      if (nx < 0 || nx >= R || ny < 0 || ny >= C || wall(nx, ny) || closed[nx][ny]) continue;
       if (g[x][y] + 1 < g[nx][ny]) {
         g[nx][ny] = g[x][y] + 1;
         parent_r[nx][ny] = x;
@@ -133,20 +134,20 @@ Trace FilmAStar(const Maze& maze, std::vector<int>* path_out) {
 
 Costs MakeJobCosts(const std::vector<int>& input) {
   auto rng = Seeded(input);
-  Costs cost{};
+  Costs cost(4, std::vector<int>(4));
   for (auto& row : cost)
     for (int& v : row) v = 1 + static_cast<int>(rng() % 9);
   return cost;
 }
 
 Trace FilmJobAssignment(const Costs& cost, std::vector<int>* answer) {
-  constexpr int N = 4;
+  const int N = static_cast<int>(cost.size());
   struct Node {
-    std::array<int, N> assigned{}, assignment{};
+    std::vector<int> assigned, assignment;
     int level = -1, pair_cost = 0, total = 0;
   };
   const auto at = [&](int i, int j) { return cost[static_cast<std::size_t>(i)][static_cast<std::size_t>(j)]; };
-  const auto lower = [&](int level, const std::array<int, N>& assigned) {  // calculateCost
+  const auto lower = [&](int level, const std::vector<int>& assigned) {  // calculateCost
     int sum = 0;
     for (int i = level + 1; i < N; ++i) {
       int min = INT_MAX;
@@ -185,7 +186,8 @@ Trace FilmJobAssignment(const Costs& cost, std::vector<int>* answer) {
     }
     GridPanel live;
     live.title = S(static_cast<int>(queue.size())) + " live";
-    live.columns = {"w0", "w1", "w2", "w3", "cost"};
+    for (int i = 0; i < N; ++i) live.columns.push_back("w" + S(i));
+    live.columns.push_back("cost");
     constexpr std::size_t kRows = 10;
     for (std::size_t k = 0; k < queue.size() && k < kRows; ++k) {
       const Node& node = queue[k];
@@ -200,7 +202,8 @@ Trace FilmJobAssignment(const Costs& cost, std::vector<int>* answer) {
     film.Shot({matrix, live}, caption);
   };
   Node root;
-  root.assignment.fill(-1);
+  root.assigned.assign(static_cast<std::size_t>(N), 0);
+  root.assignment.assign(static_cast<std::size_t>(N), -1);
   root.total = lower(-1, root.assigned);
   queue.push_back(root);
   fresh = queue.size();
@@ -243,7 +246,7 @@ Trace FilmJobAssignment(const Costs& cost, std::vector<int>* answer) {
       ++added;
     }
     show = false;
-    picture("Worker " + S(level) + " tries each free job: " + S(added) + " new nodes.");
+    picture("Worker " + S(level) + " tries each free job: " + S(added) + (added == 1 ? " new node." : " new nodes."));
     show = true;
   }
   if (answer) *answer = out;
@@ -316,7 +319,7 @@ Trace FilmKnapsackBranchAndBound(const Bag& bag, int* profit_out) {
     GridPanel waiting;
     waiting.title = "queue, best " + S(best);
     waiting.columns = {"profit", "weight", "bound"};
-    constexpr std::size_t kRows = 8;
+    constexpr std::size_t kRows = 6;  // under the items, with a line to say how many more
     for (std::size_t k = front; k < queue.size() && k < front + kRows; ++k) {
       const Node& node = queue[k];
       waiting.rows.push_back(node.choices.empty() ? "start" : node.choices);
@@ -358,8 +361,9 @@ Trace FilmKnapsackBranchAndBound(const Bag& bag, int* profit_out) {
     const bool keep_take = u.bound > static_cast<float>(best);
     if (keep_take) queue.push_back(u);
     ++film.Count("nodes");
-    picture("Take " + name + ": profit " + S(u.profit) + news + ", bound " + OneDecimal(u.bound) +
-            (keep_take ? ": queued." : ": dropped."));
+    const std::string verdict = ", bound " + OneDecimal(u.bound) + (keep_take ? ": queued." : ": dropped.");
+    const std::string take = "Take " + name + ": profit " + S(u.profit) + news + verdict;
+    picture(take.size() <= 49 ? take : "Take " + name + ": " + S(u.profit) + news + verdict);
     u.weight = v.weight;
     u.profit = v.profit;
     u.choices = v.choices + "✗";
@@ -447,16 +451,20 @@ Trace FilmNQueensBranchAndBound(int n, std::vector<int>* columns_out) {
   const bool found = solve(solve, 0);
   row = fresh_col = fresh_d1 = fresh_d2 = -1;
   blocked.clear();
-  picture(found ? "Done: " + S(n) + " queens, none attacking." : "Done: no way to place them.");
+  picture(!found  ? "Done: no way to place them."
+          : n == 1 ? "Done: 1 queen, with none to attack."
+                   : "Done: " + S(n) + " queens, none attacking.");
   if (columns_out) *columns_out = found ? queen : std::vector<int>{};
   return film.Take();
 }
+
+int BranchQueensFor(const std::vector<int>& input) { return Sized(input, 4, 8); }
 
 // ---- travelling salesman: depth first over tours, cut off when the bound reaches the best ----
 
 Costs MakeDistances(const std::vector<int>& input) {
   auto rng = Seeded(input);
-  Costs cost{};
+  Costs cost(4, std::vector<int>(4, 0));
   for (int i = 0; i < 4; ++i)
     for (int j = i + 1; j < 4; ++j)
       cost[static_cast<std::size_t>(i)][static_cast<std::size_t>(j)] =
@@ -465,7 +473,7 @@ Costs MakeDistances(const std::vector<int>& input) {
 }
 
 Trace FilmTravelingSalesman(const Costs& cost, std::vector<int>* answer) {
-  constexpr int N = 4;
+  const int N = static_cast<int>(cost.size());
   const auto at = [&](int i, int j) { return cost[static_cast<std::size_t>(i)][static_cast<std::size_t>(j)]; };
   const auto first_min = [&](int i) {
     int min = INT_MAX;
@@ -486,13 +494,16 @@ Trace FilmTravelingSalesman(const Costs& cost, std::vector<int>* answer) {
     }
     return second;
   };
-  // the four cities as a triangle with one in the middle, so no two lines cross
   Net net;
   net.n = N;
   net.weighted = true;
-  net.spots = {{50, 62}, {50, 0}, {100, 100}, {0, 100}};
+  if (N == 4)
+    net.spots = {{50, 62}, {50, 0}, {100, 100}, {0, 100}};  // a triangle with one in the middle: no two lines cross
+  else
+    Ring(net);
   for (int i = 0; i < N; ++i)
-    for (int j = i + 1; j < N; ++j) net.arcs.push_back({i, j, at(i, j)});
+    for (int j = i + 1; j < N; ++j)
+      if (at(i, j) != 0) net.arcs.push_back({i, j, at(i, j)});
 
   Film film;
   int best = INT_MAX;
@@ -524,6 +535,10 @@ Trace FilmTravelingSalesman(const Costs& cost, std::vector<int>* answer) {
   const auto rec = [&](const auto& self, int bound, int weight, int level) -> void {
     const int last = path.back();
     if (level == N) {
+      if (at(last, 0) == 0) {  // the C file checks for the road home before it adds it
+        picture("No road from " + S(last) + " back to 0: no tour here.");
+        return;
+      }
       const int tour = weight + at(last, 0);
       trying = 0;
       if (tour < best) {
@@ -566,7 +581,7 @@ Trace FilmTravelingSalesman(const Costs& cost, std::vector<int>* answer) {
   rec(rec, start_bound, 0, 1);
   std::string tour;
   for (int v : best_tour) tour += (tour.empty() ? "" : " ") + S(v);
-  picture("Done: " + tour + ", cost " + S(best) + ".");
+  picture(best_tour.empty() ? "Done: no tour visits every city." : "Done: " + tour + ", cost " + S(best) + ".");
   if (answer) {
     *answer = {best};
     answer->insert(answer->end(), best_tour.begin(), best_tour.end());
@@ -577,7 +592,7 @@ Trace FilmTravelingSalesman(const Costs& cost, std::vector<int>* answer) {
 Trace RecordAStar(std::vector<int> input) { return FilmAStar(MakeMaze(input)); }
 Trace RecordJobAssignment(std::vector<int> input) { return FilmJobAssignment(MakeJobCosts(input)); }
 Trace RecordKnapsackBranchAndBound(std::vector<int> input) { return FilmKnapsackBranchAndBound(MakeBranchBag(input)); }
-Trace RecordNQueensBranchAndBound(std::vector<int> input) { return FilmNQueensBranchAndBound(Sized(input, 4, 8)); }
+Trace RecordNQueensBranchAndBound(std::vector<int> input) { return FilmNQueensBranchAndBound(BranchQueensFor(input)); }
 Trace RecordTravelingSalesman(std::vector<int> input) { return FilmTravelingSalesman(MakeDistances(input)); }
 
 }  // namespace algoviz

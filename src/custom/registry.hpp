@@ -25,5 +25,6 @@ void AddMatching(Customs& all);
 void AddGreedy(Customs& all);
 void AddDynamicProgramming(Customs& all);
 void AddBacktracking(Customs& all);
+void AddBranchAndBound(Customs& all);
 
 }  // namespace algoviz
