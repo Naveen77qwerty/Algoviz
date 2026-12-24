@@ -73,6 +73,16 @@ allocated: `BinarySearchTree.c`'s `levelOrder()` now frees its queue, and `Binar
   0 is still 0, column 0 is filled like the rest, and `topDown()` stops only when the items run out.
   `Knapsack01.cpp` and the one-row versions had it right already.
 
+## C: a bound that cut the best tour
+
+- `BranchAndBound/TravelingSalesmanProblem.c` (and the C++ copy) took the wrong estimates out of its
+  bound as a tour grew: the start city's cheapest edge where its second cheapest belongs, and the
+  second cheapest of the city it left where its cheapest belongs. The halves also rounded down. The
+  bound could then rise above a real tour, which was cut: with roads 0-1:10, 0-2:3, 0-3:22, 1-2:4,
+  1-3:22 and 2-3:13 it printed 49 for a tour of 48. Tried against every tour on 155,423 random maps
+  of 4 cities it was wrong on 4,258; with the estimates swapped and the halves rounded up, on none,
+  nor on maps of 3, 5 or 6 cities.
+
 ## C++
 
 - `stack_&_queues/Stack.cpp`, `Queue.cpp`, `CircularQueue.cpp`, `Deque.cpp` and

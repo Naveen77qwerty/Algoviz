@@ -71,15 +71,17 @@ void tspRec(vector<vector<int>> &cost, int currBound, int currWeight, int level,
       int temp = currBound;
       currWeight += cost[currPath[level - 1]][i];
 
-      // update the bound: subtract out the edge estimate we're now
-      // replacing with the actual edge we just took. Root's edges use
-      // firstMin on both ends since neither endpoint has committed to an
-      // edge yet; everyone else uses secondMin for the "from" city since
-      // its firstMin was already spent on the edge into it.
+      // update the bound: the edge just taken now counts in full in
+      // currWeight, so take out the halves of the estimates it replaces.
+      // Each city's other tour edge costs at least its cheapest one, so
+      // from the start city both ends give up their second cheapest edge;
+      // after that, the city we leave gives up the cheapest edge still
+      // counted for it, and the city we enter its second cheapest. The
+      // halves round up, so the bound never rises above a real tour.
       if (level == 1) {
-        currBound -= ((firstMin(cost, currPath[level - 1]) + firstMin(cost, i)) / 2);
+        currBound -= ((secondMin(cost, currPath[level - 1]) + secondMin(cost, i) + 1) / 2);
       } else {
-        currBound -= ((secondMin(cost, currPath[level - 1]) + firstMin(cost, i)) / 2);
+        currBound -= ((firstMin(cost, currPath[level - 1]) + secondMin(cost, i) + 1) / 2);
       }
 
       // prune: if even the optimistic bound can't beat what we already

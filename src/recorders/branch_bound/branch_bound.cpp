@@ -542,8 +542,8 @@ Trace FilmTravelingSalesman(const Costs& cost, std::vector<int>* answer) {
     for (int i = 0; i < N; ++i) {
       if (at(last, i) == 0 || std::find(path.begin(), path.end(), i) != path.end()) continue;
       const int new_weight = weight + at(last, i);
-      const int new_bound =
-          bound - (level == 1 ? (first_min(last) + first_min(i)) / 2 : (second_min(last) + first_min(i)) / 2);
+      const int new_bound = bound - (level == 1 ? (second_min(last) + second_min(i) + 1) / 2
+                                                : (first_min(last) + second_min(i) + 1) / 2);
       trying = i;
       ++film.Count("branches");
       const std::string sum = S(last) + "→" + S(i) + ": " + S(new_bound) + " + " + S(new_weight) + " = " +
