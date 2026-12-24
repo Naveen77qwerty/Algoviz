@@ -296,5 +296,103 @@ TEST(DynamicProgramming, TheTableShowsWhichCellsACellIsMadeFrom) {
   EXPECT_EQ(grid.cells[1][0].tone, Tone::Look);    // the diagonal it comes from
 }
 
+// Any problem the C files can take: from none or nothing to the most their arrays hold, with items
+// that weigh nothing, values that repeat and amounts no coin makes.
+std::vector<int> Any(std::mt19937& rng, int fewest, int most, int least, int largest) {
+  const int n = fewest + static_cast<int>(rng() % static_cast<unsigned>(most - fewest + 1));
+  std::vector<int> out(static_cast<std::size_t>(n));
+  for (int& v : out) v = least + static_cast<int>(rng() % static_cast<unsigned>(largest - least + 1));
+  return out;
+}
+
+std::string AnyWord(std::mt19937& rng, int most) {
+  static const std::string kAlphabets[] = {"AB", "ABCD", "abcdefghijklmnopqrstuvwxyz", "a b"};
+  const std::string& abc = kAlphabets[rng() % 4];
+  std::string out(rng() % static_cast<unsigned>(most + 1), ' ');
+  for (char& c : out) c = abc[rng() % abc.size()];
+  return out;
+}
+
+TEST(DynamicProgramming, EveryTableMatchesYourCodeOnAnyProblem) {
+  std::mt19937 rng(71);
+  for (int n = 0; n <= 91; ++n) {
+    long long a = 0, b = 0, f = 0, g = 0;
+    const Trace bottom_up = FilmFibonacci(n, &a), variants = FilmFibonacciVariants(n, &b);
+    if (n <= 20) {  // past F(20) the numbers outgrow a caption
+      EXPECT_EQ(BadCaption(bottom_up), "") << n;
+      EXPECT_EQ(BadCaption(variants), "") << n;
+    }
+    for (int i = 0; i <= 91; ++i) fibv_memo[i] = -1;
+    fibv_fastDoubling(n, &f, &g);
+    EXPECT_EQ(a, fibonacci(n)) << n;
+    EXPECT_EQ(b, fibv_topDown(n)) << n;
+    EXPECT_EQ(b, f) << n;
+  }
+  for (int round = 0; round < 200; ++round) {
+    const std::string what = "round " + std::to_string(round);
+    long long a = 0, b = 0;
+
+    Coins coins{Any(rng, 0, 5, 1, 20), static_cast<int>(rng() % 31)};
+    EXPECT_EQ(BadCaption(FilmCoinChange(coins, &a)), "") << what;
+    EXPECT_EQ(BadCaption(FilmCoinChangeVariants(coins, &b)), "") << what;
+    const int k = static_cast<int>(coins.coins.size());
+    EXPECT_EQ(a, coin_coinChange(coins.coins.data(), k, coins.amount)) << what;
+    for (int i = 0; i <= 1000; ++i) coinv_memo[i] = -2;
+    EXPECT_EQ(b, coinv_topDown(coins.coins.data(), k, coins.amount)) << what;
+    EXPECT_EQ(b, coinv_bfs(coins.coins.data(), k, coins.amount)) << what;
+
+    Knapsack bag{Any(rng, 0, 6, 0, 8), {}, static_cast<int>(rng() % 16)};
+    bag.values = Any(rng, static_cast<int>(bag.weights.size()), static_cast<int>(bag.weights.size()), 0, 20);
+    EXPECT_EQ(BadCaption(FilmKnapsack(bag, &a)), "") << what;
+    EXPECT_EQ(BadCaption(FilmKnapsackVariants(bag, &b)), "") << what;
+    const int items = static_cast<int>(bag.weights.size());
+    EXPECT_EQ(a, knap_knapsack01(bag.weights.data(), bag.values.data(), items, bag.capacity)) << what;
+    std::memset(knapv_memo, -1, sizeof knapv_memo);
+    EXPECT_EQ(b, knapv_topDown(bag.weights.data(), bag.values.data(), items, 0, bag.capacity)) << what;
+    EXPECT_EQ(b, knapv_spaceOptimized(bag.weights.data(), bag.values.data(), items, bag.capacity)) << what;
+
+    Subset subset{Any(rng, 0, 7, 0, 12), static_cast<int>(rng() % 21)};
+    EXPECT_EQ(BadCaption(FilmSubsetSum(subset, &a)), "") << what;
+    EXPECT_EQ(BadCaption(FilmSubsetSumVariants(subset, &b)), "") << what;
+    const int count = static_cast<int>(subset.set.size());
+    EXPECT_EQ(a, subsetSum(subset.set.data(), count, subset.sum)) << what;
+    std::memset(subv_memo, -1, sizeof subv_memo);
+    EXPECT_EQ(b, subv_topDown(subset.set.data(), count, 0, subset.sum)) << what;
+    EXPECT_EQ(b, subv_spaceOptimized(subset.set.data(), count, subset.sum)) << what;
+
+    Words words{AnyWord(rng, 9), AnyWord(rng, 9)};
+    const std::string pair = what + " \"" + words.a + "\" \"" + words.b + "\"";
+    long long c = 0, d = 0;
+    EXPECT_EQ(BadCaption(FilmLevenshtein(words, &a)), "") << pair;
+    EXPECT_EQ(BadCaption(FilmLevenshteinVariants(words, &b)), "") << pair;
+    EXPECT_EQ(BadCaption(FilmLcs(words, &c)), "") << pair;
+    EXPECT_EQ(BadCaption(FilmLcsVariants(words, &d)), "") << pair;
+    EXPECT_EQ(a, lev_levenshtein(words.a.data(), words.b.data())) << pair;
+    std::memset(levv_memo, -1, sizeof levv_memo);
+    EXPECT_EQ(b, levv_topDown(words.a.c_str(), words.b.c_str(), 0, 0)) << pair;
+    EXPECT_EQ(b, levv_twoRow(words.a.c_str(), words.b.c_str())) << pair;
+    EXPECT_EQ(c, lcs_lcs(words.a.data(), words.b.data())) << pair;
+    std::memset(lcsv_memo, -1, sizeof lcsv_memo);
+    EXPECT_EQ(d, lcsv_topDown(words.a.c_str(), words.b.c_str(), 0, 0)) << pair;
+    EXPECT_EQ(d, lcsv_twoRow(words.a.c_str(), words.b.c_str())) << pair;
+
+    std::vector<int> arr = Any(rng, 1, 12, rng() % 2 ? -9 : 1, rng() % 2 ? 9 : 999);
+    EXPECT_EQ(BadCaption(FilmLis(arr, &a)), "") << what;
+    EXPECT_EQ(BadCaption(FilmLisVariants(arr, &b)), "") << what;
+    const int length = static_cast<int>(arr.size());
+    EXPECT_EQ(a, longestIncreasingSubsequence(arr.data(), length)) << what;
+    EXPECT_EQ(b, lisv_topDown(arr.data(), length)) << what;
+    EXPECT_EQ(b, lisv_patience(arr.data(), length)) << what;
+
+    std::vector<int> dims = Any(rng, 2, 8, 1, 30);
+    EXPECT_EQ(BadCaption(FilmMatrixChain(dims, &a)), "") << what;
+    EXPECT_EQ(BadCaption(FilmMatrixChainVariants(dims, &b)), "") << what;
+    const int sizes = static_cast<int>(dims.size());
+    EXPECT_EQ(a, matrixChainMultiplication(dims.data(), sizes)) << what;
+    std::memset(mcmv_memo, -1, sizeof mcmv_memo);
+    EXPECT_EQ(b, mcmv_topDown(dims.data(), 1, sizes - 1)) << what;
+  }
+}
+
 }  // namespace
 }  // namespace algoviz

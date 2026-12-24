@@ -16,11 +16,23 @@ namespace {
 std::string S(long long v) { return std::to_string(v); }
 
 // The calls that are waiting, outermost first; the last one is running.
+// The calls waiting, newest last. Deeper than a row has room for, the oldest give way to "…" and the
+// title says how many there are.
 GridPanel Calls(const std::vector<std::string>& stack) {
   const int n = static_cast<int>(stack.size());
-  return Table(n ? "calls waiting, newest last" : "no calls waiting", {}, {}, 1, n,
-               [&](int, int c) { return stack[static_cast<std::size_t>(c)]; },
-               [&](int, int c) { return c + 1 == n ? Tone::Mark : Tone::Look; });
+  std::size_t widest = 1;
+  for (const auto& call : stack) widest = std::max(widest, call.size());
+  const int room = 48 / static_cast<int>(widest + 1);  // cells a row holds, each as wide as the widest
+  const int from = n > room ? n - room + 1 : 0;       // the first call shown; one cell is left for "…"
+  const int shown = n - from + (from > 0);
+  const std::string title = n == 0 ? "no calls waiting"
+                            : from ? std::to_string(n) + " calls waiting, newest last"
+                                   : "calls waiting, newest last";
+  return Table(title, {}, {}, 1, shown,
+               [&](int, int c) {
+                 return from && c == 0 ? std::string("…") : stack[static_cast<std::size_t>(from + c - (from > 0))];
+               },
+               [&](int, int c) { return c + 1 == shown ? Tone::Mark : from && c == 0 ? Tone::Dim : Tone::Look; });
 }
 
 using Grid2 = std::vector<std::vector<long long>>;
@@ -455,7 +467,7 @@ Trace FilmLevenshteinVariants(const Words& p, long long* answer) {
                                    });
   film.Shot({Table("", {"top-down", "two rows"}, {}, 1, 2, [&](int, int c) { return S(c ? second : first); },
                    [](int, int) { return Tone::Done; })},
-            "Done: both say " + S(first) + " edits.");
+            "Done: both say " + S(first) + (first == 1 ? " edit." : " edits."));
   if (answer) *answer = first;
   return film.Take();
 }
@@ -474,7 +486,7 @@ Trace FilmLcsVariants(const Words& p, long long* answer) {
                                    });
   film.Shot({Table("", {"top-down", "two rows"}, {}, 1, 2, [&](int, int c) { return S(c ? second : first); },
                    [](int, int) { return Tone::Done; })},
-            "Done: both say the LCS has " + S(first) + " letters.");
+            "Done: both say the LCS has " + S(first) + (first == 1 ? " letter." : " letters."));
   if (answer) *answer = first;
   return film.Take();
 }
@@ -597,7 +609,8 @@ Trace FilmMatrixChainVariants(const std::vector<int>& dims, long long* answer) {
   return film.Take();
 }
 
-Trace RecordFibonacciVariants(std::vector<int> input) { return FilmFibonacciVariants(Sized(input, 4, 7)); }
+// The call tree has a level for each n, and 6 is what fits down beside the memo
+Trace RecordFibonacciVariants(std::vector<int> input) { return FilmFibonacciVariants(Sized(input, 4, 6)); }
 Trace RecordCoinChangeVariants(std::vector<int> input) { return FilmCoinChangeVariants(MakeCoins(input)); }
 Trace RecordKnapsackVariants(std::vector<int> input) { return FilmKnapsackVariants(MakeKnapsack(input)); }
 Trace RecordSubsetSumVariants(std::vector<int> input) { return FilmSubsetSumVariants(MakeSubset(input)); }

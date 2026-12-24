@@ -23,5 +23,6 @@ void AddGraphs(Customs& all);
 void AddWeightedGraphs(Customs& all);
 void AddMatching(Customs& all);
 void AddGreedy(Customs& all);
+void AddDynamicProgramming(Customs& all);
 
 }  // namespace algoviz

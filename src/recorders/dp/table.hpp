@@ -10,7 +10,14 @@ namespace algoviz::table {
 inline constexpr long long kUnset = -(1LL << 40);  // a cell not filled in yet, drawn blank
 
 inline std::string Num(long long v) { return v == kUnset ? "" : v >= (1 << 29) ? "∞" : std::to_string(v); }
-inline std::string Ch(char c) { return std::string(1, c); }
+inline std::string Ch(char c) { return c == ' ' ? "␣" : std::string(1, c); }  // a space, drawn so it shows
+
+// A word as a title or caption shows it: its spaces drawn, and "" when it is empty.
+inline std::string Word(const std::string& s) {
+  std::string out = s.empty() ? "\"\"" : "";
+  for (char c : s) out += Ch(c);
+  return out;
+}
 
 inline std::vector<std::string> Indices(int from, int to) {
   std::vector<std::string> out;

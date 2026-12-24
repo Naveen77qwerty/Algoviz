@@ -16,6 +16,7 @@ const Custom* CustomFor(const std::string& path) {
     AddWeightedGraphs(made);
     AddMatching(made);
     AddGreedy(made);
+    AddDynamicProgramming(made);
     return made;
   }();
   const auto found = all.find(path);

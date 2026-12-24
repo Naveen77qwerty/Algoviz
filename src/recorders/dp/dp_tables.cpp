@@ -115,6 +115,13 @@ Trace FilmFibonacci(int n, long long* answer) {
               }),
               caption);
   };
+  if (n <= 1) {  // fibonacci() returns n before it makes the table
+    dp[static_cast<std::size_t>(n)] = n;
+    film.Shot(Nines(dp, [&](int i) { return i == n ? Tone::Done : Tone::Plain; }),
+              "Done: n <= 1, so fibonacci() returns " + std::to_string(n) + " at once.");
+    if (answer) *answer = n;
+    return film.Take();
+  }
   shot(-1, "Bottom up: dp[i] = dp[i-1] + dp[i-2].");
   dp[0] = 0;
   shot(0, "dp[0] = 0.");
@@ -318,7 +325,7 @@ Trace FilmLevenshtein(const Words& p, long long* answer) {
   Film film;
   const int m = static_cast<int>(p.a.size()), n = static_cast<int>(p.b.size());
   Grid2 dp(static_cast<std::size_t>(m + 1), std::vector<long long>(static_cast<std::size_t>(n + 1), kUnset));
-  const std::string title = "edits: " + p.a + " → " + p.b;
+  const std::string title = "edits: " + Word(p.a) + " → " + Word(p.b);
   for (int i = 0; i <= m; ++i) dp[i][0] = i;
   for (int j = 0; j <= n; ++j) dp[0][j] = j;
   film.Shot({WordTable(title, p, dp, -1, -1, {}, Tone::Plain)}, "From nothing, i letters take i edits.");
@@ -338,8 +345,11 @@ Trace FilmLevenshtein(const Words& p, long long* answer) {
       }
     }
   }
+  const std::string edits = Num(dp[m][n]) + (dp[m][n] == 1 ? " edit." : " edits.");
+  const auto glyphs = [](const std::string& s) { return std::max<std::size_t>(2, s.size()); };  // as Word draws it
   film.Shot({WordTable(title, p, dp, m, n, {}, Tone::Done)},
-            "Done: " + p.a + " to " + p.b + " takes " + Num(dp[m][n]) + " edits.");
+            glyphs(p.a) + glyphs(p.b) + 26 <= 49 ? "Done: " + Word(p.a) + " to " + Word(p.b) + " takes " + edits
+                                                 : "Done: it takes " + edits);
   if (answer) *answer = dp[m][n];
   return film.Take();
 }
@@ -348,7 +358,7 @@ Trace FilmLcs(const Words& p, long long* answer) {
   Film film;
   const int m = static_cast<int>(p.a.size()), n = static_cast<int>(p.b.size());
   Grid2 dp(static_cast<std::size_t>(m + 1), std::vector<long long>(static_cast<std::size_t>(n + 1), kUnset));
-  const std::string title = "LCS of " + p.a + " and " + p.b;
+  const std::string title = "LCS of " + Word(p.a) + " and " + Word(p.b);
   for (int i = 0; i <= m; ++i) dp[i][0] = 0;
   for (int j = 0; j <= n; ++j) dp[0][j] = 0;
   film.Shot({WordTable(title, p, dp, -1, -1, {}, Tone::Plain)}, "With an empty string the LCS is 0.");

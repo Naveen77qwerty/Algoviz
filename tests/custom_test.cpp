@@ -537,6 +537,118 @@ TEST(GreedyInput, ANoteSaysWhatTheCWillDoWithThisInput) {
   EXPECT_FALSE(Has(TryPath(huffman, "letters: a b c d\ncounts: 2 2 3 3"), "tie"));  // both 2s join, then both 3s
 }
 
+std::string Same(char c, int times) { return std::string(static_cast<std::size_t>(times), c); }
+
+TEST(DynamicProgrammingInput, EachLimitFitsAtItsEdgeAndSaysWhyPastIt) {
+  const std::string dp = "Algorithms/DP/";
+  const auto fits = [&](const std::string& name, const std::string& text) {
+    return RunsAndFits((dp + name).c_str(), text);
+  };
+  const auto refused = [&](const std::string& name, const std::string& text, const std::string& why) {
+    return Has(TryPath((dp + name).c_str(), text), why);
+  };
+  EXPECT_TRUE(fits("Fibonacci", "n: 20"));
+  EXPECT_TRUE(refused("Fibonacci", "n: 21", "up to F(20) = 6765 the cells fit across"));
+  EXPECT_TRUE(fits("FibonacciVariants", "n: 6"));
+  EXPECT_TRUE(refused("FibonacciVariants", "n: 7", "6 levels fit down"));
+
+  const std::string coins = "coins: 88 89 90 91 92 93 94 95 96 97 98 99";
+  EXPECT_TRUE(fits("CoinChange", coins + "\namount: 15"));
+  EXPECT_TRUE(refused("CoinChange", coins + "\namount: 16", "16 fit across: 0 to 15"));
+  EXPECT_TRUE(fits("CoinChangeVariants", "coins: 1 2 3 4 5 6 7 8 9 10 11 12\namount: 14"));
+  EXPECT_TRUE(refused("CoinChangeVariants", "coins: 1\namount: 15", "15 fit across: 0 to 14"));
+
+  // values of 99 make the best value three characters wide, so 12 columns fit: room 0 to 11
+  const std::string heavy = "weights: 1 1 1 1 1\nvalues: 99 99 99 99 99";
+  for (const char* name : {"Knapsack01", "Knapsack01Variants"}) {
+    EXPECT_TRUE(fits(name, heavy + "\ncapacity: 11")) << name;
+    EXPECT_TRUE(refused(name, heavy + "\ncapacity: 12", "12 columns that wide fit across: room 0 to 12 is 13"))
+        << name;
+    EXPECT_TRUE(fits(name, "weights: 1 2 3 4 5\nvalues: 1 2 3 4 5\ncapacity: 15")) << name;
+  }
+  EXPECT_TRUE(fits("Knapsack01", "weights: 1 2 3 4 5 6 7\nvalues: 9 9 9 9 9 9 9\ncapacity: 15"));
+  EXPECT_TRUE(refused("Knapsack01Variants", "weights: 1 1 1 1 1 1\nvalues: 1 1 1 1 1 1\ncapacity: 3", "5 fit down"));
+
+  EXPECT_TRUE(fits("SubsetSum", "set:" + Repeated("99", 12) + "\nsum: 15"));
+  EXPECT_TRUE(refused("SubsetSum", "set:" + Repeated("1", 13) + "\nsum: 15", "12 fit down"));
+  EXPECT_TRUE(fits("SubsetSumVariants", "set: 1 2 3 4 5 6 7\nsum: 15"));
+  EXPECT_TRUE(refused("SubsetSumVariants", "set: 1 2 3 4 5 6 7 8\nsum: 15", "7 fit down"));
+
+  // the widest numbers (all different: every cell an edit) and the deepest calls (no letter alike)
+  for (const char* name : {"Levenshtein", "LongestCommonSubsequence"}) {
+    EXPECT_TRUE(fits(name, "a: " + Same('a', 12) + "\nb: " + Same('b', 15))) << name;
+    EXPECT_TRUE(fits(name, "a: " + Same('a', 12) + "\nb: " + Same('a', 15))) << name;
+    EXPECT_TRUE(refused(name, "a: " + Same('a', 13) + "\nb: a", "12 fit down")) << name;
+    EXPECT_TRUE(refused(name, "a: a\nb: " + Same('a', 16), "15 fit across")) << name;
+  }
+  for (const char* name : {"LevenshteinVariants", "LongestCommonSubsequenceVariants"}) {
+    EXPECT_TRUE(fits(name, "a: " + Same('a', 10) + "\nb: " + Same('b', 14))) << name;
+    EXPECT_TRUE(fits(name, "a: abcdefghij\nb: klmnopqrstuvwx")) << name;
+    EXPECT_TRUE(refused(name, "a: " + Same('a', 11) + "\nb: a", "10 fit down")) << name;
+    EXPECT_TRUE(refused(name, "a: a\nb: " + Same('a', 15), "14 fit across")) << name;
+  }
+
+  for (const char* name : {"LongestIncreasingSubsequence", "LongestIncreasingSubsequenceVariants"}) {
+    EXPECT_TRUE(fits(name, "values:" + Repeated("-9 9", 7) + " -9")) << name;
+    EXPECT_TRUE(fits(name, "values:" + Repeated("-99", 11))) << name;
+    EXPECT_TRUE(refused(name, "values:" + Repeated("-99", 12), "-99 is 3 characters wide, and 11 columns")) << name;
+    EXPECT_TRUE(fits(name, "values:" + Repeated("-999", 9))) << name;
+  }
+  for (const char* name : {"MatrixChainMultiplication", "MatrixChainMultiplicationVariants"}) {
+    EXPECT_TRUE(fits(name, "sizes:" + Repeated("99", 7))) << name;
+    EXPECT_TRUE(fits(name, "sizes: 99 1 99 1 99 1 99")) << name;
+  }
+}
+
+TEST(DynamicProgrammingInput, WrongInputSaysWhatTheCWouldDoWithIt) {
+  const std::string dp = "Algorithms/DP/";
+  const auto says = [&](const std::string& name, const std::string& text, const std::string& why) {
+    return Has(TryPath((dp + name).c_str(), text), why);
+  };
+  EXPECT_TRUE(says("Fibonacci", "n: -3", "F(-3) would come out as -3"));
+  EXPECT_TRUE(says("Fibonacci", "n: 93", "F(92) is the last that fits"));
+  EXPECT_TRUE(says("FibonacciVariants", "n: 92", "topDown(92) would write past its end"));
+  EXPECT_TRUE(says("CoinChange", "coins: -2 3\namount: 5", "the amount 2 above the one being made"));
+  EXPECT_TRUE(says("CoinChange", "coins: 1\namount: -1", "int dp[amount + 1] needs a size of 1 or more"));
+  EXPECT_TRUE(says("CoinChangeVariants", "coins: 0 1\namount: 3", "call itself on the same amount for ever"));
+  EXPECT_TRUE(says("CoinChangeVariants", "coins: 1\namount: -1", "before the start of the array"));
+  EXPECT_TRUE(says("Knapsack01", "weights: 1 2\nvalues: 3\ncapacity: 4", "2 weights but 1 value"));
+  EXPECT_TRUE(says("Knapsack01Variants", "weights: -1\nvalues: 3\ncapacity: 4", "would make room as it is taken"));
+  EXPECT_TRUE(says("Knapsack01", "weights: 1\nvalues: 3\ncapacity: -1", "The bag's room starts at 0"));
+  EXPECT_TRUE(says("SubsetSum", "set: -3 5\nsum: 2", "the sum 3 above the one being made"));
+  EXPECT_TRUE(says("SubsetSumVariants", "set: 3\nsum: -2", "so the sum starts at 0"));
+  EXPECT_TRUE(says("Levenshtein", "a: café\nb: cafe", "levenshtein counts bytes"));
+  EXPECT_TRUE(says("LongestCommonSubsequence", "a: AB CD\nb: B", "put it in quotes to keep its spaces"));
+  EXPECT_TRUE(says("LongestIncreasingSubsequence", "values:", "it would say 1 for nothing"));
+  EXPECT_TRUE(says("MatrixChainMultiplication", "sizes: 5", "even one matrix needs 2 sizes"));
+  EXPECT_TRUE(says("MatrixChainMultiplicationVariants", "sizes: 4 0 3", "at least one row and one column"));
+}
+
+TEST(DynamicProgrammingInput, ANoteSaysWhatTheCWillDoWithThisInput) {
+  const std::string dp = "Algorithms/DP/";
+  const auto says = [&](const std::string& name, const std::string& text, const std::string& note) {
+    return Has(TryPath((dp + name).c_str(), text), note);
+  };
+  EXPECT_TRUE(says("Fibonacci", "n: 1", "returns n before it makes dp[]"));
+  EXPECT_TRUE(says("CoinChange", "coins: 5 10\namount: 3", "coinChange() returns -1"));
+  EXPECT_TRUE(says("CoinChange", "coins: 0 1\namount: 3", "A coin of 0 leaves the amount as it was"));
+  EXPECT_TRUE(says("CoinChangeVariants", "coins: 2 2 5\namount: 9", "2 is given twice"));
+  EXPECT_TRUE(says("Knapsack01", "weights: 0 2\nvalues: 5 3\ncapacity: 2", "Item 1 weighs nothing"));
+  EXPECT_TRUE(says("Knapsack01Variants", "weights: 0 2\nvalues: 5 3\ncapacity: 2", "Item 0 weighs nothing"));
+  EXPECT_TRUE(says("Knapsack01", "weights: 1 2\nvalues: -5 3\ncapacity: 2", "max() always leaves it out"));
+  EXPECT_TRUE(says("SubsetSum", "set: 3 34 4 12 5 2\nsum: 9", "34 is more than the sum, 9"));
+  EXPECT_FALSE(says("SubsetSum", "set: 3 5\nsum: 0", "more than the sum"));  // the empty subset says it all
+  EXPECT_TRUE(says("Levenshtein", "a: Sunday\nb: sunday", "'S' (83) and 's' (115)"));
+  EXPECT_TRUE(says("LongestCommonSubsequenceVariants", "a: \"a b\"\nb: ab", "drawn as ␣"));
+  const Outcome spaced = CustomFor((dp + "Levenshtein").c_str())->run("a: \"a b\"\nb: ab");
+  ASSERT_TRUE(spaced.trace);
+  const auto& names = std::get<GridPanel>(spaced.trace->scenes.at(0).panels.at(0)).rows;
+  EXPECT_NE(std::find(names.begin(), names.end(), "␣"), names.end());  // and it is, in the table
+  EXPECT_TRUE(says("LongestIncreasingSubsequence", "values: 3 3 3", "arr[j] < arr[i] is strict"));
+  EXPECT_TRUE(says("MatrixChainMultiplication", "sizes: 4 5", "nothing to multiply"));
+  EXPECT_EQ(TryPath("Algorithms/DP/Knapsack01", "weights: 1 3 4 5\nvalues: 1 4 5 7\ncapacity: 7"), "");
+}
+
 // ---- on screen ----
 
 std::string Draw(const View& view) {
