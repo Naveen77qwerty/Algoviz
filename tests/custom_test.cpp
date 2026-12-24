@@ -649,6 +649,106 @@ TEST(DynamicProgrammingInput, ANoteSaysWhatTheCWillDoWithThisInput) {
   EXPECT_EQ(TryPath("Algorithms/DP/Knapsack01", "weights: 1 3 4 5\nvalues: 1 4 5 7\ncapacity: 7"), "");
 }
 
+TEST(BacktrackingInput, EachLimitFitsAtItsEdgeAndSaysWhyPastIt) {
+  const std::string bt = "Algorithms/Backtracking/";
+  const auto fits = [&](const std::string& name, const std::string& text) {
+    return RunsAndFits((bt + name).c_str(), text);
+  };
+  const auto refused = [&](const std::string& name, const std::string& text, const std::string& why) {
+    return Has(TryPath((bt + name).c_str(), text), why);
+  };
+  const auto ring = [](int n) {
+    std::string edges;
+    for (int v = 0; v < n; ++v) edges += " " + std::to_string(v) + "-" + std::to_string((v + 1) % n);
+    return "nodes: " + std::to_string(n) + "\nedges:" + edges;
+  };
+  const auto every = [](int n) {  // every pair joined
+    std::string edges;
+    for (int a = 0; a < n; ++a)
+      for (int b = a + 1; b < n; ++b) edges += " " + std::to_string(a) + "-" + std::to_string(b);
+    return edges;
+  };
+  EXPECT_TRUE(fits("GraphColoring", ring(14) + "\ncolors: 6"));
+  EXPECT_TRUE(fits("GraphColoring", "nodes: 6\nedges:" + every(6) + "\ncolors: 6"));
+  EXPECT_TRUE(refused("GraphColoring", ring(15) + "\ncolors: 2", "14 fit on the screen"));
+  EXPECT_TRUE(refused("GraphColoring", ring(4) + "\ncolors: 7", "letters for: 6"));
+  EXPECT_TRUE(refused("GraphColoring", "nodes: 7\nedges:" + every(7) + "\ncolors: 6", "Each colour tried"));
+  EXPECT_TRUE(fits("HamiltonianCycle", ring(14)));
+  EXPECT_TRUE(refused("HamiltonianCycle", ring(15), "14 fit on the screen"));
+  // all of 0 to 7 joined, and 8 hanging off 7: every path from 0 is tried, and none closes
+  EXPECT_TRUE(refused("HamiltonianCycle", "nodes: 9\nedges:" + every(8) + " 7-8", "tries every path from 0"));
+  EXPECT_TRUE(fits("NQueens", "n: 8"));
+  EXPECT_TRUE(refused("NQueens", "n: 9", "room for 8"));
+  EXPECT_TRUE(fits("NQueensBitmask", "n: 8"));
+  EXPECT_TRUE(refused("NQueensBitmask", "n: 9", "more than 4000 steps"));
+  const std::string own =  // SudokuSolver.c's grid: 8366 steps
+      "grid:\n5 3 0 0 7 0 0 0 0\n6 0 0 1 9 5 0 0 0\n0 9 8 0 0 0 0 6 0\n8 0 0 0 6 0 0 0 3\n4 0 0 8 0 3 0 0 1\n"
+      "7 0 0 0 2 0 0 0 6\n0 6 0 0 0 0 2 8 0\n0 0 0 4 1 9 0 0 5\n0 0 0 0 8 0 0 7 9";
+  EXPECT_TRUE(refused("SudokuSolver", own, "Give it more digits"));
+  std::string helped = own;  // and with row 0 filled in, 1384
+  helped.replace(helped.find("5 3 0 0 7 0 0 0 0"), 17, "5 3 4 6 7 8 9 1 2");
+  EXPECT_TRUE(fits("SudokuSolver", helped));
+}
+
+TEST(BacktrackingInput, WrongInputSaysWhatTheCWouldDoWithIt) {
+  const std::string bt = "Algorithms/Backtracking/";
+  const auto says = [&](const std::string& name, const std::string& text, const std::string& why) {
+    bool ran = true;
+    const std::string out = TryPath((bt + name).c_str(), text, &ran);
+    return !ran && Has(out, why);
+  };
+  EXPECT_TRUE(says("GraphColoring", "nodes: 3\nedges: 0-1 1-1\ncolors: 2", "color[v] is still 0"));
+  EXPECT_TRUE(says("GraphColoring", "nodes: 3\nedges: 0-1\ncolors: -1", "fewer than none"));
+  EXPECT_TRUE(says("HamiltonianCycle", "nodes: 3\nedges: 0-1 2-2", "never visits a vertex twice in a row"));
+  EXPECT_TRUE(says("NQueens", "n: 0", "returns 1 at once"));
+  EXPECT_TRUE(says("NQueens", "n: -3", "loop over columns would never run"));
+  EXPECT_TRUE(says("NQueens", "n: 12", "board[r][8] runs past each row"));
+  EXPECT_TRUE(says("NQueensBitmask", "n: 0", "the empty board counts as one way"));
+  EXPECT_TRUE(says("NQueensBitmask", "n: -1", "undefined in C"));
+  EXPECT_TRUE(says("NQueensBitmask", "n: 40", "needs n below 31"));
+  const std::string blank = "\n0 0 0 0 0 0 0 0 0";
+  std::string eight;
+  for (int r = 0; r < 8; ++r) eight += blank;
+  EXPECT_TRUE(says("SudokuSolver", "grid:\n5 3 . . 7 . . . .", "write 0 for an empty cell"));
+  EXPECT_TRUE(says("SudokuSolver", "grid:\n53..7....", "put a space between the digits"));
+  EXPECT_TRUE(says("SudokuSolver", "grid:" + eight, "9 rows of 9 (#define N 9)"));
+  EXPECT_TRUE(says("SudokuSolver", "grid:" + eight + "\n0 0 0 0 0 0 0 0 10", "a cell holds a digit"));
+  EXPECT_TRUE(says("SudokuSolver", "grid:" + eight + "\n0 0 0 0 0 0 0 0", "Every row must be as long"));
+}
+
+TEST(BacktrackingInput, ANoteSaysWhatTheCWillDoWithThisInput) {
+  const std::string bt = "Algorithms/Backtracking/";
+  const auto says = [&](const std::string& name, const std::string& text, const std::string& note) {
+    return Has(TryPath((bt + name).c_str(), text), note);
+  };
+  EXPECT_TRUE(says("GraphColoring", "nodes: 6\nedges: 0-1\ncolors: 2", "change it to #define V 6"));
+  EXPECT_TRUE(says("GraphColoring", "nodes: 4\nedges: 0-1\ncolors: 0", "for (c = 1; c <= m; c++) never runs"));
+  EXPECT_EQ(TryPath("Algorithms/Backtracking/GraphColoring", "nodes: 4\nedges: 0-1 0-2 0-3 1-2 2-3\ncolors: 3"), "");
+  EXPECT_TRUE(says("HamiltonianCycle", "nodes: 1\nedges:", "this 1 node there"));
+  EXPECT_TRUE(says("HamiltonianCycle", "nodes: 1\nedges:", "graph[0][0]"));
+  EXPECT_TRUE(says("HamiltonianCycle", "nodes: 2\nedges: 0-1", "there and back on the one edge"));
+  EXPECT_TRUE(says("HamiltonianCycle", "nodes: 5\nedges: 0-1 1-2 2-3 3-0 3-4", "Node 4 has 1 edge"));
+  EXPECT_TRUE(says("HamiltonianCycle", "nodes: 5\nedges: 0-1 1-2 2-3 3-0", "Node 4 has no edges"));
+  EXPECT_TRUE(says("HamiltonianCycle", "nodes: 6\nedges: 0-1 1-2 2-0 3-4 4-5 5-3", "reaches 3, 4 and 5"));
+  EXPECT_EQ(TryPath("Algorithms/Backtracking/HamiltonianCycle", "nodes: 5\nedges: 0-1 0-3 1-2 1-3 1-4 2-4 3-4"), "");
+  EXPECT_TRUE(says("NQueens", "n: 2", "No way exists to place 2 queens"));
+  EXPECT_TRUE(says("NQueensBitmask", "n: 3", "so solve() counts 0"));
+  const std::string full =
+      "5 3 4 6 7 8 9 1 2\n6 7 2 1 9 5 3 4 8\n1 9 8 3 4 2 5 6 7\n8 5 9 7 6 1 4 2 3\n4 2 6 8 5 3 7 9 1\n"
+      "7 1 3 9 2 4 8 5 6\n9 6 1 5 3 7 2 8 4\n2 8 7 4 1 9 6 3 5\n3 4 5 2 8 6 1 7 9";
+  EXPECT_TRUE(says("SudokuSolver", "grid:\n" + full, "No cell is 0"));
+  std::string clash = "grid:\n3" + full.substr(1);  // row 0 starts 3 3, and the last three cells are empty
+  clash.replace(clash.size() - 5, 5, "0 0 0");
+  EXPECT_TRUE(says("SudokuSolver", clash, "row 0 has 3 twice"));
+  EXPECT_TRUE(says("SudokuSolver", clash, "breaks the rules all the same"));
+  // 1 twice in column 0, and (0,8) can't be 9, which column 8 has
+  EXPECT_TRUE(says("SudokuSolver", "grid:\n1 2 3 4 5 6 7 8 0\n1 0 0 0 0 0 0 0 9" + std::string(
+                                       "\n0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0"
+                                       "\n0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0"),
+                   "column 0 has 1 twice. solveSudoku() checks only the digits it places, not these, and here it "
+                   "finds no solution."));
+}
+
 // ---- on screen ----
 
 std::string Draw(const View& view) {

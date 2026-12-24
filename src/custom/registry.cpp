@@ -17,6 +17,7 @@ const Custom* CustomFor(const std::string& path) {
     AddMatching(made);
     AddGreedy(made);
     AddDynamicProgramming(made);
+    AddBacktracking(made);
     return made;
   }();
   const auto found = all.find(path);

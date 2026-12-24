@@ -1,6 +1,7 @@
 #include "recorders/graphs/net.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <numeric>
 #include <string>
 
@@ -37,6 +38,18 @@ void Place(Net& net) {
   for (int k = 0; k < n; ++k) {
     const int r = k / cols, c = k % cols;
     net.spots.emplace_back(cols > 1 ? c * 100 / (cols - 1) : 50, rows > 1 ? r * 100 / (rows - 1) : 50);
+  }
+}
+
+void Ring(Net& net) {
+  constexpr double kPi = 3.14159265358979323846;
+  const int n = net.n;
+  const double low = 1 - std::cos(2 * kPi * (n / 2) / n);  // the node halfway round sits at the bottom
+  net.spots.clear();
+  for (int k = 0; k < n; ++k) {
+    const double angle = 2 * kPi * k / n;
+    net.spots.emplace_back(static_cast<int>(std::lround(50 + 50 * std::sin(angle))),
+                           n > 1 ? static_cast<int>(std::lround(100 * (1 - std::cos(angle)) / low)) : 50);
   }
 }
 

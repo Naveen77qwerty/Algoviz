@@ -1,8 +1,12 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <random>
+#include <utility>
 #include <vector>
 
 #include "core/input.hpp"
+#include "fits.hpp"
 #include "recorders/backtracking/backtracking.hpp"
 
 // Your backtracking files, renamed per file so they can all be linked (see tests/CMakeLists.txt).
@@ -98,6 +102,168 @@ TEST(Backtracking, SudokuMatchesYourCode) {
     for (int r = 0; r < 9; ++r)
       for (int c = 0; c < 9; ++c) EXPECT_EQ(ours[static_cast<std::size_t>(r)][static_cast<std::size_t>(c)], grid[r][c]);
   }
+}
+
+// Every pair of `n` nodes, in order: 0-1 0-2 ... 1-2 ...
+std::vector<std::pair<int, int>> Pairs(int n) {
+  std::vector<std::pair<int, int>> all;
+  for (int a = 0; a < n; ++a)
+    for (int b = a + 1; b < n; ++b) all.emplace_back(a, b);
+  return all;
+}
+
+TEST(Backtracking, GraphColoringMatchesYourCodeOnEveryGraphOfItsSize) {
+  const auto pairs = Pairs(4);  // GraphColoring.c's #define V 4
+  for (int set = 0; set < 1 << pairs.size(); ++set)
+    for (int m = 0; m <= 6; ++m) {
+      Coloring problem;
+      problem.net.n = 4;
+      problem.colors = m;
+      int graph[4][4] = {};
+      for (std::size_t k = 0; k < pairs.size(); ++k)
+        if (set >> k & 1) {
+          const auto [a, b] = pairs[k];
+          problem.net.arcs.push_back({a, b});
+          graph[a][b] = graph[b][a] = 1;
+        }
+      Place(problem.net);
+      std::vector<int> ours;
+      const Trace trace = FilmGraphColoring(problem, &ours);
+      int color[4] = {};
+      const bool found = gcol_graphColoring(graph, m, color, 0);
+      EXPECT_EQ(ours, found ? std::vector<int>(color, color + 4) : std::vector<int>{}) << set << " " << m;
+      EXPECT_EQ(BadCaption(trace), "");
+    }
+}
+
+TEST(Backtracking, HamiltonianCycleMatchesYourCodeOnEveryGraphOfItsSize) {
+  const auto pairs = Pairs(5);  // HamiltonianCycle.c's #define V 5
+  int found_any = 0;
+  for (int set = 0; set < 1 << pairs.size(); ++set) {
+    Net net;
+    net.n = 5;
+    int graph[5][5] = {};
+    for (std::size_t k = 0; k < pairs.size(); ++k)
+      if (set >> k & 1) {
+        const auto [a, b] = pairs[k];
+        net.arcs.push_back({a, b});
+        graph[a][b] = graph[b][a] = 1;
+      }
+    Ring(net);
+    std::vector<int> ours;
+    const Trace trace = FilmHamiltonianCycle(net, &ours);
+    int path[5] = {0, -1, -1, -1, -1};
+    std::vector<int> theirs;
+    if (ham_hamCycle(graph, path, 1)) {
+      theirs.assign(path, path + 5);
+      theirs.push_back(0);
+      ++found_any;
+    }
+    EXPECT_EQ(ours, theirs) << set;
+    EXPECT_EQ(BadCaption(trace), "");
+  }
+  EXPECT_GT(found_any, 0);
+}
+
+// A graph's spots run from 0 to 100 each way: the ring reaches the top and the bottom, and its two
+// sides mirror each other, so no node is drawn off the picture or out of place.
+TEST(Backtracking, TheRingFillsThePictureAndNoMore) {
+  for (int n = 2; n <= 14; ++n) {
+    Net net;
+    net.n = n;
+    Ring(net);
+    int top = 100, bottom = 0;
+    for (int k = 0; k < n; ++k) {
+      const auto [x, y] = net.spots[static_cast<std::size_t>(k)];
+      EXPECT_TRUE(x >= 0 && x <= 100 && y >= 0 && y <= 100) << n << ": " << x << "," << y;
+      top = std::min(top, y), bottom = std::max(bottom, y);
+      const auto [mx, my] = net.spots[static_cast<std::size_t>((n - k) % n)];
+      EXPECT_EQ(x + mx, 100) << n;
+      EXPECT_EQ(y, my) << n;
+    }
+    EXPECT_EQ(top, 0) << n;
+    EXPECT_EQ(bottom, 100) << n;
+  }
+}
+
+// Other sizes run the same films; what is checked there is that the counts which turn a search away
+// as too long agree with the films, step for step.
+TEST(Backtracking, StepCountsAgreeWithTheFilmsOnAnyGraph) {
+  std::mt19937 rng(5);
+  for (int round = 0; round < 400; ++round) {
+    const int n = 1 + round % 10;
+    const int percent = static_cast<int>(rng() % 101);
+    Net net;
+    net.n = n;
+    for (const auto& [a, b] : Pairs(n))
+      if (static_cast<int>(rng() % 100) < percent) net.arcs.push_back({a, b});
+    Place(net);
+    const Coloring problem{net, static_cast<int>(rng() % 7)};
+    const int coloring = ColoringSteps(problem, 4000);
+    if (coloring <= 4000) {
+      const Trace trace = FilmGraphColoring(problem);
+      EXPECT_EQ(coloring, static_cast<int>(trace.steps.size()));
+      EXPECT_EQ(BadCaption(trace), "");
+    }
+    Ring(net);
+    const int hamiltonian = HamiltonianSteps(net, 4000);
+    if (hamiltonian <= 4000) {
+      const Trace trace = FilmHamiltonianCycle(net);
+      EXPECT_EQ(hamiltonian, static_cast<int>(trace.steps.size()));
+      EXPECT_EQ(BadCaption(trace), "");
+    }
+  }
+}
+
+TEST(Backtracking, QueensMatchYourCodeOnEveryBoardTheyTake) {
+  for (int n = 1; n <= 8; ++n) {
+    std::vector<int> ours;
+    EXPECT_EQ(BadCaption(FilmNQueens(n, &ours)), "") << n;
+    int board[8][8] = {};
+    std::vector<int> theirs;
+    if (nq_solveNQueens(board, 0, n))
+      for (int r = 0; r < n; ++r)
+        for (int c = 0; c < n; ++c)
+          if (board[r][c]) theirs.push_back(c);
+    EXPECT_EQ(ours, theirs) << "n = " << n;
+    int count = 0;
+    EXPECT_EQ(BadCaption(FilmNQueensBitmask(n, &count)), "") << n;
+    EXPECT_EQ(count, nqb_solve(n, 0, 0, 0, 0)) << "n = " << n;
+  }
+}
+
+// Made-up puzzles with cells changed at random: some clash in the digits given, which
+// SudokuSolver.c never checks, some have no answer, and some are full already.
+TEST(Backtracking, SudokuMatchesYourCodeOnAnyGrid) {
+  std::mt19937 rng(11);
+  int filled_with_a_clash = 0, unsolved = 0;
+  for (std::uint32_t round = 0; round < 300; ++round) {
+    Sudoku puzzle = MakeSudoku(MakeInput(InputKind::Random, 4 + static_cast<int>(round % 12) * 4, round + 1));
+    const auto cell = [&]() -> int& { return puzzle[rng() % 9][rng() % 9]; };
+    if (round % 3 == 0) {  // full, then a few cells emptied
+      FilmSudoku(Sudoku(puzzle), &puzzle);
+      for (int k = 0; k < static_cast<int>(rng() % 4); ++k) cell() = 0;
+    }
+    for (int k = 0; k < 1 + static_cast<int>(rng() % 3); ++k) cell() = static_cast<int>(rng() % 10);
+    const int tries = SudokuTries(puzzle, 3999);
+    if (tries > 3999) continue;
+    Sudoku ours{};
+    const Trace trace = FilmSudoku(puzzle, &ours);
+    EXPECT_EQ(tries + 1, static_cast<int>(trace.steps.size()));
+    int grid[9][9];
+    for (std::size_t r = 0; r < 9; ++r)
+      for (std::size_t c = 0; c < 9; ++c) grid[r][c] = puzzle[r][c];
+    const bool found = sud_solveSudoku(grid);
+    for (std::size_t r = 0; r < 9; ++r)
+      for (std::size_t c = 0; c < 9; ++c) EXPECT_EQ(ours[r][c], grid[r][c]);
+    EXPECT_EQ(BadCaption(trace), "");
+    const bool sound = SudokuClash(ours).empty();
+    EXPECT_EQ(trace.scenes.back().caption == "Done: every row, column and box has 1 to 9.", found && sound);
+    filled_with_a_clash += found && !sound;
+    unsolved += !found;
+  }
+  EXPECT_GT(filled_with_a_clash, 0);
+  EXPECT_GT(unsolved, 0);
 }
 
 }  // namespace

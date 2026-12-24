@@ -41,6 +41,8 @@ struct NetShape {
 
 // Puts net.n nodes on a grid, row by row in number order, three rows at most: sets spots and columns.
 void Place(Net& net);
+// Puts the nodes on a ring, 0 at the top and on round clockwise: then no edge passes through a node.
+void Ring(Net& net);
 
 // `n` nodes on a grid, three rows at most. Arcs only join near neighbours, so lines seldom cross,
 // and they always connect every node.

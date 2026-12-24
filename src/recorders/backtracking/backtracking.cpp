@@ -43,11 +43,12 @@ Coloring MakeColoring(const std::vector<int>& input) {
 }
 
 Trace FilmGraphColoring(const Coloring& problem, std::vector<int>* colors_out) {
-  static constexpr const char* kShort[] = {"", "R", "G", "B"};
-  static constexpr const char* kLong[] = {"", "red", "green", "blue"};
-  constexpr int V = 4;
+  static constexpr const char* kShort[] = {"", "R", "G", "B", "Y", "P", "O"};
+  static constexpr const char* kLong[] = {"", "red", "green", "blue", "yellow", "purple", "orange"};
   Film film;
   const Net& net = problem.net;
+  const int V = net.n;
+  const int m = problem.colors;
   const auto adj = Matrix(net);
   std::vector<int> color(V, 0);
   int cur = -1, clash = -1;
@@ -65,10 +66,11 @@ Trace FilmGraphColoring(const Coloring& problem, std::vector<int>* colors_out) {
       if (At(color, v)) graph.nodes[static_cast<std::size_t>(v)].label += std::string(":") + kShort[At(color, v)];
     film.Shot({graph}, caption);
   };
-  picture("4 vertices, " + S(problem.colors) + " colours; no edge joins two alike.");
+  picture((V == 1 ? "1 vertex, " : S(V) + " vertices, ") + S(m) + (m == 1 ? " colour" : " colours") +
+          "; no edge joins two alike.");
   const auto solve = [&](const auto& self, int v) -> bool {
     if (v == V) return true;
-    for (int c = 1; c <= problem.colors; ++c) {
+    for (int c = 1; c <= m; ++c) {
       cur = v;
       clash = -1;
       for (int i = 0; i < V && clash < 0; ++i)  // isSafe stops at the first neighbour with c
@@ -91,7 +93,8 @@ Trace FilmGraphColoring(const Coloring& problem, std::vector<int>* colors_out) {
   };
   const bool found = solve(solve, 0);
   cur = clash = -1;
-  picture(found ? "Done: every vertex coloured." : "Done: " + S(problem.colors) + " colours are not enough.");
+  picture(found ? "Done: every vertex coloured."
+                : "Done: " + S(m) + (m == 1 ? " colour is" : " colours are") + " not enough.");
   if (colors_out) *colors_out = found ? color : std::vector<int>{};
   return film.Take();
 }
@@ -103,14 +106,9 @@ Trace FilmGraphColoring(const Coloring& problem, std::vector<int>* colors_out) {
 Net MakeHamiltonian(const std::vector<int>& input) {
   auto rng = Seeded(input);
   constexpr int V = 5;
-  constexpr double kPi = 3.14159265358979323846;
   Net net;
   net.n = V;
-  for (int k = 0; k < V; ++k) {
-    const double angle = 2 * kPi * k / V;
-    net.spots.emplace_back(static_cast<int>(std::lround(50 + 50 * std::sin(angle))),
-                           static_cast<int>(std::lround(100 * (1 - std::cos(angle)) / (1 + std::cos(kPi / V)))));
-  }
+  Ring(net);
   for (;;) {  // until every node can be reached
     net.arcs.clear();
     for (int a = 0; a < V; ++a)
@@ -127,7 +125,7 @@ Net MakeHamiltonian(const std::vector<int>& input) {
 }
 
 Trace FilmHamiltonianCycle(const Net& net, std::vector<int>* cycle_out) {
-  constexpr int V = 5;
+  const int V = net.n;
   Film film;
   const auto adj = Matrix(net);
   std::vector<int> path{0};
@@ -178,6 +176,56 @@ Trace FilmHamiltonianCycle(const Net& net, std::vector<int>* cycle_out) {
   return film.Take();
 }
 
+// The two searches above again, with a step for each picture after the first.
+
+int ColoringSteps(const Coloring& problem, int most) {
+  const int V = problem.net.n;
+  const auto adj = Matrix(problem.net);
+  std::vector<int> color(static_cast<std::size_t>(V), 0);
+  int steps = 1;  // the last picture
+  const auto solve = [&](const auto& self, int v) -> bool {
+    if (v == V) return true;
+    for (int c = 1; c <= problem.colors && steps <= most; ++c) {
+      ++steps;
+      bool clash = false;
+      for (int i = 0; i < V && !clash; ++i) clash = adj[static_cast<std::size_t>(v)][static_cast<std::size_t>(i)] &&
+                                                     At(color, i) == c;
+      if (clash) continue;
+      At(color, v) = c;
+      if (self(self, v + 1)) return true;
+      At(color, v) = 0;
+    }
+    ++steps;
+    return false;
+  };
+  solve(solve, 0);
+  return steps;
+}
+
+int HamiltonianSteps(const Net& net, int most) {
+  const auto adj = Matrix(net);
+  std::vector<int> path{0};
+  int steps = 1;
+  const auto solve = [&](const auto& self) -> bool {
+    const auto last = static_cast<std::size_t>(path.back());
+    if (static_cast<int>(path.size()) == net.n) {
+      ++steps;
+      return adj[last][0];
+    }
+    for (int v = 1; v < net.n && steps <= most; ++v) {
+      if (!adj[last][static_cast<std::size_t>(v)] || std::find(path.begin(), path.end(), v) != path.end()) continue;
+      path.push_back(v);
+      ++steps;
+      if (self(self)) return true;
+      path.pop_back();
+    }
+    ++steps;
+    return false;
+  };
+  solve(solve);
+  return steps;
+}
+
 // ---- N queens: a queen per row, in the first column no earlier queen attacks ----
 
 int QueensFor(const std::vector<int>& input) { return Sized(input, 4, 8); }
@@ -210,7 +258,8 @@ Trace FilmNQueens(int n, std::vector<int>* columns_out) {
     }
     film.Shot({board}, caption);
   };
-  picture(S(n) + " queens, one per row; none may attack another.");
+  const std::string queens = n == 1 ? "1 queen" : S(n) + " queens";
+  picture(queens + ", one per row; none may attack another.");
   const auto solve = [&](const auto& self, int r) -> bool {
     if (r == n) return true;
     for (int c = 0; c < n; ++c) {
@@ -234,7 +283,8 @@ Trace FilmNQueens(int n, std::vector<int>* columns_out) {
   const bool found = solve(solve, 0);
   row = -1;
   attacked.clear();
-  picture(found ? "Done: " + S(n) + " queens, none attacking." : "Done: no way to place them.");
+  picture(found ? "Done: " + queens + (n == 1 ? ", with none to attack." : ", none attacking.")
+                : "Done: no way to place them.");
   if (columns_out) *columns_out = found ? queen : std::vector<int>{};
   return film.Take();
 }
@@ -272,7 +322,8 @@ Trace FilmNQueensBitmask(int n, int* solutions_out) {
     film.Shot({grid}, caption);
   };
   int found = 0;
-  picture("Count every way to place " + S(n) + " queens.");
+  const std::string queens = n == 1 ? "1 queen" : S(n) + " queens";
+  picture("Count every way to place " + queens + ".");
   const auto solve = [&](const auto& self, int r, int c_mask, int a, int b) -> int {
     if (r == n) {
       ++found;
@@ -305,7 +356,7 @@ Trace FilmNQueensBitmask(int n, int* solutions_out) {
   };
   const int total = solve(solve, 0, 0, 0, 0);
   row = -1;
-  picture("Done: " + S(total) + (total == 1 ? " solution" : " solutions") + " for " + S(n) + " queens.");
+  picture("Done: " + S(total) + (total == 1 ? " solution" : " solutions") + " for " + queens + ".");
   if (solutions_out) *solutions_out = total;
   return film.Take();
 }
@@ -356,6 +407,36 @@ bool Solve(Sudoku& g, Visit& visit, bool& stop) {
 }
 
 }  // namespace
+
+std::string SudokuClash(const Sudoku& g) {
+  const auto twice = [&](const auto& cell, const std::string& where) -> std::string {
+    std::array<int, 10> seen{};
+    for (int k = 0; k < 9; ++k) {
+      const int v = cell(k);
+      if (v >= 1 && v <= 9 && ++seen[static_cast<std::size_t>(v)] == 2) return where + " has " + S(v) + " twice";
+    }
+    return "";
+  };
+  const auto at = [&](int r, int c) { return g[static_cast<std::size_t>(r)][static_cast<std::size_t>(c)]; };
+  for (int i = 0; i < 9; ++i) {
+    std::string found = twice([&](int k) { return at(i, k); }, "row " + S(i));
+    if (found.empty()) found = twice([&](int k) { return at(k, i); }, "column " + S(i));
+    const int r0 = i / 3 * 3, c0 = i % 3 * 3;  // the box whose top left cell is (r0,c0)
+    if (found.empty())
+      found = twice([&](int k) { return at(r0 + k / 3, c0 + k % 3); }, "box (" + S(r0) + "," + S(c0) + ")");
+    if (!found.empty()) return found;
+  }
+  return "";
+}
+
+int SudokuTries(const Sudoku& puzzle, int most) {
+  Sudoku grid = puzzle;
+  int tries = 0;
+  bool stop = false;
+  auto count = [&](const Sudoku&, int, int, int, const std::vector<int>&) { stop = ++tries > most; };
+  Solve(grid, count, stop);
+  return tries;
+}
 
 Sudoku MakeSudoku(const std::vector<int>& input) {
   auto rng = Seeded(input);
@@ -441,7 +522,10 @@ Trace FilmSudoku(const Sudoku& puzzle, Sudoku* solved) {
   const bool found = Solve(grid, visit, stop);
   cur_r = cur_c = -1;
   dead = false;
-  picture(found ? "Done: every row, column and box has 1 to 9." : "Done: no solution.");
+  const std::string clash = SudokuClash(grid);  // the given digits are never checked
+  picture(!found ? "Done: no solution."
+          : clash.empty() ? "Done: every row, column and box has 1 to 9."
+                          : "Done: no dot left, yet " + clash + ".");
   if (solved) *solved = grid;
   return film.Take();
 }
