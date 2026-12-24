@@ -23,6 +23,9 @@ private:
 
 public:
     Deque() : Front(nullptr), Rear(nullptr), size(0) {}
+    // it owns its nodes, so a copy would free them a second time
+    Deque(const Deque &) = delete;
+    Deque &operator=(const Deque &) = delete;
     ~Deque()
     {
         while (Front != nullptr)

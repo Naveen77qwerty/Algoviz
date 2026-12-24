@@ -23,6 +23,9 @@ private:
 
 public:
     SinglyLinkedList() : head(nullptr), tail(nullptr) {} // Constructor
+    // it owns its nodes, so a copy would free them a second time
+    SinglyLinkedList(const SinglyLinkedList &) = delete;
+    SinglyLinkedList &operator=(const SinglyLinkedList &) = delete;
     ~SinglyLinkedList()
     { // Destrcutor
         // walk the whole list freeing as we go, same pattern the C version uses

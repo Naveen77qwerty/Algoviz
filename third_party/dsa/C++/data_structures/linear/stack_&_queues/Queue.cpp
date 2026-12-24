@@ -21,6 +21,9 @@ private:
 
 public:
     Queue() : head(nullptr) {}
+    // it owns its nodes, so a copy would free them a second time
+    Queue(const Queue &) = delete;
+    Queue &operator=(const Queue &) = delete;
     ~Queue()
     {
         while (head != nullptr)

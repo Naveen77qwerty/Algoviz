@@ -275,6 +275,9 @@ public:
         root = nil;
     }
 
+    // it owns its nodes, so a copy would free them a second time
+    RedBlackTree(const RedBlackTree &) = delete;
+    RedBlackTree &operator=(const RedBlackTree &) = delete;
     ~RedBlackTree()
     {
         destroy(root);

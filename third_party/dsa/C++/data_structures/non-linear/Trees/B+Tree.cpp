@@ -163,6 +163,9 @@ private:
 public:
     BPlusTree() : root(nullptr) {}
 
+    // it owns its nodes, so a copy would free them a second time
+    BPlusTree(const BPlusTree &) = delete;
+    BPlusTree &operator=(const BPlusTree &) = delete;
     ~BPlusTree() { destroy(root); }
 
     void insert(int key)

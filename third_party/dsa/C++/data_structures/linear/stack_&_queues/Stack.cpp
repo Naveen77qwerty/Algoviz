@@ -20,6 +20,9 @@ private:
 
 public:
     Stack() : head(nullptr) {}
+    // it owns its nodes, so a copy would free them a second time
+    Stack(const Stack &) = delete;
+    Stack &operator=(const Stack &) = delete;
     ~Stack()
     {
         while (head != nullptr)

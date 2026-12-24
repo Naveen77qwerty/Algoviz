@@ -142,6 +142,9 @@ private:
 public:
     BinarySearchTree() : root(nullptr) {}
 
+    // it owns its nodes, so a copy would free them a second time
+    BinarySearchTree(const BinarySearchTree &) = delete;
+    BinarySearchTree &operator=(const BinarySearchTree &) = delete;
     ~BinarySearchTree() { destroy(root); }
 
     void insert(int data) { root = insert(root, data); }

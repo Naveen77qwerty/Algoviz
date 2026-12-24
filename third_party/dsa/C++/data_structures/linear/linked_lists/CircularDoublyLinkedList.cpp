@@ -35,6 +35,9 @@ private:
 public:
     CircularDoublyLinkedList() : head(nullptr), tail(nullptr), size(0) {}
 
+    // it owns its nodes, so a copy would free them a second time
+    CircularDoublyLinkedList(const CircularDoublyLinkedList &) = delete;
+    CircularDoublyLinkedList &operator=(const CircularDoublyLinkedList &) = delete;
     ~CircularDoublyLinkedList()
     {
         if (head == nullptr)

@@ -41,6 +41,9 @@ class SkipList {
 public:
     SkipList() : head(new Node(0, MAX_LEVEL)), level(0) {}
 
+    // it owns its nodes, so a copy would free them a second time
+    SkipList(const SkipList &) = delete;
+    SkipList &operator=(const SkipList &) = delete;
     ~SkipList() {
         Node *cur = head;
         while (cur) {

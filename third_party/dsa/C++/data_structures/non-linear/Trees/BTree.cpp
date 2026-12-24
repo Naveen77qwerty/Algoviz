@@ -324,6 +324,9 @@ private:
 public:
     BTree() : root(nullptr) {}
 
+    // it owns its nodes, so a copy would free them a second time
+    BTree(const BTree &) = delete;
+    BTree &operator=(const BTree &) = delete;
     ~BTree() { destroy(root); }
 
     void insert(int key)

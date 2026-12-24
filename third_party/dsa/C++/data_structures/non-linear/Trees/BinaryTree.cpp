@@ -118,6 +118,9 @@ private:
 public:
     BinaryTree() : root(nullptr) {}
 
+    // it owns its nodes, so a copy would free them a second time
+    BinaryTree(const BinaryTree &) = delete;
+    BinaryTree &operator=(const BinaryTree &) = delete;
     ~BinaryTree() { destroy(root); }
 
     void insert(int data)

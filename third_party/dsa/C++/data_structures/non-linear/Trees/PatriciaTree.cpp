@@ -47,6 +47,10 @@ class PatriciaTree {
     }
 
 public:
+    PatriciaTree() = default;
+    // it owns its nodes, so a copy would free them a second time
+    PatriciaTree(const PatriciaTree &) = delete;
+    PatriciaTree &operator=(const PatriciaTree &) = delete;
     ~PatriciaTree() { destroy(root); }
 
     /**

@@ -40,6 +40,9 @@ struct BSPNode {
     Segment seg;  // the splitter
     BSPNode *front = nullptr, *back = nullptr;
     BSPNode(Segment seg) : seg(seg) {}
+    // it owns its children, so a copy would free them a second time
+    BSPNode(const BSPNode &) = delete;
+    BSPNode &operator=(const BSPNode &) = delete;
     ~BSPNode() {
         delete front;
         delete back;

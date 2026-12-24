@@ -26,6 +26,9 @@ private:
 public:
     CircularSinglyLinkedList() : head(nullptr), tail(nullptr), size(0) {}
 
+    // it owns its nodes, so a copy would free them a second time
+    CircularSinglyLinkedList(const CircularSinglyLinkedList &) = delete;
+    CircularSinglyLinkedList &operator=(const CircularSinglyLinkedList &) = delete;
     ~CircularSinglyLinkedList()
     {
         if (head == nullptr)

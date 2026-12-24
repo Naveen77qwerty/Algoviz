@@ -104,6 +104,10 @@ allocated: `BinarySearchTree.c`'s `levelOrder()` now frees its queue, and `Binar
 
 ## C++
 
+- The 18 classes that free what they own in a destructor (the lists, stacks, queues and trees, and
+  `BSPTree.cpp`'s `BSPNode`) delete their copy constructor and copy assignment. A copy would have
+  shared the nodes, and both destructors would have freed them: now copying is a compile error.
+  `PatriciaTree` gets a defaulted constructor, which the deleted copy no longer leaves implicit.
 - `stack_&_queues/Stack.cpp`, `Queue.cpp`, `CircularQueue.cpp`, `Deque.cpp` and
   `linked_lists/CircularSinglyLinkedList.cpp`, `CircularDoublyLinkedList.cpp` were empty. They are now
   written, method for method and message for message like the C files.

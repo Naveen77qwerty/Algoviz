@@ -21,6 +21,9 @@ private:
     int size;
 public:
     DoublyLinkedList() : head(nullptr), tail(nullptr), size(0) {} // constrcutor
+    // it owns its nodes, so a copy would free them a second time
+    DoublyLinkedList(const DoublyLinkedList &) = delete;
+    DoublyLinkedList &operator=(const DoublyLinkedList &) = delete;
     ~DoublyLinkedList() {
         //Destrucotr
         // same walk-and-free pattern as the singly linked list -

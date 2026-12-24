@@ -22,6 +22,9 @@ private:
 
 public:
     CircularQueue() : head(nullptr), tail(nullptr), size(0) {}
+    // it owns its array, so a copy would free them a second time
+    CircularQueue(const CircularQueue &) = delete;
+    CircularQueue &operator=(const CircularQueue &) = delete;
     ~CircularQueue()
     {
         if (head == nullptr)

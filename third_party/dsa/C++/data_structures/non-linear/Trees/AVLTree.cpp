@@ -197,6 +197,9 @@ private:
 public:
     AVLTree() : root(nullptr) {}
 
+    // it owns its nodes, so a copy would free them a second time
+    AVLTree(const AVLTree &) = delete;
+    AVLTree &operator=(const AVLTree &) = delete;
     ~AVLTree() { destroy(root); }
 
     void insert(int data) { root = insert(root, data); }

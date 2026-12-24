@@ -80,6 +80,9 @@ private:
 public:
     PriorityQueue() : root(nullptr) {}
 
+    // it owns its nodes, so a copy would free them a second time
+    PriorityQueue(const PriorityQueue &) = delete;
+    PriorityQueue &operator=(const PriorityQueue &) = delete;
     ~PriorityQueue() { destroy(root); }
 
     bool isEmpty() { return root == nullptr; }
