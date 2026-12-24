@@ -271,8 +271,8 @@ Trace FilmRabinKarp(const Strings& s, std::vector<int>* found_out) {
   for (int i = 0; i < m - 1; ++i) high = (high * kBase) % kPrime;
   int pattern_hash = 0, window_hash = 0;
   for (int i = 0; i < m; ++i) {
-    pattern_hash = (kBase * pattern_hash + s.pattern[i]) % kPrime;
-    window_hash = (kBase * window_hash + s.text[i]) % kPrime;
+    pattern_hash = (kBase * pattern_hash + static_cast<unsigned char>(s.pattern[i])) % kPrime;
+    window_hash = (kBase * window_hash + static_cast<unsigned char>(s.text[i])) % kPrime;
   }
   const auto hashes = [&](Tone tone) {
     return GridPanel{
@@ -310,7 +310,8 @@ Trace FilmRabinKarp(const Strings& s, std::vector<int>* found_out) {
       }
     }
     if (i < n - m) {  // roll the hash one letter on
-      window_hash = (kBase * (window_hash - s.text[i] * high) + s.text[i + m]) % kPrime;
+      window_hash = (kBase * (window_hash - static_cast<unsigned char>(s.text[i]) * high) +
+                     static_cast<unsigned char>(s.text[i + m])) % kPrime;
       if (window_hash < 0) window_hash += kPrime;
     }
   }

@@ -57,6 +57,14 @@ allocated: `BinarySearchTree.c`'s `levelOrder()` now frees its queue, and `Binar
   never ended, because no edge joins the pieces and so no round merges anything. A round in which no
   tree finds an edge out now ends the loop, and the edges taken so far, a forest, are printed.
 
+## C: a missed match
+
+- `Strings/RabinKarp.c` and `RabinKarp.cpp`: the hashes read each `char` as it is, and `char` is signed
+  on most machines, so a byte past 127 (any letter like é) is negative. The first hashes could then
+  come out negative while every rolled hash is kept positive, so a window equal to the pattern got
+  another hash: in "été été" the second "été" was never found. Each letter is now read as an
+  `unsigned char`, as `BoyerMoore.c` already did.
+
 ## C++
 
 - `stack_&_queues/Stack.cpp`, `Queue.cpp`, `CircularQueue.cpp`, `Deque.cpp` and

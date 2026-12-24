@@ -29,10 +29,12 @@ int rabinKarp(const char *text, const char *pattern) {
   for (int i = 0; i < m - 1; i++)
     highPower = (highPower * BASE) % PRIME;
 
+  // chars are read as unsigned: a signed char above 127 is negative, and a
+  // negative first hash never equals a rolled one, which is kept positive
   int patHash = 0, winHash = 0;
   for (int i = 0; i < m; i++) {
-    patHash = (BASE * patHash + pattern[i]) % PRIME;
-    winHash = (BASE * winHash + text[i]) % PRIME;
+    patHash = (BASE * patHash + (unsigned char)pattern[i]) % PRIME;
+    winHash = (BASE * winHash + (unsigned char)text[i]) % PRIME;
   }
 
   int count = 0;
@@ -44,7 +46,7 @@ int rabinKarp(const char *text, const char *pattern) {
     }
 
     if (i < n - m) {
-      winHash = (BASE * (winHash - text[i] * highPower) + text[i + m]) % PRIME;
+      winHash = (BASE * (winHash - (unsigned char)text[i] * highPower) + (unsigned char)text[i + m]) % PRIME;
       if (winHash < 0)
         winHash += PRIME;  // C's % can go negative
     }
