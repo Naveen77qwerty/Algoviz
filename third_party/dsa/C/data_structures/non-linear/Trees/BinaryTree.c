@@ -208,7 +208,7 @@ TreeNode *findCommonAncestor(TreeNode *r, int a, int b) {
 // once we see a gap, and any node found after that flags a violation
 int checkCompleteTree(TreeNode *r) {
   if (!r)
-    return 0;
+    return 1;  // no levels, so none has a gap: an empty tree counts as complete
   Queue q;
   initQueue(&q);
   enqueue(&q, r);

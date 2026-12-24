@@ -652,14 +652,14 @@ Trace FilmPlainTree(const PlainTree& plain, std::vector<int>* out) {
                            : "Ancestor of " + pair + ": only " + S(t.V(ancestor)) + " found; returned.");
   }
   // checkCompleteTree(): level by level, once a child is missing no more may follow
-  bool gap = false, complete = t.root >= 0;  // the C returns 0 for an empty tree
+  bool gap = false, complete = true;  // an empty tree has no gap either
   levels = true;
   queue = {};
   if (t.root >= 0) {
     queue = {t.root};
     picture("checkCompleteTree: level by level from the root.");
   } else {
-    picture("checkCompleteTree: empty tree, so it returns 0.");
+    picture("checkCompleteTree: empty tree, so it returns 1.");
   }
   std::vector<int> seen;
   while (!queue.empty() && complete) {
@@ -693,7 +693,7 @@ Trace FilmPlainTree(const PlainTree& plain, std::vector<int>* out) {
   queue.clear();
   levels = false;
   result.push_back(complete);
-  if (complete) picture("No node came after a gap, so it is complete.");
+  if (complete && t.root >= 0) picture("No node came after a gap, so it is complete.");
   // deleteNode(): the last node in level order gives up its value, then goes
   const std::string call = "deleteNode(" + S(plain.removed) + ")";
   if (t.root < 0) {

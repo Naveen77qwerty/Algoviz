@@ -206,9 +206,6 @@ Outcome RunPlain(const std::string& text) {
     f.Refuse(line, "That tree is more than 8 levels deep; 8 fit on the screen.");
     return f.Refused();
   }
-  if (nodes == 0)
-    f.Note(line, "It starts with -1, so the tree is empty. checkCompleteTree returns 0 for it, though an empty tree "
-                 "is usually called complete.");
   if (ran_out)
     f.Note(line, "The array ends before every child is given. buildTree checks for the end and takes what is "
                  "missing as -1.");

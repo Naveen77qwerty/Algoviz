@@ -90,6 +90,11 @@ allocated: `BinarySearchTree.c`'s `levelOrder()` now frees its queue, and `Binar
   second and `deleteAt(-2)` deleted the second node. They now print `Position out of range` and leave
   the list alone, as the other three lists already did with `Invalid position`.
 
+## C: an empty tree
+
+- `Trees/BinaryTree.c`: `checkCompleteTree()` returned 0 for an empty tree. An empty tree has no level
+  with a gap in it, so it is complete; it now returns 1.
+
 ## C++
 
 - `stack_&_queues/Stack.cpp`, `Queue.cpp`, `CircularQueue.cpp`, `Deque.cpp` and
