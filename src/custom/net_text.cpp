@@ -118,8 +118,9 @@ std::optional<Net> ReadNet(Form& f, const NetRules& rules) {
       }
       weight = after[0] == '-' ? -digits : digits;
       if (weight < rules.lightest || weight > rules.heaviest) {
+        const bool light = weight < rules.lightest && *rules.why_light;
         f.Refuse(token.line, shown + ": the weight " + S(weight) + " is not between " + S(rules.lightest) + " and " +
-                                 S(rules.heaviest) + ": " + rules.why_weight + ".");
+                                 S(rules.heaviest) + ": " + (light ? rules.why_light : rules.why_weight) + ".");
         continue;
       }
     }
@@ -169,7 +170,8 @@ std::optional<Net> ReadNet(Form& f, const NetRules& rules) {
     if (rules.directed && !both_ways && given.count({to, from})) {
       both_ways = true;
       f.Note(token.line, S(to) + ">" + S(from) + " and " + plain +
-                             " go both ways: a cycle of two, drawn as one line with a head at each end.");
+                             " go both ways: a cycle of two, drawn as one line with a head at each end" +
+                             (rules.weighted ? ", each weight on the half by its own head." : "."));
     }
     net.arcs.push_back({from, to, weight});
   }
@@ -196,6 +198,13 @@ std::string NetText(const Net& net) {
     edges += (edges.empty() ? "" : " ") + S(arc.from) + (net.directed ? ">" : "-") + S(arc.to) +
              (net.weighted ? ":" + S(arc.weight) : "");
   return "nodes: " + S(net.n) + "\nedges: " + edges;
+}
+
+std::string Names(const std::vector<int>& nodes) {
+  std::string out;
+  for (std::size_t k = 0; k < nodes.size(); ++k)
+    out += (k == 0 ? "" : k + 1 == nodes.size() ? " and " : ", ") + S(nodes[k]);
+  return out;
 }
 
 }  // namespace algoviz

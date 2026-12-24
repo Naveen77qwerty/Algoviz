@@ -21,6 +21,7 @@ struct NetRules {
   int lightest = 1;
   int heaviest = 9;
   const char* why_weight = "";  // where those limits come from
+  const char* why_light = "";   // why not lighter, when that is another reason
 };
 
 // The `nodes` and `edges` keys, for the Form.
@@ -32,5 +33,8 @@ std::optional<Net> ReadNet(Form& f, const NetRules& rules);
 
 // The fields written back: "nodes: 5\nedges: 0-1 0-2".
 std::string NetText(const Net& net);
+
+// Nodes in a sentence: "4", "4 and 5", "4, 5 and 6".
+std::string Names(const std::vector<int>& nodes);
 
 }  // namespace algoviz

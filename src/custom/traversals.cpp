@@ -141,13 +141,6 @@ constexpr GraphProgram kGraphPrograms[] = {
      [](const Net& net, int) { return FilmTopologicalSortDfs(net); }},
 };
 
-std::string Names(const std::vector<int>& nodes) {  // "4", "4 and 5", "4, 5 and 6"
-  std::string out;
-  for (std::size_t k = 0; k < nodes.size(); ++k)
-    out += (k == 0 ? "" : k + 1 == nodes.size() ? " and " : ", ") + std::to_string(nodes[k]);
-  return out;
-}
-
 template <Graphs kWhich>
 Outcome RunGraph(const std::string& text) {
   const GraphProgram& program = kGraphPrograms[kWhich];

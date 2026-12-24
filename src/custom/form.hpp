@@ -8,6 +8,8 @@
 
 namespace algoviz {
 
+inline constexpr int kMostSteps = 4000;  // a run keeps every step, and a picture for each one
+
 // The text you type, read as fields: `key: values` on a line, and a key's values may carry on over
 // the lines after it, up to the next key. Values are split by spaces or commas, and `#` starts a
 // comment. Whatever cannot be read is refused with the line it is on and the reason.
@@ -46,6 +48,8 @@ class Form {
   // outside quotes; "" is the empty text. `counts_bytes` names a C file that counts bytes, so only
   // plain ASCII is taken from it, and says why.
   std::optional<std::vector<std::string>> Texts(const char* key, const char* counts_bytes = nullptr);
+  // A field holding one text, as Texts reads it; refused, saying to quote it, if it was typed as several.
+  std::optional<std::string> One(const char* key, const char* counts_bytes = nullptr);
 
   // A field holding a table: one row per line, every row as long as the first, at most
   // most_rows by most_cols. Values may also start on the key's own line.
@@ -58,6 +62,8 @@ class Form {
   // The trace and any notes if nothing was refused, else the reasons. A trace too long to keep is
   // refused too, and `why_long` says what made it long.
   Outcome Run(Trace trace, const std::string& why_long = "") const;
+  // Refused as longer than kMostSteps, for a search found to run past it before it was filmed.
+  Outcome TooLong(const std::string& why_long) const;
   Outcome Refused() const;
 
  private:

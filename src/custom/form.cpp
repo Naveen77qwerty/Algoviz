@@ -9,7 +9,6 @@ namespace algoviz {
 namespace {
 
 constexpr std::size_t kLongest = 4000;  // characters; far more than any program here can show
-constexpr std::size_t kMostSteps = 4000;  // a run keeps every step, and a picture for each one
 
 std::string Trim(const std::string& s) {
   const auto first = s.find_first_not_of(" \t\r");
@@ -222,6 +221,18 @@ std::optional<std::vector<std::string>> Form::Texts(const char* key, const char*
   return out;
 }
 
+std::optional<std::string> Form::One(const char* key, const char* counts_bytes) {
+  const auto texts = Texts(key, counts_bytes);
+  if (!texts) return std::nullopt;
+  if (texts->size() <= 1) return texts->empty() ? "" : texts->front();
+  std::string joined;
+  for (const auto& t : *texts) joined += (joined.empty() ? "" : " ") + t;
+  Refuse(Find(key)->line, "`" + std::string(key) + "` holds " + std::to_string(texts->size()) +
+                              " pieces: put it in quotes to keep its spaces, as \"" +
+                              (joined.size() <= 30 ? joined : joined.substr(0, 28) + "..") + "\".");
+  return std::nullopt;
+}
+
 std::optional<std::vector<std::vector<int>>> Form::Rows(const char* key, int lo, int hi, const std::string& why,
                                                          int most_rows, int most_cols, const std::string& why_size) {
   const Field* f = Need(key);
@@ -242,7 +253,8 @@ std::optional<std::vector<std::vector<int>>> Form::Rows(const char* key, int lo,
   }
   const int count = static_cast<int>(rows.size()), width = static_cast<int>(rows[0].size());
   if (count > most_rows || width > most_cols) {
-    Refuse(f->line, std::to_string(count) + " rows of " + std::to_string(width) + " is too big: at most " +
+    Refuse(f->line, std::to_string(count) + (count == 1 ? " row of " : " rows of ") + std::to_string(width) +
+                        " is too big: at most " +
                         std::to_string(most_rows) + " rows of " + std::to_string(most_cols) + ", " + why_size + ".");
     return std::nullopt;
   }
@@ -262,12 +274,17 @@ void Form::Note(int line, std::string text) { notes_.push_back({line, std::move(
 
 Outcome Form::Run(Trace trace, const std::string& why_long) const {
   if (!Ok()) return Refused();
-  if (trace.steps.size() > kMostSteps) {
+  if (trace.steps.size() > static_cast<std::size_t>(kMostSteps)) {
     std::string text = "That makes " + std::to_string(trace.steps.size()) + " steps; a run keeps at most " +
                        std::to_string(kMostSteps) + ".";
     return {std::nullopt, {{0, text + (why_long.empty() ? "" : " " + why_long)}}, {}};
   }
   return {std::move(trace), {}, notes_};
+}
+
+Outcome Form::TooLong(const std::string& why_long) const {
+  return {std::nullopt, {{0, "That makes more than " + std::to_string(kMostSteps) + " steps; a run keeps at most " +
+                                 std::to_string(kMostSteps) + ". " + why_long}}, {}};
 }
 
 Outcome Form::Refused() const { return {std::nullopt, refused_, {}}; }
