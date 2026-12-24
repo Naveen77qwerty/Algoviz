@@ -7,6 +7,24 @@ A terminal app that visualizes my DSA code, step by step.
 It lists all 113 programs from my [DSA-C-family](https://github.com/Naveen77qwerty/DSA-C-family)
 repo, shows their C and C++ source, and animates every one of them, on generated input or your own.
 
+## Install
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Naveen77qwerty/Algoviz/main/install.sh | sh
+```
+
+Then run `algoviz`. The script needs `git`, CMake 3.28+, a C++20 compiler (GCC 11 or Clang 14 and
+newer) and `ninja` or `make`, and says how to install any that are missing. It clones this repo into
+`~/.local/share/algoviz`, builds it there, since the app reads the C and C++ files from that folder,
+and links `~/.local/bin/algoviz` to it. Nothing needs root. The first build downloads
+[FTXUI](https://github.com/ArthurSonzogni/FTXUI) and takes a few minutes.
+
+Run the same command again to update. To remove it:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Naveen77qwerty/Algoviz/main/install.sh | sh -s -- --uninstall
+```
+
 ## Features
 
 - **Animations** for 14 sorts: Bubble, Insertion, Selection, Merge, Quick, Heap, Counting,
@@ -47,8 +65,8 @@ repo, shows their C and C++ source, and animates every one of them, on generated
 
 ## Build and run
 
-Needs CMake 3.28+, Ninja, a C++20 compiler and GoogleTest. The first configure downloads
-[FTXUI](https://github.com/ArthurSonzogni/FTXUI), so it needs a network connection.
+To build from a clone instead: it needs CMake 3.28+, Ninja, a C++20 compiler and GoogleTest. The
+first configure downloads FTXUI, so it needs a network connection.
 
 ```sh
 cmake --preset release
@@ -139,6 +157,7 @@ them, where before it filled 74%, 56%, 40% and 30%.
 | `src/recorders` | turns each algorithm into a list of steps to replay |
 | `src/custom` | reads your own input, refuses what cannot run and says why |
 | `src/ui` | screen drawing and colours |
+| `install.sh` | the one-line install |
 | `tests` | GoogleTest suites |
 | `third_party/dsa` | my DSA code, with the fixes listed in [CHANGES.md](third_party/dsa/CHANGES.md) |
 
