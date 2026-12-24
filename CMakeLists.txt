@@ -32,6 +32,7 @@ add_library(algoviz_lib
   src/custom/graphs.cpp
   src/custom/lists.cpp
   src/custom/matching.cpp
+  src/custom/greedy.cpp
   src/custom/registry.cpp
   src/custom/searching.cpp
   src/custom/sorting.cpp

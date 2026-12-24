@@ -22,5 +22,6 @@ void AddTraversals(Customs& all);
 void AddGraphs(Customs& all);
 void AddWeightedGraphs(Customs& all);
 void AddMatching(Customs& all);
+void AddGreedy(Customs& all);
 
 }  // namespace algoviz

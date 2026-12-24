@@ -427,6 +427,116 @@ TEST(Matching, ANoteSaysWhatTheCWillDoWithTheseStrings) {
   EXPECT_TRUE(Has(TryPath("Algorithms/Strings/KMP", "text: AAAA\npattern: AA"), "j = lps[m-1] keeps its border"));
 }
 
+// Every frame of what this text runs, drawn in the room the screen gives it; false if it is refused.
+bool RunsAndFits(const char* path, const std::string& text) {
+  const Outcome o = CustomFor(path)->run(text);
+  if (!o.trace) {
+    ADD_FAILURE() << path << " refused:\n" << Lessons(o.refused) << text;
+    return false;
+  }
+  Player p;
+  p.Load(*o.trace);
+  std::string why;
+  for (bool more = true; more; more = p.Forward())
+    if (!Fits(*p.Picture(), &why) || Glyphs(p.Picture()->caption) > 49) {
+      ADD_FAILURE() << path << " step " << p.Position() << ": " << p.Picture()->caption << "\n" << why << text;
+      return false;
+    }
+  return true;
+}
+
+std::string Repeated(const std::string& value, int times) {
+  std::string out;
+  for (int k = 0; k < times; ++k) out += " " + value;
+  return out;
+}
+
+TEST(GreedyInput, EachLimitFitsAtItsEdgeAndSaysWhyPastIt) {
+  const char* activities = "Algorithms/Greedy/ActivitySelection";
+  std::string rows;
+  for (int k = 0; k < 13; ++k) rows += "\n" + std::to_string(k * 2) + " 37";
+  EXPECT_TRUE(RunsAndFits(activities, "activities:" + rows));
+  EXPECT_TRUE(Has(TryPath(activities, "activities:" + rows + "\n30 31"), "a bar a line, and 13 fit down"));
+
+  const char* coins = "Algorithms/Greedy/CoinChange";
+  EXPECT_TRUE(RunsAndFits(coins, "coins: 1\namount: 15"));
+  EXPECT_TRUE(Has(TryPath(coins, "coins: 1\namount: 16"), "Greedy takes 16 coins here; with numbers 2 wide, 15 fit"));
+  EXPECT_TRUE(RunsAndFits(coins, "coins:" + Repeated("9", 21) + " 1\namount: 9"));
+  EXPECT_TRUE(Has(TryPath(coins, "coins:" + Repeated("9", 23) + "\namount: 9"), "22 one-digit coins"));
+
+  const char* bag = "Algorithms/Greedy/FractionalKnapsack";
+  const std::string items = "items:\n1 999\n1 -99\n99 1\n98 2\n97 3\n96 4\n95 5";
+  EXPECT_TRUE(RunsAndFits(bag, items + "\ncapacity: 100"));
+  EXPECT_TRUE(RunsAndFits(bag, items + "\ncapacity: 999"));  // drawn more than a unit a cell
+  EXPECT_TRUE(Has(TryPath(bag, items + "\n1 1\ncapacity: 5"), "7 fit across"));
+
+  const char* kadane = "Algorithms/Greedy/Kadane";
+  EXPECT_TRUE(RunsAndFits(kadane, "values:" + Repeated("-9 9", 7) + " -9"));
+  EXPECT_TRUE(RunsAndFits(kadane, "values:" + Repeated("90", 11)));
+  EXPECT_TRUE(Has(TryPath(kadane, "values:" + Repeated("80", 12)),
+                  "160, in row cur, is 3 characters wide, and 11 columns that wide fit across; these are 12."));
+  EXPECT_TRUE(Has(TryPath(kadane, "values:" + Repeated("1", 16)), "15 columns two characters wide"));
+
+  const char* huffman = "Algorithms/Greedy/HuffmanCoding";
+  EXPECT_TRUE(RunsAndFits(huffman, "letters: a b c d e f g\ncounts: 1 2 4 8 16 32 64"));
+  EXPECT_TRUE(RunsAndFits(huffman, "letters: a b c d e f g\ncounts: 99 99 99 99 99 99 99"));
+  EXPECT_TRUE(Has(TryPath(huffman, "letters: a b c d e f g h\ncounts: 1 1 1 1 1 1 1 1"), "7 fit across"));
+}
+
+TEST(GreedyInput, WrongInputSaysWhatTheCWouldDoWithIt) {
+  const char* coins = "Algorithms/Greedy/CoinChange";
+  EXPECT_TRUE(Has(TryPath(coins, "coins: 0 1\namount: 5"), "would take it for ever"));
+  EXPECT_TRUE(Has(TryPath(coins, "coins: -3 1\namount: 5"), "makes the amount grow"));
+  EXPECT_TRUE(Has(TryPath(coins, "coins: 1 2\namount: -4"), "as if it were done"));
+  const char* bag = "Algorithms/Greedy/FractionalKnapsack";
+  EXPECT_TRUE(Has(TryPath(bag, "items:\n0 10\ncapacity: 5"), "divide by 0"));
+  EXPECT_TRUE(Has(TryPath(bag, "items:\n-2 10\ncapacity: 5"), "make room in the bag"));
+  EXPECT_TRUE(Has(TryPath(bag, "items:\n120 10\ncapacity: 5"), "five characters wide"));
+  const char* activities = "Algorithms/Greedy/ActivitySelection";
+  EXPECT_TRUE(Has(TryPath(activities, "activities:\n5 3"), "(5, 3) finishes before it starts"));
+  EXPECT_TRUE(Has(TryPath(activities, "activities:"), "reads past the array"));
+  EXPECT_TRUE(Has(TryPath("Algorithms/Greedy/Kadane", "values:"), "reads past the array"));
+  const char* gale = "Algorithms/Greedy/GaleShapley";
+  const std::string all = "\n0 1 2 3\n0 1 2 3\n0 1 2 3";
+  EXPECT_TRUE(Has(TryPath(gale, "men:\n0 0 0 2" + all + "\nwomen:\n0 1 2 3" + all),
+                  "m0's list names w0 more than once and leaves out w1"));
+  EXPECT_TRUE(Has(TryPath(gale, "men:\n0 1 2 3" + all + "\nwomen:" + all + "\n1 1 2 3"), "could not rank m0"));
+  EXPECT_TRUE(Has(TryPath(gale, "men:" + all + "\nwomen:\n0 1 2 3" + all), "fixed at #define N 4"));
+  const char* huffman = "Algorithms/Greedy/HuffmanCoding";
+  EXPECT_TRUE(Has(TryPath(huffman, "letters: ab\ncounts: 1"), "put spaces between them"));
+  EXPECT_TRUE(Has(TryPath(huffman, "letters: é\ncounts: 1"), "takes two"));
+  EXPECT_TRUE(Has(TryPath(huffman, "letters: \" \" a\ncounts: 1 2"), "use _ in its place"));
+  EXPECT_TRUE(Has(TryPath(huffman, "letters:\ncounts: 1"), "garbage, then a crash"));
+  EXPECT_TRUE(Has(TryPath(huffman, "letters: a b c\ncounts: 1 2"), "each letter needs its own"));
+}
+
+TEST(GreedyInput, ANoteSaysWhatTheCWillDoWithThisInput) {
+  const char* activities = "Algorithms/Greedy/ActivitySelection";
+  EXPECT_TRUE(Has(TryPath(activities, "activities:\n0 1\n2 4\n3 4\n4 6"),
+                  "(2, 4) and (3, 4) both finish at 4: qsort keeps no order for ties"));
+  EXPECT_FALSE(Has(TryPath(activities, "activities:\n0 2\n1 4\n3 4\n4 6"), "qsort"));  // either way, the same taken
+  EXPECT_TRUE(Has(TryPath(activities, "activities:\n0 2\n2 2"), "(2, 2) takes no time"));
+  const char* coins = "Algorithms/Greedy/CoinChange";
+  EXPECT_TRUE(Has(TryPath(coins, "coins: 1 3 4\namount: 6"), "Greedy takes 3 coins, 4 1 1, but 3 3 is only 2"));
+  EXPECT_TRUE(Has(TryPath(coins, "coins: 5 3\namount: 9"), "left with 1 and prints \"No solution\", yet 3 3 3"));
+  EXPECT_TRUE(Has(TryPath(coins, "coins: 4 6\namount: 7"), "\"No solution\" is right this time"));
+  EXPECT_TRUE(Has(TryPath(coins, "coins: 5 1 5\namount: 7"), "5 is given twice"));
+  EXPECT_EQ(TryPath(coins, "coins: 1 2 5 10\namount: 18"), "");  // greedy is right here: nothing to add
+  const char* bag = "Algorithms/Greedy/FractionalKnapsack";
+  EXPECT_TRUE(Has(TryPath(bag, "items:\n4 20\n3 -6\ncapacity: 6"), "B is worth less than nothing"));
+  EXPECT_FALSE(Has(TryPath(bag, "items:\n4 20\n3 -6\ncapacity: 4"), "less than nothing"));  // full before B
+  EXPECT_TRUE(Has(TryPath(bag, "items:\n2 6\n3 5\n4 12\ncapacity: 5"), "A and C are worth the same per unit"));
+  EXPECT_TRUE(Has(TryPath("Algorithms/Greedy/Kadane", "values: -3 -1 -4"), "the largest alone, -1"));
+  const char* gale = "Algorithms/Greedy/GaleShapley";
+  EXPECT_TRUE(Has(TryPath(gale, "men:" + Repeated("\n0 1 2 3", 4) + "\nwomen:" + Repeated("\n3 2 1 0", 4)),
+                  "so 10 asks are spent again"));
+  EXPECT_EQ(TryPath(gale, "men:\n0 1 2 3\n1 0 2 3\n2 0 1 3\n3 0 1 2\nwomen:" + Repeated("\n0 1 2 3", 4)), "");
+  const char* huffman = "Algorithms/Greedy/HuffmanCoding";
+  EXPECT_TRUE(Has(TryPath(huffman, "letters: a\ncounts: 10"), "prints \"a: \" with an empty code"));
+  EXPECT_TRUE(Has(TryPath(huffman, "letters: a b c d\ncounts: 2 3 3 4"), "Nodes tie at 3"));
+  EXPECT_FALSE(Has(TryPath(huffman, "letters: a b c d\ncounts: 2 2 3 3"), "tie"));  // both 2s join, then both 3s
+}
+
 // ---- on screen ----
 
 std::string Draw(const View& view) {

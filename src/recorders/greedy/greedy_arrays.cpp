@@ -62,7 +62,8 @@ Trace FilmActivitySelection(std::vector<Activity> acts, std::vector<int>* chosen
                           (s == State::Taken ? " ✓" : s == State::Skipped ? " ✗" : "  "));
       std::string bar(static_cast<std::size_t>(a.start), ' ');
       for (int t = a.start; t < a.finish; ++t) bar += "━";
-      bar += std::string(static_cast<std::size_t>(width - a.finish), ' ');
+      if (a.start == a.finish) bar += "│";  // takes no time, so a mark where it starts and ends
+      bar += std::string(static_cast<std::size_t>(width - a.finish - (a.start == a.finish)), ' ');
       grid.cells.push_back({{bar, s == State::Taken ? Tone::Done : s == State::Skipped ? Tone::Dim
                                   : k == here                ? Tone::Look
                                                              : Tone::Plain}});
@@ -99,7 +100,8 @@ Trace FilmActivitySelection(std::vector<Activity> acts, std::vector<int>* chosen
     }
   }
   here = -1;
-  picture("Done: " + S(film.Count("taken")) + " activities, none overlapping.");
+  const int taken = film.Count("taken");
+  picture(taken == 1 ? "Done: 1 activity." : "Done: " + S(taken) + " activities, none overlapping.");
   if (chosen) *chosen = out;
   return film.Take();
 }
@@ -161,17 +163,19 @@ Trace FilmGreedyCoinChange(const Coins& problem, std::vector<int>* used_out) {
   }
   const int count = static_cast<int>(used.size());
   at = -1;
+  // the fewest coins any way at all, to show when greedy is not the best, or gave up too soon
+  constexpr int kNone = 1 << 29;
+  std::vector<int> best(static_cast<std::size_t>(problem.amount) + 1, kNone);
+  best[0] = 0;
+  for (int a = 1; a <= problem.amount; ++a)
+    for (int c : coins)
+      if (c <= a) At(best, a) = std::min(At(best, a), At(best, a - c) + 1);
+  const int fewest = At(best, problem.amount);
+  const auto coins_text = [](int c) { return S(c) + (c == 1 ? " coin" : " coins"); };
   if (amount > 0) {
-    picture("Done: " + S(amount) + " left and no coin fits: no solution.");
+    picture(fewest < kNone ? "Done: " + S(amount) + " left, no coin fits; " + coins_text(fewest) + " would do."
+                           : "Done: " + S(amount) + " left and no coin fits: no solution.");
   } else {
-    // the fewest coins any way at all, to show when greedy is not the best
-    std::vector<int> best(static_cast<std::size_t>(problem.amount) + 1, 1 << 29);
-    best[0] = 0;
-    for (int a = 1; a <= problem.amount; ++a)
-      for (int c : coins)
-        if (c <= a) At(best, a) = std::min(At(best, a), At(best, a - c) + 1);
-    const int fewest = At(best, problem.amount);
-    const auto coins_text = [](int c) { return S(c) + (c == 1 ? " coin" : " coins"); };
     picture(fewest < count ? "Done: " + coins_text(count) + ", though " + S(fewest) + " would do."
                            : "Done: " + coins_text(count) + ", the fewest possible.");
   }
@@ -223,11 +227,16 @@ Trace FilmFractionalKnapsack(const Bag& bag, double* value_out) {
       grid.cells[2].push_back({Fixed(static_cast<double>(item(k).value) / item(k).weight, 1), tone});
       grid.cells[3].push_back({At(taken, At(order, k)), tone});
     }
+    // a unit to a cell, or as many units a cell as it takes for the bag to fit across after its name
     GridPanel sack;
-    sack.title = "bag, worth " + Fixed(total, 2);
     sack.rows = {S(bag.capacity) + " units"};
-    sack.cells.push_back({{inside + std::string(static_cast<std::size_t>(bag.capacity) - inside.size(), '.'),
-                           Tone::Done}});
+    const int room = 49 - static_cast<int>(sack.rows[0].size());
+    const int per = std::max(1, (bag.capacity + room - 1) / room);
+    sack.title = "bag, worth " + Fixed(total, 2) + (per > 1 ? ", " + S(per) + " units a cell" : "");
+    std::string cells;
+    for (int u = 0; u < bag.capacity; u += per)
+      cells += u < static_cast<int>(inside.size()) ? inside[static_cast<std::size_t>(u)] : '.';
+    sack.cells.push_back({{cells, Tone::Done}});
     film.Shot({grid, sack}, caption);
   };
   picture("The items as given; the bag holds " + S(bag.capacity) + ".");
@@ -257,7 +266,8 @@ Trace FilmFractionalKnapsack(const Bag& bag, double* value_out) {
     ++film.Count("items");
   }
   at = -1;
-  picture("Done: the bag is full, worth " + Fixed(total, 2) + ".");
+  picture(remaining > 0 ? "Done: all fit, " + S(remaining) + " units spare; worth " + Fixed(total, 2) + "."
+                        : "Done: the bag is full, worth " + Fixed(total, 2) + ".");
   if (value_out) *value_out = total;
   return film.Take();
 }
@@ -296,21 +306,25 @@ Trace FilmKadane(const std::vector<int>& a, int* best_out) {
   picture("cur and best both start at a[0] = " + S(cur) + ".");
   for (i = 1; i < n; ++i) {
     const int x = At(a, i), sum = cur + x;
-    std::string caption;
+    std::string caption, brief;  // brief, for when big numbers make the caption too long
     if (sum > x) {
       cur = sum;
       caption = "cur + " + S(x) + " = " + S(sum) + ", more than " + S(x) + " alone.";
+      brief = "cur + " + S(x) + " = " + S(sum) + ", more than " + S(x) + ".";
     } else {
       cur = x;
       run = i;
       caption = S(x) + " alone beats cur + " + S(x) + " = " + S(sum) + ": restart.";
+      brief = S(x) + " alone beats " + S(sum) + ": restart.";
     }
     if (cur > best) {
       best = cur;
       best_from = run;
       best_to = i;
       caption += " Best " + S(best) + ".";
+      brief += " Best " + S(best) + ".";
     }
+    if (caption.size() > 49) caption = brief;
     At(cur_row, i) = S(cur);
     At(best_row, i) = S(best);
     ++film.Count("steps");
@@ -509,8 +523,9 @@ Trace FilmHuffman(const Frequencies& letters, std::vector<std::string>* codes_ou
       bits += node.count * static_cast<int>(code.size());
       total += node.count;
       moments.push_back({{}, static_cast<int>(nodes.size()), {}, path, -1, codes,
-                         node.label + ": " + code + ", " + S(static_cast<int>(code.size())) + " bits for each of " +
-                             S(node.count) + "."});
+                         code.empty() ? node.label + " is the root itself, so its code is empty."
+                                      : node.label + ": " + code + ", " + S(static_cast<int>(code.size())) +
+                                            " bits for each of " + S(node.count) + "."});
       return;
     }
     self(self, node.left, path, code + "0");
@@ -519,7 +534,11 @@ Trace FilmHuffman(const Frequencies& letters, std::vector<std::string>* codes_ou
   walk(walk, root, {}, "");
   const int fixed = static_cast<int>(std::ceil(std::log2(static_cast<double>(letters.chars.size()))));
   moments.push_back({{}, static_cast<int>(nodes.size()), {}, {}, -1, codes,
-                     "Done: " + S(bits) + " bits, not " + S(total * fixed) + " at " + S(fixed) + " bits a letter."});
+                     letters.chars.size() == 1
+                         ? "Done: one letter needs no bits to tell it apart."
+                         : "Done: " + S(bits) + (bits < total * fixed ? " bits, not " + S(total * fixed) + " at "
+                                                                      : " bits, as many as at ") +
+                               S(fixed) + (fixed == 1 ? " bit a letter." : " bits a letter.")});
 
   // Layout: leaves along the bottom in the order of their codes, each join above the higher of its
   // two parts and halfway between them, so the tree grows upwards into place.
