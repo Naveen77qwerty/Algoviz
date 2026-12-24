@@ -12,8 +12,8 @@ int knapsack01(int weights[], int values[], int n, int capacity) {
 
   for (int i = 0; i <= n; i++) {
     for (int w = 0; w <= capacity; w++) {
-      if (i == 0 || w == 0) {
-        dp[i][w] = 0;  // no items or no room, value is zero either way
+      if (i == 0) {
+        dp[i][w] = 0;  // no items, so no value; no room is not zero when an item weighs nothing
       } else if (weights[i - 1] <= w) {
         // item i fits: either take it (add its value, use remaining
         // capacity from the rest) or skip it - keep whichever is better

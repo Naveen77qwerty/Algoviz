@@ -65,6 +65,14 @@ allocated: `BinarySearchTree.c`'s `levelOrder()` now frees its queue, and `Binar
   another hash: in "été été" the second "été" was never found. Each letter is now read as an
   `unsigned char`, as `BoyerMoore.c` already did.
 
+## C: a value left out
+
+- `DP/Knapsack01.c` set every `dp[i][0]` to 0, and `Knapsack01Variants.c`'s `topDown()` (and the C++
+  copy's) returned 0 as soon as `w == 0`, as if nothing fits in no room. An item that weighs 0 does,
+  so its value was lost: with weights 0 and 2, values 5 and 3 and room for 2, they said 5, not 8. Row
+  0 is still 0, column 0 is filled like the rest, and `topDown()` stops only when the items run out.
+  `Knapsack01.cpp` and the one-row versions had it right already.
+
 ## C++
 
 - `stack_&_queues/Stack.cpp`, `Queue.cpp`, `CircularQueue.cpp`, `Deque.cpp` and

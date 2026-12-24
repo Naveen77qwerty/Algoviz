@@ -238,7 +238,7 @@ Trace FilmKnapsackVariants(const Knapsack& p, long long* answer) {
   shot(-1, -1, Tone::Plain, "Top-down: skip item i, or take it if it fits.");
   const auto top = [&](const auto& self, int i, int w) -> long long {
     ++film.Count("calls");
-    if (i == n || w == 0) return 0;
+    if (i == n) return 0;  // and not w == 0 too, since an item that weighs nothing still fits
     if (memo[i][w] != kUnset) {
       shot(i, w, Tone::Look, "memo[" + S(i) + "][" + S(w) + "] = " + S(memo[i][w]) + ": solved before.");
       return memo[i][w];

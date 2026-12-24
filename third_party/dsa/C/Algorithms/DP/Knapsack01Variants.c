@@ -34,7 +34,7 @@ int max(int a, int b) { return a > b ? a : b; }
  * @return best value achievable from items i.. with w capacity left
  */
 int topDown(int wt[], int val[], int n, int i, int w) {
-  if (i == n || w == 0)
+  if (i == n)  // not w == 0 too: an item that weighs nothing still fits
     return 0;
   if (memo[i][w] != -1)
     return memo[i][w];

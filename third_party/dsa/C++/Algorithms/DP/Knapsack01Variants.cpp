@@ -24,7 +24,7 @@ using namespace std;
  */
 int topDown(const vector<int> &wt, const vector<int> &val, int i, int w,
             vector<vector<int>> &memo) {
-    if (i == (int)wt.size() || w == 0)
+    if (i == (int)wt.size())  // not w == 0 too: an item that weighs nothing still fits
         return 0;
     if (memo[i][w] != -1)
         return memo[i][w];

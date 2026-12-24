@@ -206,13 +206,16 @@ Trace FilmKnapsack(const Knapsack& p, long long* answer) {
                             });
     film.Shot({Items(p, item), table}, caption);
   };
-  for (int i = 0; i <= n; ++i) dp[i][0] = 0;
   for (int w = 0; w <= cap; ++w) dp[0][w] = 0;
-  shot(-1, -1, -1, {}, Tone::Plain, "Row 0 and column 0 are 0: no items, no room.");
+  shot(-1, -1, -1, {}, Tone::Plain, "Row 0 is 0: with no items, no value.");
   for (int i = 1; i <= n; ++i) {
     const int wt = p.weights[i - 1], val = p.values[i - 1];
-    for (int w = 1; w <= cap; ++w) {
+    for (int w = 0; w <= cap; ++w) {
       ++film.Count("cells");
+      if (w == 0 && wt > 0) {  // nothing fits in no room, so the cell above comes down with the row's first shot
+        dp[i][0] = dp[i - 1][0];
+        continue;
+      }
       const std::string item = "Item " + std::to_string(i);
       if (wt <= w) {
         const long long take = val + dp[i - 1][w - wt], leave = dp[i - 1][w];
