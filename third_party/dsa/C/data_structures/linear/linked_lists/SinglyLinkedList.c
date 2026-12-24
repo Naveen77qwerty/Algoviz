@@ -42,6 +42,10 @@ struct Node *insertLast(struct Node *head, int value) {
 }
 
 struct Node *insertAt(struct Node *head, int position, int value) {
+  if (position < 0) {  // the loop below would not run, and it would go in at 1
+    printf("Position out of range\n");
+    return head;
+  }
   if (position == 0)
     return insertFirst(head, value);
 
@@ -111,6 +115,10 @@ struct Node *deleteLast(struct Node *head) {
 struct Node *deleteAt(struct Node *head, int position) {
   if (head == NULL)
     return NULL;
+  if (position < 0) {  // the loop below would not run, and it would delete at 1
+    printf("Position out of range\n");
+    return head;
+  }
   if (position == 0)
     return deleteFirst(head);
 

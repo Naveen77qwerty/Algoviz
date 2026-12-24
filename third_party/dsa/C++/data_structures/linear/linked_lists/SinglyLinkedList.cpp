@@ -60,6 +60,11 @@ public:
 
     void inserAt(int pos, int data)
     {
+        if (pos < 0) // the loop below would not run, and it would go in at 1
+        {
+            cout << "Position out of range" << endl;
+            return;
+        }
         if (pos == 0)
             return insertFirst(data);
 
@@ -148,6 +153,11 @@ public:
         if (isEmpty())
         {
             cout << "Empty Linkedlist" << endl;
+            return;
+        }
+        if (pos < 0) // the loop below would not run, and it would delete at 1
+        {
+            cout << "Position out of range" << endl;
             return;
         }
         if (pos == 0)

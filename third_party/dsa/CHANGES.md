@@ -83,6 +83,13 @@ allocated: `BinarySearchTree.c`'s `levelOrder()` now frees its queue, and `Binar
   of 4 cities it was wrong on 4,258; with the estimates swapped and the halves rounded up, on none,
   nor on maps of 3, 5 or 6 cities.
 
+## C: a position below 0
+
+- `linked_lists/SinglyLinkedList.c` and `SinglyLinkedList.cpp`: `insertAt()` and `deleteAt()` walk
+  `position - 1` steps, and for a position below 0 that is no steps at all, so `insertAt(-1, 9)` put 9
+  second and `deleteAt(-2)` deleted the second node. They now print `Position out of range` and leave
+  the list alone, as the other three lists already did with `Invalid position`.
+
 ## C++
 
 - `stack_&_queues/Stack.cpp`, `Queue.cpp`, `CircularQueue.cpp`, `Deque.cpp` and
