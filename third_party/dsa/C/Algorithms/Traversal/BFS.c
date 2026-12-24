@@ -69,3 +69,18 @@ void BFS(struct Graph *graph, int start) {
   }
   printf("\n");
 }
+
+int main() {
+  struct Graph *graph = createGraph(6);
+  addEdge(graph, 0, 1);
+  addEdge(graph, 0, 2);
+  addEdge(graph, 1, 3);
+  addEdge(graph, 2, 3);
+  addEdge(graph, 3, 4);
+  addEdge(graph, 4, 5);
+
+  printf("BFS from 0: ");
+  BFS(graph, 0);
+  freeGraph(graph);
+  return 0;
+}

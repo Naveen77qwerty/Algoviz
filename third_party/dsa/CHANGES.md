@@ -2,7 +2,7 @@
 
 This copy is no longer identical to the upstream repository. Each change below fixes something a
 compiler, AddressSanitizer, UBSan or LeakSanitizer reported, a wrong answer, or a file that was
-empty.
+empty or could not run.
 Everything here builds with no warnings under `gcc` and `clang` (`-Wall -Wextra`), and every program
 with a `main` runs clean under all three sanitizers.
 
@@ -94,6 +94,13 @@ allocated: `BinarySearchTree.c`'s `levelOrder()` now frees its queue, and `Binar
 
 - `Trees/BinaryTree.c`: `checkCompleteTree()` returned 0 for an empty tree. An empty tree has no level
   with a gap in it, so it is complete; it now returns 1.
+
+## C: programs that could not run
+
+- `Greedy/Dijkstra.c`, `Traversal/BFS.c` and `DFS.c`, and their C++ copies, had no `main`, so they
+  compiled but did not link on their own. Each now has one: BFS and DFS walk a graph of 6 vertices
+  from 0, and Dijkstra uses `Prim.c`'s graph of 5. (`Traversal/FloydCycleDetection.c` only includes
+  the linked-list file, which has a `main`.)
 
 ## C++
 

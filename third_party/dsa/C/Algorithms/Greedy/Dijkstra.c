@@ -61,3 +61,18 @@ void dijkstra(struct Graph *graph, int src) {
 
   printSolution(dist, graph->numVertices);
 }
+
+int main() {
+  struct Graph *graph = createGraph(5);
+  addEdge(graph, 0, 1, 2);
+  addEdge(graph, 0, 3, 6);
+  addEdge(graph, 1, 2, 3);
+  addEdge(graph, 1, 3, 8);
+  addEdge(graph, 1, 4, 5);
+  addEdge(graph, 2, 4, 7);
+  addEdge(graph, 3, 4, 9);
+
+  dijkstra(graph, 0);
+  freeGraph(graph);
+  return 0;
+}
