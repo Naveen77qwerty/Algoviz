@@ -1,7 +1,7 @@
 // Singly linked list, but unlike the C version this one keeps a tail
 // pointer, so insertLast is O(1) instead of having to walk the whole
 // list every time. Head operations are still O(1); anything that needs
-// a specific position (inserAt, deleteAt) is still O(n) since a
+// a specific position (insertAt, deleteAt) is still O(n) since a
 // singly-linked node can't tell you what's before it.
 #include <iostream>
 using namespace std;
@@ -61,7 +61,7 @@ public:
         tail = newNode;
     }
 
-    void inserAt(int pos, int data)
+    void insertAt(int pos, int data)
     {
         if (pos < 0) // the loop below would not run, and it would go in at 1
         {

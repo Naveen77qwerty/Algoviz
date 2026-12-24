@@ -108,6 +108,7 @@ allocated: `BinarySearchTree.c`'s `levelOrder()` now frees its queue, and `Binar
   `BSPTree.cpp`'s `BSPNode`) delete their copy constructor and copy assignment. A copy would have
   shared the nodes, and both destructors would have freed them: now copying is a compile error.
   `PatriciaTree` gets a defaulted constructor, which the deleted copy no longer leaves implicit.
+- `linked_lists/SinglyLinkedList.cpp`: `inserAt` → `insertAt`, as in the C file.
 - `stack_&_queues/Stack.cpp`, `Queue.cpp`, `CircularQueue.cpp`, `Deque.cpp` and
   `linked_lists/CircularSinglyLinkedList.cpp`, `CircularDoublyLinkedList.cpp` were empty. They are now
   written, method for method and message for message like the C files.
@@ -136,4 +137,3 @@ These are limits of the programs rather than bugs, and the app refuses input tha
 - `LevenshteinVariants.c` assumes strings no longer than `MAX_LEN`.
 - `IterativeBinaryTreeTraversal.c` writes `p = realloc(p, ...)`, which loses the buffer if
   `realloc` fails.
-- `SinglyLinkedList.cpp` names its positional insert `inserAt`.
