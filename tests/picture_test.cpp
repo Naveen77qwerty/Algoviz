@@ -1,13 +1,16 @@
 // Checks every program drawn as pictures, so each new one is held to the same rules.
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <regex>
 #include <string>
+#include <vector>
 
 #include <ftxui/screen/screen.hpp>
 
 #include "fits.hpp"
 #include "ui/canvas.hpp"
+#include "ui/scene_view.hpp"
 #include "ui/screen.hpp"
 
 namespace algoviz {
@@ -70,6 +73,50 @@ TEST(Pictures, EveryCaptionFitsOnItsLineAndEveryStageDraws) {
     }
   }
 }
+
+// On a bigger screen a picture is zoomed to fill more of it, the same zoom for the whole film:
+// every picture must still fit, and the middle picture of the middle film fill `least` of the room
+// across or down. Before zooming every picture stayed the size it is at 80 x 24.
+void ExpectZoomedToFit(int width, int height, double least, bool every_one_zooms) {
+  std::vector<double> fills;
+  for (int entry : Pictures()) {
+    const auto& name = Catalog()[entry].name;
+    for (auto [kind, size] : {std::pair{InputKind::Random, 24}, {InputKind::FewUnique, 48}}) {
+      Player p;
+      p.Load(Catalog()[entry].animation->record(MakeInput(kind, size, 3)));
+      const auto& scenes = p.Scenes();
+      const int zoom = Zoom(scenes, width, height);
+      if (every_one_zooms) {
+        EXPECT_GE(zoom, 2) << name << " stays small";
+      }
+      std::vector<std::size_t> picked{scenes.size() - 1};  // the last, and 8 more: slow under sanitizers
+      for (std::size_t k = 0; k + 1 < scenes.size(); k += std::max<std::size_t>(1, scenes.size() / 8))
+        picked.push_back(k);
+      std::vector<double> fill;
+      for (const std::size_t k : picked) {
+        const auto [across, down] = Extent(scenes[k], width, height, zoom);
+        std::string why;
+        if (across > width || down > height) FitsIn(scenes[k], width, height, zoom, &why);
+        ASSERT_TRUE(why.empty()) << name << " picture " << k << " at zoom " << zoom << ": " << why;
+        if (zoom > 1) {  // zoomed, it keeps a margin, so it does not look too big
+          EXPECT_LE(across, width * 4 / 5) << name << " picture " << k << " at zoom " << zoom;
+          EXPECT_LE(down, height * 5 / 6) << name << " picture " << k << " at zoom " << zoom;
+        }
+        fill.push_back(std::max(1.0 * across / width, 1.0 * down / height));
+      }
+      std::sort(fill.begin(), fill.end());
+      fills.push_back(fill[fill.size() / 2]);
+    }
+  }
+  std::sort(fills.begin(), fills.end());
+  EXPECT_GE(fills[fills.size() / 2], least);
+}
+
+// the room a picture gets in windows of 80 x 24, 120 x 36, 160 x 45 and 200 x 55
+TEST(Pictures, ZoomedTheyStillFitInTheSmallestWindow) { ExpectZoomedToFit(50, 15, 0.70, false); }
+TEST(Pictures, ZoomedTheyFillMoreOfAWindowOf120By36) { ExpectZoomedToFit(90, 27, 0.60, false); }
+TEST(Pictures, ZoomedTheyFillMoreOfAWindowOf160By45) { ExpectZoomedToFit(130, 36, 0.55, false); }
+TEST(Pictures, EveryOneZoomsInAWindowOf200By55) { ExpectZoomedToFit(170, 46, 0.50, true); }
 
 }  // namespace
 }  // namespace algoviz

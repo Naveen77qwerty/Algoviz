@@ -56,8 +56,13 @@ cmake --build --preset release
 ./build/release/algoviz
 ```
 
-The window must be at least 80x24. The app reads the source files from `third_party/dsa` in this
-folder, so rebuild if you move the folder.
+The window must be at least 80x24. In a bigger window the pictures, lists and trees spread out to
+use the room, up to about four fifths of it: tables and boards are drawn as boxes, and graphs grow
+to twice their size. Each animation keeps one size from start to end, the size its biggest step
+fits at, so nothing jumps as it plays. The bar charts always fill the window.
+
+The app reads the source files from `third_party/dsa` in this folder, so rebuild if you move the
+folder.
 
 ## Using it
 
@@ -120,6 +125,11 @@ Your own input is checked too. Each program's examples must run, or be refused w
 to be. Random text must run or be refused with a reason. The text of each generated problem must
 play the same animation. Each family is also run against my C files on problems up to the limits
 the editor takes, and every picture must fit.
+
+The sizes are checked in the rooms that windows of 80x24, 120x36, 160x45 and 200x55 give a picture.
+Every picture of every program must fit at the size its animation is drawn at, every program must
+grow in the biggest window, and the middle program must fill at least 70%, 60%, 55% and 50% of
+them, where before it filled 74%, 56%, 40% and 30%.
 
 ## Layout
 

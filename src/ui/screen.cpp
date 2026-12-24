@@ -1,6 +1,7 @@
 #include "ui/screen.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <filesystem>
 #include <set>
 #include <string>
@@ -224,8 +225,9 @@ std::string Padded(int value) { return (value < 10 ? " " : "") + std::to_string(
 Element Centred(Element body) { return vbox({filler(), std::move(body) | hcenter, filler()}) | flex; }
 
 // A linked list as boxed nodes in rows, with the pointers named above them. A node that was just
-// taken out stays one step as a faded ghost; a ring draws its last link back to the head.
-Element Nodes(const Player& player, Shape shape, int width, int height) {
+// taken out stays one step as a faded ghost; a ring draws its last link back to the head. A zoom
+// above 1 pads the boxes and lengthens the links, all on one row.
+Element Nodes(const Player& player, Shape shape, int width, int height, int zoom) {
   const Ends ends = EndsOf(shape);
   const Step* step = player.Current();
   const bool ring = shape == Shape::Ring;
@@ -279,7 +281,12 @@ Element Nodes(const Player& player, Shape shape, int width, int height) {
 
   const int margin = ring ? 2 : 0;  // room for the way back to the head
   const int tail = ring ? 2 : 3;    // "─╮" or "─▶∅" after the last node
-  const int per_row = std::clamp((width - margin - tail + 2) / 6, 1, count);
+  const int pad = zoom - 1;         // blanks either side of a value
+  const int box = 4 + 2 * pad;
+  std::string link = ends.link;
+  for (int k = 0; k < 2 * pad; ++k) link.insert(link.size() - std::string("▶").size(), "─");
+  const int pitch = box + 2 + 2 * pad;  // a box and the link after it
+  const int per_row = zoom > 1 ? count : std::clamp((width - margin - tail + 2) / pitch, 1, count);
   const int rows = (count + per_row - 1) / per_row;
   // a row gets a line above it only if one of its nodes has a name
   std::vector<bool> named(static_cast<std::size_t>(rows), false);
@@ -296,39 +303,42 @@ Element Nodes(const Player& player, Shape shape, int width, int height) {
     return y + (ring ? 1 : 0);
   };
   std::vector<int> top;
-  const bool boxed = layout(3, top) <= height;  // else one line a node
+  const bool boxed = zoom > 1 || layout(3, top) <= height;  // else one line a node
   const int lines = boxed ? layout(3, top) : layout(1, top);
   const int mid = boxed ? 1 : 0;  // the line of a box the links are on, from its top
-  int canvas_width = margin + 6 * per_row - 2 + tail;
+  int canvas_width = margin + pitch * per_row - (pitch - box) + tail;
   for (int k = 0; k < count; ++k) {  // a long name may stick out past the last node
     const auto& label = looks[static_cast<std::size_t>(k)].label;
     const auto glyphs = std::count_if(label.begin(), label.end(), [](char c) { return (c & 0xC0) != 0x80; });
-    canvas_width = std::max(canvas_width, margin + 6 * (k % per_row) + static_cast<int>(glyphs));
+    canvas_width = std::max(canvas_width, margin + pitch * (k % per_row) + static_cast<int>(glyphs));
   }
   Canvas canvas(canvas_width, lines);
 
   for (int k = 0; k < count; ++k) {
-    const int x = margin + 6 * (k % per_row);
+    const int x = margin + pitch * (k % per_row);
     const int y = top[static_cast<std::size_t>(k / per_row)];
     const Item& item = items[static_cast<std::size_t>(k)];
     const Look& look = looks[static_cast<std::size_t>(k)];
     canvas.Put(x, y - 1, look.label, look.label_colour, true);
     if (boxed) {
       const char* side = look.heavy ? "┃" : item.ghost ? "╎" : "│";
-      canvas.Put(x, y, item.ghost ? "╭╌╌╮" : look.heavy ? "┏━━┓" : "╭──╮", look.colour, look.heavy);
+      std::string lid;
+      for (int i = 0; i < box - 2; ++i) lid += item.ghost ? "╌" : look.heavy ? "━" : "─";
+      canvas.Put(x, y, (look.heavy ? "┏" : "╭") + lid + (look.heavy ? "┓" : "╮"), look.colour, look.heavy);
       canvas.Put(x, y + 1, side, look.colour, look.heavy);
-      canvas.Put(x + 1, y + 1, Padded(item.value), look.colour, !item.ghost);
-      canvas.Put(x + 3, y + 1, side, look.colour, look.heavy);
-      canvas.Put(x, y + 2, item.ghost ? "╰╌╌╯" : look.heavy ? "┗━━┛" : "╰──╯", look.colour, look.heavy);
+      const std::string blank(static_cast<std::size_t>(pad), ' ');
+      canvas.Put(x + 1, y + 1, blank + Padded(item.value) + blank, look.colour, !item.ghost);
+      canvas.Put(x + box - 1, y + 1, side, look.colour, look.heavy);
+      canvas.Put(x, y + 2, (look.heavy ? "┗" : "╰") + lid + (look.heavy ? "┛" : "╯"), look.colour, look.heavy);
     } else {
       canvas.Put(x, y, "[" + Padded(item.value) + "]", look.colour, !item.ghost, look.heavy);
     }
-    if (k + 1 < count) canvas.Put(x + 4, y + mid, ends.link, theme::Dim());
-    else canvas.Put(x + 4, y + mid, ring ? "─╮" : "─▶∅", theme::Dim());
+    if (k + 1 < count) canvas.Put(x + box, y + mid, link, theme::Dim());
+    else canvas.Put(x + box, y + mid, ring ? "─╮" : "─▶∅", theme::Dim());
   }
 
   if (ring) {  // down from the last node, under everything, and up the left into the head
-    const int x = margin + 6 * ((count - 1) % per_row) + 5;
+    const int x = margin + pitch * ((count - 1) % per_row) + box + 1;
     const int bottom = lines - 1, entry = top[0] + mid;
     for (int y = top[static_cast<std::size_t>((count - 1) / per_row)] + mid + 1; y < bottom; ++y) {
       canvas.Put(x, y, "│", theme::Dim());
@@ -385,8 +395,9 @@ Element SidewaysTree(const Player& player) {
 }
 
 // A binary tree standing up, as in a textbook: each node above its children, every node in its own
-// column in sorted order. The way down from the root to the node being looked at is lit.
-Element TreeView(const Player& player, int width, int height) {
+// column in sorted order. The way down from the root to the node being looked at is lit. A zoom
+// above 1 spreads the columns and lengthens the lines down to the children.
+Element TreeView(const Player& player, int width, int height, int zoom) {
   if (player.Root() < 0) return Centred(text("empty tree") | color(theme::Dim()));
   const auto& values = player.Values();
   std::vector<int> column(values.size(), -1), depth(values.size(), -1), parent(values.size(), -1);
@@ -404,8 +415,9 @@ Element TreeView(const Player& player, int width, int height) {
   };
   place(place, player.Root(), 0);
 
-  const int spacing = count * 4 <= width ? 4 : 3;
-  if (2 * deepest + 1 > height || count * spacing > width) return SidewaysTree(player);
+  const int spacing = zoom > 1 ? 4 * zoom : count * 4 <= width ? 4 : 3;
+  const int level = zoom + 1;  // lines from a node down to its children
+  if (zoom == 1 && (2 * deepest + 1 > height || count * spacing > width)) return SidewaysTree(player);
 
   std::vector<bool> lit_path(values.size(), false);  // root to the node being looked at
   for (int node = player.Mark(); node >= 0; node = parent[static_cast<std::size_t>(node)]) {
@@ -414,10 +426,10 @@ Element TreeView(const Player& player, int width, int height) {
   const TreeFocus focus = FocusOf(player.Current());
   const auto centre = [&](int node) { return column[static_cast<std::size_t>(node)] * spacing + 1; };
 
-  Canvas canvas(count * spacing, 2 * deepest + 1);
+  Canvas canvas(count * spacing, level * deepest + 1);
   for (std::size_t n = 0; n < values.size(); ++n) {
     if (column[n] < 0) continue;  // taken out of the tree
-    const int node = static_cast<int>(n), y = 2 * depth[n], x = centre(node);
+    const int node = static_cast<int>(n), y = level * depth[n], x = centre(node);
     const bool lit = node == player.Mark() || node == focus.compared || node == focus.added;
     const Color colour = node == player.Mark() ? theme::Mark()
                          : node == focus.compared ? theme::Compare()
@@ -434,6 +446,7 @@ Element TreeView(const Player& player, int width, int height) {
       const int from = std::min(x, centre(child)), to = std::max(x, centre(child));
       for (int i = from; i <= to; ++i) canvas.Put(i, y + 1, "─", line, on_path);
       canvas.Put(centre(child), y + 1, corner, line, on_path);
+      for (int down = y + 2; down < y + level; ++down) canvas.Put(centre(child), down, "│", line, on_path);
     };
     if (left >= 0) edge(left, "┌");
     if (right >= 0) edge(right, "┐");
@@ -535,6 +548,39 @@ std::string Caption(const Player& player, const Animation& animation) {
   return "";
 }
 
+// The zoom for a list or a tree: the biggest, up to 3, at which the most nodes and the deepest
+// level any step of the film shows still leave a margin round them.
+int NodesZoom(const Player& p, Shape shape, int width, int height) {
+  Player copy = p;
+  copy.ToStart();
+  int most = 0, deepest = 0;
+  const auto depth = [&](const auto& self, int node) -> int {
+    return node < 0 ? -1 : 1 + std::max(self(self, copy.Left(node)), self(self, copy.Right(node)));
+  };
+  do {
+    most = std::max(most, static_cast<int>(copy.Values().size()));
+    if (shape == Shape::Tree) deepest = std::max(deepest, depth(depth, copy.Root()));
+  } while (copy.Forward());
+  for (int zoom = 3; zoom > 1; --zoom) {
+    const bool fits = shape == Shape::Tree
+                          ? most * 4 * zoom <= width * 4 / 5 && (zoom + 1) * deepest + 1 <= height * 5 / 6
+                          : 2 + most * (4 * zoom + 2) + 3 <= width * 4 / 5;
+    if (fits) return zoom;
+  }
+  return 1;
+}
+
+// The zoom of the film on show, worked out again only when the film or the room changes.
+int ZoomFor(const Player& p, Shape shape, int width, int height) {
+  static std::uint64_t film = 0;
+  static int last_width = 0, last_height = 0, zoom = 1;
+  if (p.Film() != film || width != last_width || height != last_height) {
+    film = p.Film(), last_width = width, last_height = height;
+    zoom = shape == Shape::Picture ? Zoom(p.Scenes(), width, height) : NodesZoom(p, shape, width, height);
+  }
+  return zoom;
+}
+
 Element AnimationPage(const View& view, int width, int height) {
   const Entry& entry = view.catalog[view.open];
   const Player& p = view.player;
@@ -545,10 +591,11 @@ Element AnimationPage(const View& view, int width, int height) {
       p.Target() == kEmpty ? "" : " · looking for " + std::to_string(p.Target());
   const std::string size = bars ? " · n=" + std::to_string(p.Values().size()) : "";
   // the panel holds height - 8 lines: what the bars and their marker line take
-  Element chart = animation.shape == Shape::Picture ? SceneView(*p.Picture(), width - 2, height - 8)
-                  : animation.shape == Shape::Tree  ? TreeView(p, width - 2, height - 8)
+  const int zoom = bars ? 1 : ZoomFor(p, animation.shape, width - 2, height - 8);
+  Element chart = animation.shape == Shape::Picture ? SceneView(*p.Picture(), width - 2, height - 8, zoom)
+                  : animation.shape == Shape::Tree  ? TreeView(p, width - 2, height - 8, zoom)
                   : bars                            ? Charts(p, animation.aux, width - 2, height - 9)
-                                                    : Nodes(p, animation.shape, width - 2, height - 8);
+                                                    : Nodes(p, animation.shape, width - 2, height - 8, zoom);
   const std::string input = view.yours ? "yours" : std::string(Name(view.input));
   Element bars_panel = Panel("² " + entry.name + size + " · " + input + looking,
                              theme::Accent(), std::move(chart)) |

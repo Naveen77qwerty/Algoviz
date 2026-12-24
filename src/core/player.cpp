@@ -5,7 +5,9 @@
 namespace algoviz {
 
 void Player::Load(Trace trace) {
+  static std::uint64_t films = 0;
   trace_ = std::move(trace);
+  film_ = ++films;
   ToStart();
 }
 

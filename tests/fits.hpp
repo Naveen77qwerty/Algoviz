@@ -3,6 +3,7 @@
 // marks must lie within width x height. Drawn into the room itself, what does not fit is cut off
 // without a sign, which is why it is measured this way.
 #include <string>
+#include <utility>
 
 #include <ftxui/dom/elements.hpp>
 #include <ftxui/screen/screen.hpp>
@@ -18,10 +19,12 @@ namespace algoviz {
 constexpr int kPictureWidth = 50;
 constexpr int kPictureHeight = 15;
 
-inline bool Fits(const Scene& scene, std::string* why = nullptr) {
-  const int w = kPictureWidth + 60, h = kPictureHeight + 40;
+// The cells a picture marks, drawn at a zoom into far more room than width x height: how far
+// across and down they reach, and the cells themselves when `drawn` is given.
+inline std::pair<int, int> Extent(const Scene& scene, int width, int height, int zoom, std::string* drawn = nullptr) {
+  const int w = width + 60, h = height + 40;
   auto screen = ftxui::Screen::Create(ftxui::Dimension::Fixed(w), ftxui::Dimension::Fixed(h));
-  ftxui::Render(screen, SceneView(scene, kPictureWidth, kPictureHeight));
+  ftxui::Render(screen, SceneView(scene, width, height, zoom));
   int top = h, bottom = -1, left = w, right = -1;
   for (int y = 0; y < h; ++y) {
     for (int x = 0; x < w; ++x) {
@@ -31,19 +34,30 @@ inline bool Fits(const Scene& scene, std::string* why = nullptr) {
       left = std::min(left, x), right = std::max(right, x);
     }
   }
-  const int across = right - left + 1, down = bottom - top + 1;
-  if (bottom < 0 || (across <= kPictureWidth && down <= kPictureHeight)) return true;
-  if (why) {  // the cells drawn, without colours
-    *why = std::to_string(across) + " x " + std::to_string(down) + " cells:\n";
+  if (bottom < 0) return {0, 0};
+  if (drawn) {  // the cells drawn, without colours
     for (int y = top; y <= bottom; ++y) {
       for (int x = left; x <= right; ++x) {
         const std::string& c = screen.PixelAt(x, y).character;
-        *why += c.empty() ? " " : c;
+        *drawn += c.empty() ? " " : c;
       }
-      *why += "\n";
+      *drawn += "\n";
     }
   }
+  return {right - left + 1, bottom - top + 1};
+}
+
+// Whether a picture at a zoom fits in width x height.
+inline bool FitsIn(const Scene& scene, int width, int height, int zoom, std::string* why = nullptr) {
+  std::string drawn;
+  const auto [across, down] = Extent(scene, width, height, zoom, why ? &drawn : nullptr);
+  if (across <= width && down <= height) return true;
+  if (why) *why = std::to_string(across) + " x " + std::to_string(down) + " cells:\n" + drawn;
   return false;
+}
+
+inline bool Fits(const Scene& scene, std::string* why = nullptr) {
+  return FitsIn(scene, kPictureWidth, kPictureHeight, 1, why);
 }
 
 // The first caption of a picture trace that is too long for its line (49 cells), or that is not

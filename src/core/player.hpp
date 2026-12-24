@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 #include "core/step.hpp"
@@ -43,6 +44,10 @@ class Player {
   const Scene* Picture() const {
     return scene_ < 0 ? nullptr : &trace_.scenes[static_cast<std::size_t>(scene_)];
   }
+  // Every picture of the film, for what has to suit all of them.
+  const std::vector<Scene>& Scenes() const { return trace_.scenes; }
+  // A number no other film loaded since the program started has had.
+  std::uint64_t Film() const { return film_; }
   // The last applied step, or nullptr at the start.
   const Step* Current() const { return position_ ? &trace_.steps[position_ - 1] : nullptr; }
   int Compares() const { return compares_; }
@@ -54,6 +59,7 @@ class Player {
   void Apply(const Step& step, int direction);
 
   Trace trace_;
+  std::uint64_t film_ = 0;
   std::vector<int> values_;
   std::vector<int> aux_;
   std::vector<bool> sorted_;

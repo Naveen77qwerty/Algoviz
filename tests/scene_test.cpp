@@ -15,9 +15,9 @@
 namespace algoviz {
 namespace {
 
-std::string Render(const Scene& scene, int width = 50, int height = 16) {
+std::string Render(const Scene& scene, int width = 50, int height = 16, int zoom = 1) {
   auto screen = ftxui::Screen::Create(ftxui::Dimension::Fixed(width), ftxui::Dimension::Fixed(height));
-  ftxui::Render(screen, SceneView(scene, width, height));
+  ftxui::Render(screen, SceneView(scene, width, height, zoom));
   return std::regex_replace(screen.ToString(), std::regex("\x1b\\[[0-9;]*m"), "");
 }
 
@@ -203,6 +203,40 @@ TEST(SceneView, PanelsSitSideBySideWhenTheyFitAndOneAboveTheOtherWhenNot) {
   for (int k = 0; k < 15; ++k) wide.cells[0].push_back({"9"});
   const auto out = Render({{wide, wide}, "", ""});
   EXPECT_EQ(LineWith(out, "b").find("b", LineWith(out, "b").find("b") + 1), std::string::npos);
+}
+
+TEST(SceneView, ZoomedATableOfShortCellsIsDrawnAsBoxesRoundTheCellsThatHoldSomething) {
+  GridPanel grid;
+  grid.columns = {"0", "1", "2"};
+  grid.rows = {"a", "b"};
+  grid.cells = {{{"1"}, {"2", Tone::Mark}, {"3"}}, {{"4"}, {""}}};  // b holds nothing past its first
+  const std::string out = Render({{grid}, ""}, 90, 27, 3);
+  EXPECT_TRUE(Has(out, "┌───┬───┬───┐")) << out;
+  EXPECT_TRUE(Has(LineWith(out, " a "), "│ 1 │ 2 │ 3 │")) << out;
+  EXPECT_TRUE(Has(out, "├───┼───┴───┘")) << out;  // b's row stops where its cells do
+  EXPECT_TRUE(Has(LineWith(out, " b "), "│ 4 │")) << out;
+  const std::string zoomed = Render({{grid}, ""}, 90, 27, 4);  // three blanks either side, three lines inside
+  EXPECT_TRUE(Has(LineWith(zoomed, " a "), "│   1   │   2   │   3   │")) << zoomed;
+}
+
+TEST(SceneView, ZoomedATreeSpreadsOutAndAListGetsLongerLinks) {
+  TreePanel tree;
+  tree.nodes = {{"5", Tone::Plain, {1, 2}}, {"3"}, {"8"}};
+  tree.root = 0;
+  ListPanel list;
+  list.nodes = {{"1"}, {"2"}};
+  const std::string out = Render({{tree, list}, ""}, 90, 27, 2);
+  EXPECT_TRUE(Has(out, "┌───┴───┐")) << out;  // each child a place of 8 away, not 4
+  EXPECT_TRUE(Has(out, "│  1 │───▶│  2 │")) << out;
+}
+
+TEST(SceneView, AFilmIsZoomedAsMuchAsItsBiggestPictureAllows) {
+  GridPanel small, big;
+  small.cells = {{{"1"}, {"2"}}};
+  big.cells = {std::vector<Cell>(20, Cell{"9"})};
+  EXPECT_EQ(Zoom({{{small}, ""}}, 50, 15), 4);
+  EXPECT_EQ(Zoom({{{small}, ""}, {{big}, ""}}, 50, 15), 1);  // 20 boxes or 20 spread cells are too wide
+  EXPECT_EQ(Zoom({}, 50, 15), 1);
 }
 
 }  // namespace

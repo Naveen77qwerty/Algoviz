@@ -38,6 +38,10 @@ std::string Draw(Page page, int open, const Player& player, int width = 80, int 
 
 bool Has(const std::string& out, const char* needle) { return out.find(needle) != std::string::npos; }
 
+// For what a small film draws zoomed: " *" and "(?:─)+" take whatever the zoom puts there. A
+// glyph is more than one byte, so it is grouped before it is repeated.
+bool Shows(const std::string& out, const char* pattern) { return std::regex_search(out, std::regex(pattern)); }
+
 TEST(Catalog, ListsEveryProgramInBothLanguages) {
   ASSERT_EQ(Catalog().size(), 113u);
   int animated = 0;
@@ -141,12 +145,12 @@ TEST(Screen, ListsAreBoxedNodesWithTheirEndsNamedInTheMiddle) {
   p.Load(QueueRun({{Kind::Add, 4}, {Kind::Add, 17}, {Kind::Add, 9}}));
   p.ToEnd();
   const auto out = Draw(Page::Animation, entry, p);
-  const std::string row = LineWith(out, "│ 4│─▶│17│─▶│ 9│─▶∅");
-  ASSERT_FALSE(row.empty()) << out;
-  EXPECT_TRUE(Has(out, "╭──╮  ╭──╮  ╭──╮"));
+  const std::string row = LineWith(out, "─▶∅");
+  ASSERT_TRUE(Shows(row, "│ *4 *│(?:─)+▶│ *17 *│(?:─)+▶│ *9 *│─▶∅")) << out;
+  EXPECT_TRUE(Shows(out, "╭(?:─)+╮ +╭(?:─)+╮ +╭(?:─)+╮"));
   EXPECT_TRUE(Has(LineWith(out, "front"), "back"));
   // centred: well away from the panel's left edge, and not on the top line of the panel
-  EXPECT_GT(row.find("│ 4│") - row.find("││"), 12u);
+  EXPECT_GT(row.find("│ ", row.find("││") + 6) - row.find("││"), 12u);
   EXPECT_FALSE(Has(LineWith(out, "² Queue"), "front"));
   EXPECT_TRUE(Has(out, "nodes 3"));
   EXPECT_FALSE(Has(out, "compares"));  // nothing is compared in a list
@@ -159,12 +163,12 @@ TEST(Screen, ATakenNodeFadesOutAndTheQueueWalkShowsTemp) {
   p.Load(QueueRun({{Kind::Add, 4}, {Kind::Add, 17}, {Kind::Add, 9}, {Kind::Remove}}));
   while (p.Forward() && !(p.Current()->op == Op::Mark && p.Mark() == 1)) {}
   EXPECT_TRUE(Has(Draw(Page::Animation, entry, p), "back·temp"));  // walked to the end
-  EXPECT_TRUE(Has(Draw(Page::Animation, entry, p), "┃17┃"));  // and in heavy lines
+  EXPECT_TRUE(Shows(Draw(Page::Animation, entry, p), "┃ *17 *┃"));  // and in heavy lines
   Player q;
   q.Load(QueueRun({{Kind::Add, 4}, {Kind::Add, 17}, {Kind::Remove}, {Kind::Add, 9}}));
   while (q.Forward() && q.Current()->op != Op::Remove) {}
   const auto out = Draw(Page::Animation, entry, q);
-  EXPECT_TRUE(Has(out, "╎ 4╎")) << out;  // the ghost of what was taken
+  EXPECT_TRUE(Shows(out, "╎ *4 *╎")) << out;  // the ghost of what was taken
   EXPECT_TRUE(Has(out, "out"));
   EXPECT_TRUE(Has(LineWith(out, "out"), "front"));  // and the next node is the front now
 }
@@ -177,9 +181,9 @@ TEST(Screen, ARingLoopsBackToItsHeadAndADequeIsLinkedBothWays) {
   deque.Load(DequeRun({{Kind::Add, 4}, {Kind::Add, 17}, {Kind::Add, 9, true}}));
   deque.ToEnd();
   const auto out = Draw(Page::Animation, Find("Circular Queue"), ring);
-  EXPECT_TRUE(Has(out, "╭▶│17│─▶┃ 9┃─╮")) << out;  // 9 was just added: heavy lines
-  EXPECT_TRUE(Has(out, "╰────────────╯")) << out;  // the way back, under the nodes
-  EXPECT_TRUE(Has(Draw(Page::Animation, Find("Deque"), deque), "┃ 9┃◀▶│ 4│◀▶│17│─▶∅"));
+  EXPECT_TRUE(Shows(out, "╭▶│ *17 *│(?:─)+▶┃ *9 *┃─╮")) << out;  // 9 was just added: heavy lines
+  EXPECT_TRUE(Shows(out, "╰(?:─){12,}╯")) << out;                  // the way back, under the nodes
+  EXPECT_TRUE(Shows(Draw(Page::Animation, Find("Deque"), deque), "┃ *9 *┃◀(?:─)*▶│ *4 *│◀(?:─)*▶│ *17 *│─▶∅"));
 }
 
 TEST(Screen, LongListsStayBoxedInTheSmallestWindow) {
@@ -203,10 +207,22 @@ TEST(Screen, ATreeStandsUpWithEachNodeAboveItsChildren) {
   const std::string root = LineWith(out, " 5 "), branches = LineWith(out, "┴"),
                     leaves = LineWith(out, " 3 ");
   ASSERT_FALSE(branches.empty()) << out;
-  EXPECT_TRUE(Has(branches, "┌───┴───┐"));
+  EXPECT_TRUE(Shows(branches, "┌((?:─)+)┴\\1┐"));  // as far to each side
   EXPECT_TRUE(Has(leaves, " 8"));  // the children share a line
   EXPECT_LT(out.find(root), out.find(branches));
   EXPECT_LT(out.find(branches), out.find(leaves));
+}
+
+TEST(Screen, ASmallListOrTreeSpreadsOutOnABigScreen) {
+  using Kind = Action::Kind;
+  Player queue, tree;
+  queue.Load(QueueRun({{Kind::Add, 4}, {Kind::Add, 17}, {Kind::Add, 9}}));
+  queue.ToEnd();
+  tree.Load(BstPriorityQueueRun({{Kind::Add, 5}, {Kind::Add, 3}, {Kind::Add, 8}}));
+  tree.ToEnd();
+  // three times as far apart: two blanks either side of a value, and a link of six
+  EXPECT_TRUE(Has(Draw(Page::Animation, Find("Queue"), queue, 160, 45), "│   4  │─────▶│  17  │")) << "queue";
+  EXPECT_TRUE(Has(Draw(Page::Animation, Find("BST Priority Queue"), tree, 160, 45), "┌───────────┴───────────┐"));
 }
 
 TEST(Screen, ATreeTooTallToStandLiesOnItsSide) {

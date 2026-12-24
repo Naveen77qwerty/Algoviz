@@ -70,7 +70,70 @@ const char* Joint(bool up, bool down, bool left, bool right) {
 
 // ---- tables ----
 
-Canvas DrawGrid(const GridPanel& grid) {
+// How a zoom is drawn. Zooms 2 and 3 spread everything twice as far apart, 4 three times; from
+// zoom 3 a table of short cells is drawn as boxes, which take more room than spreading it does.
+int Scale(int zoom) { return zoom <= 1 ? 1 : zoom <= 3 ? 2 : 3; }
+bool Lined(int zoom) { return zoom >= 3; }
+
+// Zoomed, a table of short cells is drawn as boxes, as a board or a spreadsheet is: a box round
+// every cell that holds something, with room inside it that grows with the zoom. Cells that hold
+// nothing get no box, so a table still being filled shows how far it has got.
+Canvas DrawLinedGrid(const GridPanel& grid, int cell, int count, int names, int zoom) {
+  const int rows = static_cast<int>(grid.cells.size());
+  const int pad = 2 * zoom - 3;  // blanks either side of the text, and lines inside a box
+  const int left = names ? names + 1 : 0;
+  const int top = (grid.title.empty() ? 0 : 1) + (grid.columns.empty() ? 0 : 1);
+  const auto x_of = [&](int c) { return left + c * (cell + 2 * pad + 1); };  // the line left of column c
+  const auto y_of = [&](int r) { return top + r * (pad + 1); };              // the line above row r
+  const auto filled = [&](int r, int c) {
+    if (r < 0 || r >= rows || c < 0) return false;
+    const auto& row = grid.cells[static_cast<std::size_t>(r)];
+    return c < static_cast<int>(row.size()) && !row[static_cast<std::size_t>(c)].text.empty();
+  };
+  Canvas canvas(std::max(x_of(count) + 1, Glyphs(grid.title)), y_of(rows) + 1);
+  Title(canvas, grid.title);
+  std::vector<bool> lit_row(static_cast<std::size_t>(rows), false), lit_column(static_cast<std::size_t>(count), false);
+  for (int r = 0; r < rows; ++r)
+    for (int c = 0; c < count; ++c)
+      if (filled(r, c) && grid.cells[static_cast<std::size_t>(r)][static_cast<std::size_t>(c)].tone == Tone::Mark)
+        lit_row[static_cast<std::size_t>(r)] = lit_column[static_cast<std::size_t>(c)] = true;
+  for (int c = 0; c < static_cast<int>(grid.columns.size()); ++c) {
+    canvas.Put(x_of(c) + 1 + pad, top - 1, RightAligned(grid.columns[static_cast<std::size_t>(c)], cell),
+               lit_column[static_cast<std::size_t>(c)] ? theme::Mark() : theme::Dim(),
+               lit_column[static_cast<std::size_t>(c)]);
+  }
+  // the lines: a corner joins whichever of the four boxes round it are there
+  for (int r = 0; r <= rows; ++r) {
+    for (int c = 0; c <= count; ++c) {
+      const bool up = filled(r - 1, c - 1) || filled(r - 1, c), down = filled(r, c - 1) || filled(r, c);
+      const bool before = filled(r - 1, c - 1) || filled(r, c - 1), after = filled(r - 1, c) || filled(r, c);
+      if (up || down || before || after) canvas.Put(x_of(c), y_of(r), Joint(up, down, before, after), theme::Dim());
+      if (after)
+        for (int x = x_of(c) + 1; x < x_of(c + 1); ++x) canvas.Put(x, y_of(r), "─", theme::Dim());
+      if (r < rows && (filled(r, c - 1) || filled(r, c)))
+        for (int y = y_of(r) + 1; y < y_of(r + 1); ++y) canvas.Put(x_of(c), y, "│", theme::Dim());
+    }
+  }
+  const std::string blank(static_cast<std::size_t>(pad), ' ');
+  for (int r = 0; r < rows; ++r) {
+    const int y = y_of(r) + 1 + pad / 2;
+    if (r < static_cast<int>(grid.rows.size())) {
+      const bool lit = lit_row[static_cast<std::size_t>(r)];
+      canvas.Put(0, y, RightAligned(grid.rows[static_cast<std::size_t>(r)], names), lit ? theme::Mark() : theme::Dim(),
+                 lit);
+    }
+    for (int c = 0; c < count; ++c) {
+      if (!filled(r, c)) continue;
+      const Cell& at = grid.cells[static_cast<std::size_t>(r)][static_cast<std::size_t>(c)];
+      Put(canvas, x_of(c) + 1, y, blank + RightAligned(at.text, cell) + blank, at.tone);
+    }
+  }
+  return canvas;
+}
+
+// At a zoom above 1 the columns move further apart and blank lines come between the rows, so a
+// board stays as square as it was; lined, a table of short cells is drawn as boxes instead.
+Canvas DrawGrid(const GridPanel& grid, int zoom, bool lined) {
   int cell = 1, count = static_cast<int>(grid.columns.size()), names = 0;
   for (const auto& row : grid.cells) {
     count = std::max(count, static_cast<int>(row.size()));
@@ -78,12 +141,14 @@ Canvas DrawGrid(const GridPanel& grid) {
   }
   for (const auto& name : grid.columns) cell = std::max(cell, Glyphs(name));
   for (const auto& name : grid.rows) names = std::max(names, Glyphs(name));
+  if (lined && !grid.box && cell <= 5 && count >= 2) return DrawLinedGrid(grid, cell, count, names, zoom);
   const int rows = static_cast<int>(grid.cells.size());
   const int box = grid.box;
-  const int left = names ? names + 1 : 0;
+  const int gap = grid.gap + (zoom - 1) * (grid.gap + 1);
+  const int left = names ? names + 1 + (zoom - 1) * (grid.gap + 1) : 0;
   const int top = (grid.title.empty() ? 0 : 1) + (grid.columns.empty() ? 0 : 1);
-  const auto x_of = [&](int c) { return left + c * (cell + grid.gap) + (box ? 2 * (c / box) : 0); };
-  const auto y_of = [&](int r) { return top + r + (box ? r / box : 0); };
+  const auto x_of = [&](int c) { return left + c * (cell + gap) + (box ? (gap + 1) * (c / box) : 0); };
+  const auto y_of = [&](int r) { return top + r * zoom + (box ? zoom * (r / box) : 0); };
   const int width = std::max(count ? x_of(count - 1) + cell : left, Glyphs(grid.title));
   Canvas canvas(width, rows ? y_of(rows - 1) + 1 : top);
   Title(canvas, grid.title);
@@ -111,14 +176,16 @@ Canvas DrawGrid(const GridPanel& grid) {
       Put(canvas, x_of(c), y_of(r), RightAligned(at.text, cell), at.tone);
     }
   }
-  if (box) {  // the lines between the boxes of a sudoku
-    for (int r = box; r < rows; r += box) {
-      for (int x = left; x < width; ++x) canvas.Put(x, y_of(r) - 1, "─", theme::Dim());
+  if (box) {  // the lines between the boxes of a sudoku, halfway between the rows and columns
+    std::vector<int> across;
+    for (int r = box; r < rows; r += box) across.push_back((y_of(r - 1) + y_of(r)) / 2);
+    for (const int y : across) {
+      for (int x = left; x < width; ++x) canvas.Put(x, y, "─", theme::Dim());
     }
     for (int c = box; c < count; c += box) {
-      const int x = x_of(c) - 2;
+      const int x = (x_of(c - 1) + cell - 1 + x_of(c)) / 2;
       for (int y = top; y < canvas.Height(); ++y) {
-        const bool cross = box && (y - top + 1) % (box + 1) == 0;
+        const bool cross = std::find(across.begin(), across.end(), y) != across.end();
         canvas.Put(x, y, cross ? "┼" : "│", theme::Dim());
       }
     }
@@ -354,8 +421,9 @@ Canvas DrawTreeSideways(const TreePanel& tree) {
 }
 
 // Standing up, as in a textbook: each node centred over its children, which are joined to it by
-// one line of ┌──┴──┐.
-Canvas DrawTree(const TreePanel& tree, int width, int height) {
+// one line of ┌──┴──┐. A zoom above 1 spreads the places and lengthens the lines down to the
+// children; zoomed, it stands up even where it does not fit, for the zoom to be turned down.
+Canvas DrawTree(const TreePanel& tree, int width, int height, int zoom) {
   const int top = tree.title.empty() ? 0 : 1;
   if (tree.root < 0) {
     Canvas canvas(std::max(10, Glyphs(tree.title)), top + 1);
@@ -368,9 +436,10 @@ Canvas DrawTree(const TreePanel& tree, int width, int height) {
   const auto label = [&](int node) { return Glyphs(tree.nodes[static_cast<std::size_t>(node)].label); };
   // Every place is a multiple of four wide, so the way from a parent to its children is the same
   // length on both sides, and a missing child keeps a place as wide as a two-digit one.
-  const auto round = [](int width) { return (width + 3) / 4 * 4; };
+  const int unit = 4 * zoom, level = zoom + 1;  // across a place, and down from a node to its children
+  const auto round = [&](int width) { return (width + unit - 1) / unit * unit; };
   const auto measure = [&](const auto& self, int node) -> int {
-    if (node < 0) return 4;
+    if (node < 0) return unit;
     int sum = 0;
     for (int child : tree.nodes[static_cast<std::size_t>(node)].children) sum += self(self, child);
     return span[static_cast<std::size_t>(node)] = round(std::max(label(node) + 1, sum));
@@ -378,19 +447,19 @@ Canvas DrawTree(const TreePanel& tree, int width, int height) {
   int deepest = 0;
   // returns the centre of the place, which an empty child has too
   const auto place = [&](const auto& self, int node, int x, int d) -> int {
-    if (node < 0) return x + 2;
+    if (node < 0) return x + unit / 2;
     const auto n = static_cast<std::size_t>(node);
     depth[n] = d;
     deepest = std::max(deepest, d);
     const auto& children = tree.nodes[n].children;
     if (children.empty()) return centre[n] = x + span[n] / 2;
     int sum = 0;
-    for (int child : children) sum += child < 0 ? 4 : span[static_cast<std::size_t>(child)];
+    for (int child : children) sum += child < 0 ? unit : span[static_cast<std::size_t>(child)];
     int at = x + (span[n] - sum) / 2;
     std::vector<int> centres;
     for (int child : children) {
       centres.push_back(self(self, child, at, d + 1));
-      at += child < 0 ? 4 : span[static_cast<std::size_t>(child)];
+      at += child < 0 ? unit : span[static_cast<std::size_t>(child)];
     }
     // over the middle child if there is one, else halfway between the outer two
     const std::size_t k = centres.size();
@@ -398,13 +467,13 @@ Canvas DrawTree(const TreePanel& tree, int width, int height) {
   };
   const int total = measure(measure, tree.root);
   place(place, tree.root, 0, 0);
-  if (total > width || top + 2 * deepest + 1 > height) return DrawTreeSideways(tree);
+  if (zoom == 1 && (total > width || top + level * deepest + 1 > height)) return DrawTreeSideways(tree);
 
-  Canvas canvas(std::max(total, Glyphs(tree.title)), top + 2 * deepest + 1);
+  Canvas canvas(std::max(total, Glyphs(tree.title)), top + level * deepest + 1);
   Title(canvas, tree.title);
   const auto draw = [&](const auto& self, int node) -> void {
     const auto n = static_cast<std::size_t>(node);
-    const int y = top + 2 * depth[n];
+    const int y = top + level * depth[n];
     Put(canvas, centre[n] - (label(node) - 1) / 2, y, tree.nodes[n].label, tree.nodes[n].tone);
     std::vector<int> below;
     for (int child : tree.nodes[n].children) {
@@ -417,6 +486,7 @@ Canvas DrawTree(const TreePanel& tree, int width, int height) {
     for (int x = from; x <= to; ++x) {
       const bool down = std::find(below.begin(), below.end(), x) != below.end();
       canvas.Put(x, y + 1, Joint(x == centre[n], down, x > from, x < to), theme::Dim());
+      for (int under = y + 2; down && under < y + level; ++under) canvas.Put(x, under, "│", theme::Dim());
     }
   };
   draw(draw, tree.root);
@@ -425,7 +495,8 @@ Canvas DrawTree(const TreePanel& tree, int width, int height) {
 
 // ---- linked lists ----
 
-Canvas DrawList(const ListPanel& list, int width, int height) {
+// A zoom above 1 pads the boxes and lengthens the links, and keeps every node on one row of boxes.
+Canvas DrawList(const ListPanel& list, int width, int height, int zoom) {
   const int top = list.title.empty() ? 0 : 1;
   const int count = static_cast<int>(list.nodes.size());
   if (count == 0) {
@@ -434,13 +505,18 @@ Canvas DrawList(const ListPanel& list, int width, int height) {
     canvas.Put(0, top, "empty: NULL", theme::Dim());
     return canvas;
   }
-  int inner = 2;
-  for (const auto& node : list.nodes) inner = std::max(inner, Glyphs(node.label));
-  const int pitch = inner + 4;  // the box, then the link to the next one
+  int widest = 2;
+  for (const auto& node : list.nodes) widest = std::max(widest, Glyphs(node.label));
+  const int pad = zoom - 1;               // blanks either side of a label
+  const int inner = widest + 2 * pad;     // inside a box
+  std::string arrow = list.link;          // "─▶", or "───▶" zoomed
+  for (int k = 0; k < 2 * pad; ++k) arrow.insert(arrow.size() - std::string("▶").size(), "─");
+  const int link_width = Glyphs(arrow);
+  const int pitch = inner + 2 + link_width;  // the box, then the link to the next one
   const bool loop = list.back >= 0;
   const int end = loop ? 2 : 3;  // "─╮" or "─▶∅"
-  const auto fit = [&](int ending) { return std::clamp((width - ending + 2) / pitch, 1, count); };
-  int per_row = fit(end);
+  const auto fit = [&](int ending) { return std::clamp((width - ending + link_width) / pitch, 1, count); };
+  int per_row = zoom > 1 ? count : fit(end);
   // a loop on more than one row ends "─▶↺" and the label of the node it goes back to
   if (loop && per_row < count) per_row = fit(3 + Glyphs(list.nodes[static_cast<std::size_t>(list.back)].label));
   const int rows = (count + per_row - 1) / per_row;
@@ -458,10 +534,11 @@ Canvas DrawList(const ListPanel& list, int width, int height) {
     return y + (drawn_loop ? (box == 3 ? 1 : 2) : 0);
   };
   std::vector<int> row_top;
-  const bool boxed = layout(3, row_top) <= height;
+  const bool boxed = zoom > 1 || layout(3, row_top) <= height;
   const int lines = layout(boxed ? 3 : 1, row_top);
   const int mid = boxed ? 1 : 0;
-  int canvas_width = std::max(Glyphs(list.title), pitch * per_row - 2 + end + (loop && !drawn_loop ? 3 : 0));
+  int canvas_width =
+      std::max(Glyphs(list.title), pitch * per_row - link_width + end + (loop && !drawn_loop ? 3 : 0));
   // a name over the last box of a row ("tail/curr") moves left rather than past the edge
   const int room = std::max(width, canvas_width);
   const auto name_x = [&](int k) {
@@ -479,7 +556,8 @@ Canvas DrawList(const ListPanel& list, int width, int height) {
     const bool heavy = node.tone == Tone::Mark || node.tone == Tone::Change;
     const Color colour = style.colour;
     canvas.Put(name_x(k), y - 1, node.names, node.tone == Tone::Mark ? theme::Mark() : theme::Accent(), true);
-    const std::string label = RightAligned(node.label, inner);
+    const std::string label = std::string(static_cast<std::size_t>(pad), ' ') + RightAligned(node.label, widest) +
+                              std::string(static_cast<std::size_t>(pad), ' ');
     if (boxed) {
       const char* side = heavy ? "┃" : "│";
       std::string lid, bottom;
@@ -493,7 +571,7 @@ Canvas DrawList(const ListPanel& list, int width, int height) {
       canvas.Put(x, y, "[" + label + "]", colour, node.tone != Tone::Dim, heavy);
     }
     const int link = x + inner + 2;
-    if (k + 1 < count && (k + 1) % per_row != 0) canvas.Put(link, y + mid, list.link, theme::Dim());
+    if (k + 1 < count && (k + 1) % per_row != 0) canvas.Put(link, y + mid, arrow, theme::Dim());
     else if (k + 1 < count) canvas.Put(link, y + mid, "─↵", theme::Dim());
     else if (drawn_loop) canvas.Put(link, y + mid, "─╮", theme::Dim());
     else if (loop)
@@ -515,53 +593,109 @@ Canvas DrawList(const ListPanel& list, int width, int height) {
   return canvas;
 }
 
-Canvas Draw(const Panel& panel, int width, int height) {
-  if (const auto* grid = std::get_if<GridPanel>(&panel)) return DrawGrid(*grid);
+Canvas Draw(const Panel& panel, int width, int height, int zoom) {
+  if (const auto* grid = std::get_if<GridPanel>(&panel)) return DrawGrid(*grid, Scale(zoom), Lined(zoom));
   if (const auto* graph = std::get_if<GraphPanel>(&panel)) return DrawGraph(*graph, width, height);
-  if (const auto* tree = std::get_if<TreePanel>(&panel)) return DrawTree(*tree, width, height);
-  return DrawList(std::get<ListPanel>(panel), width, height);
+  if (const auto* tree = std::get_if<TreePanel>(&panel)) return DrawTree(*tree, width, height, Scale(zoom));
+  return DrawList(std::get<ListPanel>(panel), width, height, Scale(zoom));
 }
 
-}  // namespace
+// A picture's panels drawn at a zoom, and how they sit. Only measuring, the graphs are not drawn:
+// a graph is as big as the room it is given.
+struct Layout {
+  std::vector<std::optional<Canvas>> drawn;
+  std::vector<std::pair<int, int>> room;  // across and down, for each graph
+  bool side = false;                      // side by side, else one above the other
+  int gap = 0;                            // columns between panels side by side, lines between the others
+  int across = 0, down = 0;               // the whole picture
+};
 
-Element SceneView(const Scene& scene, int width, int height) {
+constexpr int kGraphWidth = 46;   // the most a graph is given across, unzoomed
+constexpr int kGraphHeight = 13;  // and down
+
+// Zoomed, a picture is laid out in less than all the room, to leave a margin round it.
+int Across(int width, int zoom) { return zoom > 1 ? width * 4 / 5 : width; }
+int Down(int height, int zoom) { return zoom > 1 ? height * 5 / 6 : height; }
+
+Layout Lay(const Scene& scene, int full_width, int full_height, int zoom, bool draw_graphs) {
+  const int width = Across(full_width, zoom), height = Down(full_height, zoom);
   constexpr int kGap = 3;           // columns between panels side by side
-  constexpr int kGraphWidth = 46;   // the most a graph is given across
-  constexpr int kGraphHeight = 13;  // and down
   constexpr int kGraphLeast = 28;   // across, to sit beside other panels
   constexpr int kGraphRoomy = 34;   // across, to sit beside panels of only a line or two
+  // zoomed, a graph grows by half as much as the rest: its nodes and weights stay the same size
+  const int graph_width = kGraphWidth * (Scale(zoom) + 1) / 2, graph_height = kGraphHeight * (Scale(zoom) + 1) / 2;
   const std::size_t count = scene.panels.size();
-  std::vector<std::optional<Canvas>> drawn(count);
+  Layout laid;
+  laid.drawn.resize(count);
+  laid.room.resize(count);
+  laid.gap = kGap + 2 * (Scale(zoom) - 1);
   int across = 0, down = 0, graphs = 0, tallest = 0;
   for (std::size_t k = 0; k < count; ++k) {
     if (std::holds_alternative<GraphPanel>(scene.panels[k])) {
       ++graphs;
       continue;
     }
-    drawn[k] = Draw(scene.panels[k], width, height);
-    across += drawn[k]->Width();
-    down += drawn[k]->Height();
-    tallest = std::max(tallest, drawn[k]->Height());
+    laid.drawn[k] = Draw(scene.panels[k], width, height, zoom);
+    across += laid.drawn[k]->Width();
+    down += laid.drawn[k]->Height();
+    tallest = std::max(tallest, laid.drawn[k]->Height());
   }
   const int gaps = count > 1 ? static_cast<int>(count) - 1 : 0;
+  const int lines = Scale(zoom) * gaps;  // between panels one above the other
   // A graph goes beside a matrix, but above a row or two, where it can be wider.
-  const int room = graphs ? (width - across - kGap * gaps) / graphs : 0;
-  const bool side = across + kGap * gaps + kGraphLeast * graphs <= width &&
-                    (!graphs || tallest > 4 || room >= kGraphRoomy);
+  const int room = graphs ? (width - across - laid.gap * gaps) / graphs : 0;
+  // zoomed, a graph that cannot sit beside the rest as big as it is unzoomed goes above them instead
+  const int least = zoom > 1 ? kGraphWidth : kGraphLeast;
+  laid.side = across + laid.gap * gaps + least * graphs <= width && (!graphs || tallest > 4 || room >= kGraphRoomy);
+  laid.across = laid.side ? across + laid.gap * gaps : 0;
+  laid.down = laid.side ? tallest : down + lines;
   for (std::size_t k = 0; k < count; ++k) {
-    if (drawn[k]) continue;
-    const int w = side ? std::min(kGraphWidth, (width - across - kGap * gaps) / graphs) : std::min(width, kGraphWidth);
-    const int h = side ? std::min(height, kGraphHeight)
-                       : std::clamp((height - down - gaps) / graphs, std::min(5, height), kGraphHeight);
-    drawn[k] = Draw(scene.panels[k], w, h);
+    if (laid.drawn[k]) {
+      if (!laid.side) laid.across = std::max(laid.across, laid.drawn[k]->Width());
+      continue;
+    }
+    const int w = laid.side ? std::min(graph_width, room) : std::min(width, graph_width);
+    const int h = laid.side ? std::min(height, graph_height)
+                            : std::clamp((height - down - lines) / graphs, std::min(5, height), graph_height);
+    laid.room[k] = {w, h};
+    laid.across = laid.side ? laid.across + w : std::max(laid.across, w);
+    laid.down = laid.side ? std::max(laid.down, h) : laid.down + h;
+    if (draw_graphs) laid.drawn[k] = Draw(scene.panels[k], w, h, zoom);
   }
+  return laid;
+}
+
+}  // namespace
+
+int Zoom(const std::vector<Scene>& scenes, int width, int height) {
+  constexpr int kMost = 4;  // past this the pieces drift too far apart to read as one picture
+  if (scenes.empty()) return 1;
+  for (int zoom = kMost; zoom > 1; --zoom) {
+    // inside the margin, and with no graph smaller than it is unzoomed
+    const bool fits = std::all_of(scenes.begin(), scenes.end(), [&](const Scene& scene) {
+      const Layout laid = Lay(scene, width, height, zoom, false);
+      const bool graphs_whole = std::all_of(laid.room.begin(), laid.room.end(), [](const std::pair<int, int>& r) {
+        return r == std::pair<int, int>{} || (r.first >= kGraphWidth && r.second >= kGraphHeight);
+      });
+      return graphs_whole && laid.across <= Across(width, zoom) && laid.down <= Down(height, zoom);
+    });
+    if (fits) return zoom;
+  }
+  return 1;
+}
+
+Element SceneView(const Scene& scene, int width, int height, int zoom) {
+  Layout laid = Lay(scene, width, height, zoom, true);
   Elements parts;
-  for (std::size_t k = 0; k < count; ++k) {
-    if (k) parts.push_back(side ? text(std::string(kGap, ' ')) : text(""));
-    Element part = drawn[k]->Render();
-    parts.push_back(side ? vbox({filler(), std::move(part), filler()}) : std::move(part) | hcenter);
+  for (std::size_t k = 0; k < laid.drawn.size(); ++k) {
+    if (k) {
+      if (laid.side) parts.push_back(text(std::string(static_cast<std::size_t>(laid.gap), ' ')));
+      else for (int line = 0; line < Scale(zoom); ++line) parts.push_back(text(""));
+    }
+    Element part = laid.drawn[k]->Render();
+    parts.push_back(laid.side ? vbox({filler(), std::move(part), filler()}) : std::move(part) | hcenter);
   }
-  Element body = side ? hbox(std::move(parts)) : vbox(std::move(parts));
+  Element body = laid.side ? hbox(std::move(parts)) : vbox(std::move(parts));
   return vbox({filler(), std::move(body) | hcenter, filler()}) | flex;
 }
 
