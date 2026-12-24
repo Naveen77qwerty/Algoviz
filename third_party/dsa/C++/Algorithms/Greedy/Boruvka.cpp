@@ -5,6 +5,7 @@
 // cuts at once). Since every component merges with at least one other
 // per round, the number of components at least halves each pass, so
 // this finishes in O(log V) rounds, O(E log V) overall.
+#include <algorithm>
 #include <iostream>
 #include <vector>
 
@@ -61,6 +62,11 @@ void boruvka(Graph &graph) {
             if (cheapest[set2] == -1 || edges[cheapest[set2]].weight > e.weight)
                 cheapest[set2] = i;
         }
+
+        // no tree has an edge out: the graph is in pieces, and no more rounds
+        // can join them (without this, a disconnected graph looped forever)
+        if (count(cheapest.begin(), cheapest.end(), -1) == numVertices)
+            break;
 
         // now actually merge using each component's chosen cheapest edge
         for (int i = 0; i < numVertices; i++) {

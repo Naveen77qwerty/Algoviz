@@ -63,6 +63,15 @@ void boruvka(struct Graph *graph) {
         cheapest[set2] = i;
     }
 
+    // no tree has an edge out: the graph is in pieces, and no more rounds
+    // can join them (without this, a disconnected graph looped forever)
+    int found = 0;
+    for (int i = 0; i < graph->numVertices; i++)
+      if (cheapest[i] != -1)
+        found = 1;
+    if (!found)
+      break;
+
     // now actually merge everyone with their chosen cheapest edge
     for (int i = 0; i < graph->numVertices; i++) {
       if (cheapest[i] == -1)

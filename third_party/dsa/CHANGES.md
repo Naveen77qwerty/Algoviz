@@ -1,7 +1,8 @@
 # Changes made in this copy
 
 This copy is no longer identical to the upstream repository. Each change below fixes something a
-compiler, AddressSanitizer, UBSan or LeakSanitizer reported, or fills in a file that was empty.
+compiler, AddressSanitizer, UBSan or LeakSanitizer reported, a wrong answer, or a file that was
+empty.
 Everything here builds with no warnings under `gcc` and `clang` (`-Wall -Wextra`), and every program
 with a `main` runs clean under all three sanitizers.
 
@@ -49,6 +50,12 @@ The mains of `Boruvka.c`, `Kruskal.c`, `Prim.c` and `IterativeDFS.c` call their 
 and `huffmanCoding()` frees its tree once the codes are printed. Two functions freed less than they
 allocated: `BinarySearchTree.c`'s `levelOrder()` now frees its queue, and `BinaryTree.c`'s
 `checkCompleteTree()` empties its queue (new `clearQueue()`) before returning early.
+
+## C: a loop that never ended
+
+- `Greedy/Boruvka.c` and `Boruvka.cpp`: on a graph in more than one piece, `while (numComponents > 1)`
+  never ended, because no edge joins the pieces and so no round merges anything. A round in which no
+  tree finds an edge out now ends the loop, and the edges taken so far, a forest, are printed.
 
 ## C++
 
