@@ -37,6 +37,7 @@ add_library(algoviz_lib
   src/custom/structures.cpp
   src/custom/trees.cpp
   src/custom/hashing.cpp
+  src/custom/weighted_graphs.cpp
   src/custom/net_text.cpp
   src/custom/traversals.cpp
   src/recorders/backtracking/backtracking.cpp

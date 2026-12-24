@@ -1,11 +1,16 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <climits>
+#include <random>
 #include <regex>
+#include <set>
 #include <string>
 #include <vector>
 
 #include "capture.hpp"
 #include "core/input.hpp"
+#include "fits.hpp"
 #include "recorders/greedy/greedy.hpp"
 
 // Your greedy files, renamed per file so they can all be linked (see tests/CMakeLists.txt).
@@ -178,6 +183,87 @@ TEST(Greedy, SpanningTreesMatchYourCode) {
     EXPECT_EQ(prim.back(), kruskal.back());  // one minimum, found three ways
     EXPECT_EQ(prim.back(), boruvka.back());
   }
+}
+
+// Any graph of up to 9 nodes: whole or in pieces, sparse or full, each edge written either way
+// round, in any order, weighing least to most, and now and then from a narrow range, for ties.
+Net AnyRoads(std::mt19937& rng, int n, int least, int most) {
+  Net net;
+  net.n = n;
+  net.weighted = true;
+  const int percent = std::vector<int>{0, 15, 35, 70, 100}[rng() % 5];
+  const auto span = static_cast<unsigned>(rng() % 3 ? most - least + 1 : 3);
+  for (int a = 0; a < n; ++a)
+    for (int b = a + 1; b < n; ++b) {
+      if (static_cast<int>(rng() % 100) >= percent) continue;
+      const int w = least + static_cast<int>(rng() % span);
+      if (rng() % 2) net.arcs.push_back({a, b, w});
+      else net.arcs.push_back({b, a, w});
+    }
+  std::shuffle(net.arcs.begin(), net.arcs.end(), rng);
+  Place(net);
+  return net;
+}
+
+TEST(Greedy, DijkstraMatchesYourCodeOnAnyGraphFromAnyStart) {
+  std::mt19937 rng(41);
+  int apart = 0;
+  for (int round = 0; round < 300; ++round) {
+    const int n = 1 + static_cast<int>(rng() % 9);
+    const Net net = AnyRoads(rng, n, 0, 99);
+    const int start = static_cast<int>(rng() % static_cast<unsigned>(n));
+    const std::string what = "round " + std::to_string(round) + ", from " + std::to_string(start);
+    std::vector<int> dist;
+    EXPECT_EQ(BadCaption(FilmDijkstra(net, &dist, start)), "") << what;
+    void* g = dij_createGraph(n);
+    for (const auto& arc : net.arcs) dij_addEdge(g, arc.from, arc.to, arc.weight);
+    const std::vector<int> printed = Numbers(Captured([&] { dij_dijkstra(g, start); }));
+    dij_freeGraph(g);
+    std::vector<int> theirs;
+    for (std::size_t k = 1; k < printed.size(); k += 2) theirs.push_back(printed[k]);  // "vertex \t distance"
+    EXPECT_EQ(dist, theirs) << what;
+    apart += std::count(dist.begin(), dist.end(), INT_MAX) > 0;
+  }
+  EXPECT_GT(apart, 0);  // some nodes can't be reached, and both print INT_MAX for them
+}
+
+TEST(Greedy, SpanningTreesMatchYourCodeOnAnyGraph) {
+  std::mt19937 rng(43);
+  int apart = 0, tied = 0;
+  for (int round = 0; round < 300; ++round) {
+    const int n = 1 + static_cast<int>(rng() % 9);
+    const Net net = AnyRoads(rng, n, -9, 99);
+    const std::string what = "round " + std::to_string(round);
+    const auto run = [&](void* (*create)(int), void (*add)(void*, int, int, int), void (*solve)(void*),
+                         void (*release)(void*)) {
+      void* g = create(n);
+      for (const auto& arc : net.arcs) add(g, arc.from, arc.to, arc.weight);
+      const std::string printed = Captured([&] { solve(g); });
+      release(g);
+      return Numbers(printed);
+    };
+    std::vector<int> prim, kruskal, boruvka;
+    EXPECT_EQ(BadCaption(FilmPrim(net, &prim)), "") << what;
+    EXPECT_EQ(BadCaption(FilmKruskal(net, &kruskal)), "") << what;
+    EXPECT_EQ(BadCaption(FilmBoruvka(net, &boruvka)), "") << what;
+    EXPECT_EQ(prim, run(prim_createGraph, prim_addEdge, prim_prim, prim_freeGraph)) << what;
+    EXPECT_EQ(boruvka, run(bor_createGraph, bor_addEdge, bor_boruvka, bor_freeGraph)) << what;
+    const std::vector<int> theirs = run(krus_createGraph, krus_addEdge, krus_kruskal, krus_freeGraph);
+    std::set<int> weights;
+    for (const auto& arc : net.arcs) weights.insert(arc.weight);
+    if (weights.size() == net.arcs.size()) {
+      EXPECT_EQ(kruskal, theirs) << what;
+    } else {  // qsort may put equal edges in any order, so the C may take another edge of the same weight
+      ++tied;
+      EXPECT_EQ(kruskal.size(), theirs.size()) << what;
+      EXPECT_EQ(kruskal.back(), theirs.back()) << what;
+    }
+    EXPECT_EQ(kruskal.back(), boruvka.back()) << what;  // a graph's least forest has one weight
+    if (prim.size() == static_cast<std::size_t>(3 * (n - 1) + 1)) EXPECT_EQ(prim.back(), kruskal.back()) << what;
+    else ++apart;  // Prim grows only 0's piece
+  }
+  EXPECT_GT(apart, 0);
+  EXPECT_GT(tied, 0);
 }
 
 }  // namespace

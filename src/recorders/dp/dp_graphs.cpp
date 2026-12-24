@@ -55,11 +55,12 @@ Net MakeShortestPaths(const std::vector<int>& input, int least, int most, bool n
   return net;
 }
 
-Trace FilmBellmanFord(const Net& net, std::vector<int>* dist_out) {
+Trace FilmBellmanFord(const Net& net, std::vector<int>* dist_out, int start) {
   Film film;
   const int n = net.n, e = static_cast<int>(net.arcs.size());
   std::vector<long long> dist(static_cast<std::size_t>(n), kInfinity);
-  dist[0] = 0;
+  dist[static_cast<std::size_t>(start)] = 0;
+  const std::string from = "distance from " + S(start);
   const auto shot = [&](int arc, Tone tone, int changed, const std::string& caption) {
     std::vector<Tone> nodes(static_cast<std::size_t>(n)), arcs(static_cast<std::size_t>(e), Tone::Plain);
     for (int v = 0; v < n; ++v) nodes[v] = dist[v] >= kInfinity ? Tone::Dim : Tone::Plain;
@@ -68,12 +69,14 @@ Trace FilmBellmanFord(const Net& net, std::vector<int>* dist_out) {
       nodes[net.arcs[arc].from] = Tone::Look;
       nodes[net.arcs[arc].to] = tone == Tone::Change ? Tone::Change : Tone::Look;
     }
-    film.Shot({Draw(net, nodes, arcs), Row("distance from 0", "dist", dist, [&](int v) {
+    film.Shot({Draw(net, nodes, arcs), Row(from, "dist", dist, [&](int v) {
                  return v == changed ? Tone::Change : Tone::Plain;
                })},
               caption);
   };
-  shot(-1, Tone::Plain, -1, "dist[0] = 0. Relax every arc, " + S(n - 1) + " times over.");
+  const std::string times = n == 2 ? "once" : n == 3 ? "twice" : S(n - 1) + " times over";
+  shot(-1, Tone::Plain, -1, n == 1 ? "dist[0] = 0, and there is no other node."
+                                   : "dist[" + S(start) + "] = 0. Relax every arc, " + times + ".");
   for (int pass = 1; pass <= n - 1; ++pass) {
     for (int j = 0; j < e; ++j) {
       ++film.Count("relaxations");
@@ -105,8 +108,12 @@ Trace FilmBellmanFord(const Net& net, std::vector<int>* dist_out) {
   std::vector<Tone> done(static_cast<std::size_t>(n), Tone::Done);
   for (int v = 0; v < n; ++v)
     if (dist[v] >= kInfinity) done[v] = Tone::Dim;
-  film.Shot({Draw(net, done, {}), Row("distance from 0", "dist", dist, [](int) { return Tone::Done; })},
-            "Done: the shortest distances from 0.");
+  const auto lost = static_cast<int>(std::count(dist.begin(), dist.end(), kInfinity));
+  film.Shot({Draw(net, done, {}), Row(from, "dist", dist, [&](int v) {
+               return dist[static_cast<std::size_t>(v)] >= kInfinity ? Tone::Dim : Tone::Done;
+             })},
+            lost ? "Done: " + S(lost) + (lost == 1 ? " node" : " nodes") + " can't be reached from " + S(start) + "."
+                 : "Done: the shortest distances from " + S(start) + ".");
   if (dist_out) dist_out->assign(dist.begin(), dist.end());
   return film.Take();
 }
@@ -138,10 +145,7 @@ Trace FilmFloydWarshall(const Net& net, std::vector<int>* dist_out) {
       for (int j = 0; j < n; ++j) {
         if (dist[i][k] >= kInfinity || dist[k][j] >= kInfinity) continue;
         const long long through = dist[i][k] + dist[k][j];
-        if (i == k || j == k || i == j) {  // these can never get shorter; the C code tries them anyway
-          dist[i][j] = std::min(dist[i][j], through);
-          continue;
-        }
+        if ((i == k || j == k || i == j) && through >= dist[i][j]) continue;  // only a negative cycle changes these
         ++film.Count("checks");
         const std::string path = S(i) + "→" + S(k) + "→" + S(j) + ": " + S(dist[i][k]) + " + " + S(dist[k][j]) + " = " +
                                  S(through);
@@ -155,10 +159,19 @@ Trace FilmFloydWarshall(const Net& net, std::vector<int>* dist_out) {
       }
     }
   }
+  int below = -1;  // a node whose way back to itself costs less than nothing
+  for (int v = 0; v < n && below < 0; ++v)
+    if (dist[v][v] < 0) below = v;
+  bool none = false;  // a pair with no path at all
+  for (const auto& row : dist) none |= std::count(row.begin(), row.end(), kInfinity) > 0;
   film.Shot({Draw(net, std::vector<Tone>(static_cast<std::size_t>(n), Tone::Done), {}),
              Table("dist[i][j]", Indices(0, n - 1), Indices(0, n - 1), n, n,
-                   [&](int r, int c) { return Num(dist[r][c]); }, [](int, int) { return Tone::Done; })},
-            "Done: the shortest path between every pair.");
+                   [&](int r, int c) { return Num(dist[r][c]); },
+                   [&](int r, int c) { return r == below && c == below ? Tone::Change : Tone::Done; })},
+            below >= 0 ? "Done: dist[" + S(below) + "][" + S(below) + "] = " + S(dist[below][below]) +
+                             " < 0, so a negative cycle."
+            : none     ? std::string("Done: the shortest paths; ∞ where there is none.")
+                       : std::string("Done: the shortest path between every pair."));
   if (dist_out) {
     dist_out->clear();
     for (const auto& row : dist)

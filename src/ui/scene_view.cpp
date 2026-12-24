@@ -235,14 +235,74 @@ Canvas DrawGraph(const GraphPanel& graph, int width, int height) {
       if (!(slanted && place(true))) place(false);
     }
   }
-  for (const GraphPanel::Edge* edge : edges) {  // weights in the middle of their lines, or at the bend
+  // Weights go in the middle of their lines, or at the bend, unless that would touch another
+  // weight, an arrowhead or a node: then the nearest cell of the line where none is in the way, or
+  // failing that, one just above or below it. An arc drawn on the same line as its reverse keeps
+  // to the half by its own head. Placed in the edges' own order, so a weight stays put as the
+  // tones change from picture to picture.
+  std::vector<std::string> used(static_cast<std::size_t>(height), std::string(static_cast<std::size_t>(width), ' '));
+  for (const Arrow& arrow : arrows)
+    if (arrow.y >= 0 && arrow.y < height && arrow.x >= 0 && arrow.x < width) used[arrow.y][arrow.x] = 'a';
+  const auto room = [&](int x, int y, int n) {
+    if (y < top || y >= height || x < 0 || x + n > width) return false;
+    for (int c = std::max(x - 1, 0); c <= std::min(x + n, width - 1); ++c) {
+      if (used[y][c] == 'w') return false;  // a weight there, or right beside it
+      if (c >= x && c < x + n && (used[y][c] == 'a' || on_node(c, y))) return false;
+    }
+    return true;
+  };
+  std::vector<Spot> placed(graph.edges.size(), Spot{-1, -1});
+  for (std::size_t e = 0; e < graph.edges.size(); ++e) {
+    const GraphPanel::Edge& edge = graph.edges[e];
+    if (edge.label.empty()) continue;
+    const Spot a = at[static_cast<std::size_t>(edge.from)], b = at[static_cast<std::size_t>(edge.to)];
+    const bool shared = graph.directed && std::any_of(graph.edges.begin(), graph.edges.end(), [&](const auto& other) {
+                          return other.from == edge.to && other.to == edge.from;
+                        });
+    std::vector<Spot> dots, cells;
+    line(a, bends[e] ? *bends[e] : a, dots);
+    line(bends[e] ? *bends[e] : a, b, dots);
+    for (const Spot& d : dots)
+      if (cells.empty() || cells.back().x != d.x / 2 || cells.back().y != d.y / 4) cells.push_back({d.x / 2, d.y / 4});
+    const Spot want = shared    ? Spot{a.x + 3 * (b.x - a.x) / 4, a.y + 3 * (b.y - a.y) / 4}
+                      : bends[e] ? *bends[e]
+                                 : Spot{(a.x + b.x) / 2, (a.y + b.y) / 2};
+    const auto nearest = [&](std::vector<Spot> some) {
+      std::stable_sort(some.begin(), some.end(), [&](Spot p, Spot q) {
+        return (p.x - want.x) * (p.x - want.x) + 4 * (p.y - want.y) * (p.y - want.y) <
+               (q.x - want.x) * (q.x - want.x) + 4 * (q.y - want.y) * (q.y - want.y);
+      });
+      return some;
+    };
+    const int n = Glyphs(edge.label), half = (n - 1) / 2;  // a weight is centred on the cell it is put at
+    std::vector<Spot> starts{{want.x - half, want.y}};     // where the weight's first glyph would go
+    const auto around = [&](const std::vector<Spot>& some) {
+      for (const Spot& c : some) starts.push_back({c.x - half, c.y});  // on the line
+      for (const Spot& c : some) starts.insert(starts.end(), {{c.x - half, c.y - 1}, {c.x - half, c.y + 1}});
+      for (const Spot& c : some) starts.insert(starts.end(), {{c.x + 1, c.y}, {c.x - n, c.y}});  // beside it
+      for (const Spot& c : some) starts.insert(starts.end(), {{c.x - half, c.y - 2}, {c.x - half, c.y + 2}});
+    };
+    if (shared) {  // the half by its own head first, then the rest
+      const auto middle = cells.begin() + static_cast<std::ptrdiff_t>(cells.size() / 2);
+      around(nearest({middle, cells.end()}));
+      around(nearest({cells.begin(), middle}));
+    } else {
+      around(nearest(cells));
+    }
+    Spot& p = placed[e];
+    p = {starts[0].x, on_node(starts[0].x, want.y) ? want.y - 1 : want.y};  // if no place is free
+    for (const Spot& s : starts)
+      if (room(s.x, s.y, n)) {
+        p = s;
+        break;
+      }
+    if (p.y >= 0 && p.y < height)
+      for (int c = std::max(p.x, 0); c < std::min(p.x + n, width); ++c) used[p.y][c] = 'w';
+  }
+  for (const GraphPanel::Edge* edge : edges) {
     if (edge->label.empty()) continue;
-    const std::optional<Spot> bend = bends[static_cast<std::size_t>(edge - graph.edges.data())];
-    const Spot a = at[static_cast<std::size_t>(edge->from)], b = at[static_cast<std::size_t>(edge->to)];
-    const Spot middle = bend ? *bend : Spot{(a.x + b.x) / 2, (a.y + b.y) / 2};
-    int x = middle.x - (Glyphs(edge->label) - 1) / 2, y = middle.y;
-    if (on_node(x, y)) --y;
-    canvas.Put(x, y, edge->label, StyleOf(edge->tone).colour, true);
+    const Spot p = placed[static_cast<std::size_t>(edge - graph.edges.data())];
+    canvas.Put(p.x, p.y, edge->label, StyleOf(edge->tone).colour, true);
   }
   for (const Arrow& arrow : arrows) {
     const Style style = StyleOf(arrow.tone);

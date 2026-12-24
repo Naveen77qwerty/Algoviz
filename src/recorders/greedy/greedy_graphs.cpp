@@ -58,6 +58,11 @@ struct Forest {
   }
 };
 
+// The last words of Kruskal and Boruvka on a graph in pieces: a forest, not a tree.
+std::string Apart(int trees, int total) {
+  return "Done: no edge joins the " + S(trees) + " trees; they weigh " + S(total) + ".";
+}
+
 }  // namespace
 
 Net MakeDistinctWeights(const std::vector<int>& input) {
@@ -82,7 +87,7 @@ Net MakeRoads(const std::vector<int>& input) {
 
 // ---- Dijkstra: settle the nearest node not yet settled, then relax its edges ----
 
-Trace FilmDijkstra(const Net& net, std::vector<int>* printed) {
+Trace FilmDijkstra(const Net& net, std::vector<int>* printed, int start) {
   Film film;
   const int n = net.n;
   auto lists = net.Next();  // WeightedAdjacencyListGraph.c puts each new neighbour at the front
@@ -96,7 +101,7 @@ Trace FilmDijkstra(const Net& net, std::vector<int>* printed) {
     std::vector<Tone> nodes(static_cast<std::size_t>(n), Tone::Plain), arcs(net.arcs.size(), Tone::Dim);
     for (int v = 0; v < n; ++v) {
       if (At(dist, v) != INT_MAX) At(nodes, v) = Tone::Look;
-      if (At(done, v) || finished) At(nodes, v) = Tone::Done;
+      if (At(done, v) || finished) At(nodes, v) = At(dist, v) == INT_MAX ? Tone::Dim : Tone::Done;
       if (At(parent, v) >= 0) arcs[static_cast<std::size_t>(net.Find(At(parent, v), v))] = Tone::Done;
     }
     if (cur >= 0) At(nodes, cur) = Tone::Mark;
@@ -106,16 +111,18 @@ Trace FilmDijkstra(const Net& net, std::vector<int>* printed) {
     row.cells.emplace_back();
     for (int v = 0; v < n; ++v) {
       row.columns.push_back(S(v));
+      const bool settled = At(done, v) || finished;
       row.cells[0].push_back({At(dist, v) == INT_MAX ? "∞" : S(At(dist, v)),
-                              v == changed              ? Tone::Change
-                              : v == cur                ? Tone::Mark
-                              : At(done, v) || finished ? Tone::Done
-                                                        : Tone::Plain});
+                              v == changed            ? Tone::Change
+                              : v == cur              ? Tone::Mark
+                              : !settled              ? Tone::Plain
+                              : At(dist, v) < INT_MAX ? Tone::Done
+                                                      : Tone::Dim});
     }
     film.Shot({Draw(net, nodes, arcs), row}, caption);
   };
-  dist[0] = 0;
-  picture("dist[0] = 0; every other node is ∞ away.");
+  At(dist, start) = 0;
+  picture("dist[" + S(start) + "] = 0; every other node is ∞ away.");
   for (int count = 0; count < n - 1; ++count) {
     int u = -1, min = INT_MAX;
     for (int v = 0; v < n; ++v)
@@ -127,13 +134,17 @@ Trace FilmDijkstra(const Net& net, std::vector<int>* printed) {
     At(done, u) = true;
     cur = u;
     other = changed = -1;
+    if (min == INT_MAX) {  // minDistance's <= still picks it; dist[u] != INT_MAX then stops every relax
+      picture("Nearest not settled: " + S(u) + ", at ∞: no path reaches it.");
+      continue;
+    }
     picture("Nearest not settled: " + S(u) + ", at " + S(min) + ". Settle it.");
     for (int v : At(lists, u)) {
       if (At(done, v)) continue;
       const int w = net.Weight(u, v), via = At(dist, u) + w;
       other = v;
       ++film.Count("checks");
-      if (At(dist, u) != INT_MAX && via < At(dist, v)) {
+      if (via < At(dist, v)) {
         const std::string was = At(dist, v) == INT_MAX ? "∞" : S(At(dist, v));
         At(dist, v) = via;
         At(parent, v) = u;
@@ -151,7 +162,9 @@ Trace FilmDijkstra(const Net& net, std::vector<int>* printed) {
   }
   cur = other = changed = -1;
   finished = true;
-  picture("Done: the shortest distance from 0 to each.");
+  const auto lost = static_cast<int>(std::count(dist.begin(), dist.end(), INT_MAX));
+  picture(lost ? "Done: " + S(lost) + (lost == 1 ? " node" : " nodes") + " can't be reached from " + S(start) + "."
+               : "Done: the shortest distance from " + S(start) + " to each.");
   if (printed) *printed = dist;
   return film.Take();
 }
@@ -208,7 +221,10 @@ Trace FilmPrim(const Net& net, std::vector<int>* printed) {
   }
   crossing.clear();
   chosen = -1;
-  picture("Done: the tree weighs " + S(total) + ".");
+  const auto lost = static_cast<int>(std::count(inside.begin(), inside.end(), false));
+  picture(lost ? "Done: " + S(lost) + (lost == 1 ? " node can't" : " nodes can't") + " be reached; it weighs " +
+                     S(total) + "."
+               : "Done: the tree weighs " + S(total) + ".");
   out.push_back(total);
   if (printed) *printed = out;
   return film.Take();
@@ -264,7 +280,7 @@ Trace FilmKruskal(const Net& net, std::vector<int>* printed) {
     }
   }
   at = -1;
-  picture("Done: " + S(count) + " edges, weighing " + S(total) + ".");
+  picture(count < n - 1 ? Apart(n - count, total) : "Done: " + S(count) + " edges, weighing " + S(total) + ".");
   out.push_back(total);
   if (printed) *printed = out;
   return film.Take();
@@ -315,6 +331,10 @@ Trace FilmBoruvka(const Net& net, std::vector<int>* printed) {
     for (int k : cheapest)
       if (k >= 0 && std::find(marked.begin(), marked.end(), k) == marked.end()) marked.push_back(k);
     at = -1;
+    if (marked.empty()) {  // the graph is in pieces: Boruvka.c stops here too
+      picture("Round " + S(round) + ": no tree has an edge out, so stop.");
+      break;
+    }
     picture("Round " + S(round) + ": each tree marks its cheapest edge out.");
     for (int i = 0; i < n; ++i) {
       if (At(cheapest, i) == -1) continue;
@@ -335,7 +355,8 @@ Trace FilmBoruvka(const Net& net, std::vector<int>* printed) {
     marked.clear();
   }
   at = -1;
-  picture("Done: " + S(round) + (round == 1 ? " round" : " rounds") + ", weighing " + S(total) + ".");
+  picture(trees > 1 ? Apart(trees, total)
+                    : "Done: " + S(round) + (round == 1 ? " round" : " rounds") + ", weighing " + S(total) + ".");
   out.push_back(total);
   if (printed) *printed = out;
   return film.Take();

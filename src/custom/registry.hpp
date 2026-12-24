@@ -20,5 +20,6 @@ void AddTrees(Customs& all);
 void AddHashing(Customs& all);
 void AddTraversals(Customs& all);
 void AddGraphs(Customs& all);
+void AddWeightedGraphs(Customs& all);
 
 }  // namespace algoviz

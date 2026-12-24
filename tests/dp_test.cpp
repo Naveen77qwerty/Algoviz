@@ -1,7 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <climits>
 #include <cstring>
+#include <random>
 #include <regex>
 #include <sstream>
 #include <vector>
@@ -9,6 +11,7 @@
 #include "capture.hpp"
 #include "core/input.hpp"
 #include "core/player.hpp"
+#include "fits.hpp"
 #include "recorders/dp/dp.hpp"
 
 // Your C functions, renamed per file so they can all be linked (see tests/CMakeLists.txt).
@@ -210,6 +213,75 @@ TEST(DynamicProgramming, FloydWarshallEndsWithTheMatrixYourCodePrints) {
     for (std::string word; out >> word;) printed.push_back(word == "INF" ? kInfinity : std::stoi(word));
     EXPECT_EQ(dist, printed);
   }
+}
+
+// Any arcs on n nodes, both ways round or one, weighing -9 to 99, one in six of them negative.
+Net AnyArcs(std::mt19937& rng, int n) {
+  Net net;
+  net.n = n;
+  net.directed = net.weighted = true;
+  const int percent = std::vector<int>{0, 15, 35, 70, 100}[rng() % 5];
+  for (int a = 0; a < n; ++a)
+    for (int b = 0; b < n; ++b)
+      if (a != b && static_cast<int>(rng() % 100) < percent)
+        net.arcs.push_back({a, b, rng() % 6 ? static_cast<int>(rng() % 100) : -1 - static_cast<int>(rng() % 9)});
+  std::shuffle(net.arcs.begin(), net.arcs.end(), rng);
+  Place(net);
+  return net;
+}
+
+TEST(DynamicProgramming, BellmanFordMatchesYourCodeOnAnyGraphFromAnyStart) {
+  std::mt19937 rng(47);
+  int cycles = 0, apart = 0;
+  for (int round = 0; round < 300; ++round) {
+    const int n = 1 + static_cast<int>(rng() % 9);
+    const Net net = AnyArcs(rng, n);
+    const int start = static_cast<int>(rng() % static_cast<unsigned>(n));
+    const std::string what = "round " + std::to_string(round) + ", from " + std::to_string(start);
+    std::vector<int> dist;
+    EXPECT_EQ(BadCaption(FilmBellmanFord(net, &dist, start)), "") << what;
+    std::vector<BellmanEdge> edges;
+    for (const auto& arc : net.arcs) edges.push_back({arc.from, arc.to, arc.weight});
+    const std::string out = Captured([&] { bellmanFord(edges.data(), n, static_cast<int>(edges.size()), start); });
+    if (out.find("negative weight cycle") != std::string::npos) {
+      EXPECT_TRUE(dist.empty()) << what;
+      ++cycles;
+      continue;
+    }
+    std::vector<int> printed;
+    static const std::regex line("Vertex \\d+: (-?\\d+)");
+    for (auto it = std::sregex_iterator(out.begin(), out.end(), line); it != std::sregex_iterator(); ++it) {
+      const long long v = std::stoll((*it)[1]);
+      printed.push_back(v == INT_MAX ? kInfinity : static_cast<int>(v));
+    }
+    EXPECT_EQ(dist, printed) << what << "\n" << out;
+    apart += std::count(dist.begin(), dist.end(), kInfinity) > 0;
+  }
+  EXPECT_GT(cycles, 0);
+  EXPECT_GT(apart, 0);
+}
+
+TEST(DynamicProgramming, FloydWarshallMatchesYourCodeOnAnyFourNodes) {
+  std::mt19937 rng(53);
+  int below = 0;
+  for (int round = 0; round < 300; ++round) {
+    const Net net = AnyArcs(rng, 4);  // your file is fixed at V = 4
+    std::vector<int> dist;
+    const Trace trace = FilmFloydWarshall(net, &dist);
+    EXPECT_EQ(BadCaption(trace), "") << round;
+    int graph[4][4];
+    for (int i = 0; i < 4; ++i)
+      for (int j = 0; j < 4; ++j) graph[i][j] = i == j ? 0 : 99999;
+    for (const auto& arc : net.arcs) graph[arc.from][arc.to] = arc.weight;
+    std::istringstream out(Captured([&] { fw_floydWarshall(graph); }));
+    std::vector<int> printed;
+    for (std::string word; out >> word;) printed.push_back(word == "INF" ? kInfinity : std::stoi(word));
+    EXPECT_EQ(dist, printed) << round;
+    const bool cycle = dist[0] < 0 || dist[5] < 0 || dist[10] < 0 || dist[15] < 0;
+    EXPECT_EQ(trace.scenes.back().caption.find("negative cycle") != std::string::npos, cycle) << round;
+    below += cycle;
+  }
+  EXPECT_GT(below, 0);
 }
 
 TEST(DynamicProgramming, TheTableShowsWhichCellsACellIsMadeFrom) {

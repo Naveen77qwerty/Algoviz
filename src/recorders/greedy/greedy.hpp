@@ -51,9 +51,9 @@ Trace FilmHuffman(const Frequencies& letters, std::vector<std::string>* codes = 
 
 Net MakeDistinctWeights(const std::vector<int>& input);  // for the three spanning trees
 Net MakeRoads(const std::vector<int>& input);            // for Dijkstra
-// `printed` receives the numbers the C function prints: the distances for Dijkstra; for the
-// spanning trees, from, to and weight of each edge taken, then the total.
-Trace FilmDijkstra(const Net& net, std::vector<int>* printed = nullptr);
+// `printed` receives the numbers the C function prints: the distances for Dijkstra (INT_MAX for a
+// node it can't reach); for the spanning trees, from, to and weight of each edge taken, then the total.
+Trace FilmDijkstra(const Net& net, std::vector<int>* printed = nullptr, int start = 0);
 Trace FilmPrim(const Net& net, std::vector<int>* printed = nullptr);
 Trace FilmKruskal(const Net& net, std::vector<int>* printed = nullptr);
 Trace FilmBoruvka(const Net& net, std::vector<int>* printed = nullptr);

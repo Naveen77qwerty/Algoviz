@@ -54,8 +54,8 @@ Trace FilmLis(const std::vector<int>& arr, long long* answer = nullptr);
 Trace FilmLisVariants(const std::vector<int>& arr, long long* answer = nullptr);
 Trace FilmMatrixChain(const std::vector<int>& dims, long long* answer = nullptr);
 Trace FilmMatrixChainVariants(const std::vector<int>& dims, long long* answer = nullptr);
-// `dist` receives the distances from node 0, or is left empty if there is a negative cycle.
-Trace FilmBellmanFord(const Net& net, std::vector<int>* dist = nullptr);
+// `dist` receives the distances from `start`, or is left empty if a negative cycle is found.
+Trace FilmBellmanFord(const Net& net, std::vector<int>* dist = nullptr, int start = 0);
 // `dist` receives the matrix row by row, kInfinity where there is no path.
 Trace FilmFloydWarshall(const Net& net, std::vector<int>* dist = nullptr);
 

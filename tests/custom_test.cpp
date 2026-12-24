@@ -353,6 +353,56 @@ TEST(Graphs, ANoteSaysWhatTheCDoesThatYouMightNotExpect) {
                   "the C prints an order anyway"));
 }
 
+TEST(WeightedGraphs, ANegativeWeightSaysWhyDijkstraCantTakeIt) {
+  const std::string why = TryPath("Algorithms/Greedy/Dijkstra", "nodes: 3\nedges: 0-1:4 1-2:-2\nstart: 0");
+  EXPECT_TRUE(Has(why, "Dijkstra settles the nearest node for good")) << why;
+  EXPECT_TRUE(Has(why, "Bellman-Ford takes negative weights")) << why;
+  bool ran = false;  // where negative weights are fine, they run
+  for (const char* path : {"Algorithms/Greedy/Prim", "Algorithms/Greedy/Kruskal", "Algorithms/Greedy/Boruvka"}) {
+    EXPECT_TRUE(Has(TryPath(path, "nodes: 3\nedges: 0-1:4 1-2:-2", &ran), "Negative weights are fine")) << path;
+    EXPECT_TRUE(ran) << path;
+  }
+  TryPath("Algorithms/DP/BellmanFord", "nodes: 3\nedges: 0>1:4 1>2:-2", &ran);
+  EXPECT_TRUE(ran);
+}
+
+TEST(WeightedGraphs, ANoteSaysWhatTheCWillDoWithThisGraph) {
+  const char* dijkstra = "Algorithms/Greedy/Dijkstra";
+  EXPECT_TRUE(Has(TryPath(dijkstra, "nodes: 4\nedges: 0-1:4 2-3:1\nstart: 0"),
+                  "2 and 3 can't be reached from 0: the C prints 2147483647, INT_MAX, as their distance."));
+  EXPECT_TRUE(Has(TryPath(dijkstra, "nodes: 4\nedges: 0-1:5 0-2:5 1-3:1 2-3:1"),
+                  "1 and 2 are equally near, at 5: minDistance's <= takes the last of equals, so 2 is settled first."));
+  EXPECT_TRUE(Has(TryPath("Algorithms/Greedy/Boruvka", "nodes: 4\nedges: 0-1:2 2-3:1"), "used to loop for ever"));
+  EXPECT_TRUE(Has(TryPath("Algorithms/Greedy/Kruskal", "nodes: 3\nedges: 0-1:1 1-2:1 0-2:1"), "qsort"));
+  EXPECT_TRUE(Has(TryPath("Algorithms/Greedy/Prim", "nodes: 4\nedges: 0-1:2 2-3:1"), "so 2 and 3 stay out"));
+  const char* bellman = "Algorithms/DP/BellmanFord";
+  EXPECT_TRUE(Has(TryPath(bellman, "nodes: 3\nedges: 0>1:2 1>2:-3 2>1:1"), "finds it on its extra pass"));
+  EXPECT_TRUE(Has(TryPath(bellman, "nodes: 4\nedges: 0>1:5 2>3:-2 3>2:1"), "so bellmanFord() never sees it"));
+  EXPECT_TRUE(Has(TryPath(bellman, "nodes: 2\nedges: 0>1:4 1>0:7"), "each weight on the half by its own head"));
+  const char* floyd = "Algorithms/DP/FloydWarshall";
+  EXPECT_TRUE(Has(TryPath(floyd, "nodes: 5\nedges: 0>1:1"), "change it to #define V 5"));
+  EXPECT_FALSE(Has(TryPath(floyd, "nodes: 4\nedges: 0>1:1"), "#define V"));
+  EXPECT_TRUE(Has(TryPath(floyd, "nodes: 4\nedges: 0>1:1 1>0:-2"), "dist[0][0] ends below 0"));
+}
+
+TEST(WeightedGraphs, LimitsSayWhatTheyKeepReadable) {
+  EXPECT_TRUE(Has(TryPath("Algorithms/DP/FloydWarshall", "nodes: 7\nedges: 0>1:1"),
+                  "the table of every pair fits beside 6"));
+  std::string edges, arcs;
+  for (int a = 0; a < 7; ++a)
+    for (int b = a + 1; b < 7; ++b) edges += " " + std::to_string(a) + "-" + std::to_string(b) + ":1";
+  for (int a = 0; a < 6; ++a)
+    for (int b = 0; b < 6; ++b)
+      if (a != b) arcs += " " + std::to_string(a) + ">" + std::to_string(b) + ":1";
+  EXPECT_TRUE(Has(TryPath("Algorithms/Greedy/Kruskal", "nodes: 7\nedges:" + edges),
+                  "21 edges; 18 is the most that keeps every weight readable"));
+  EXPECT_TRUE(Has(TryPath("Algorithms/DP/BellmanFord", "nodes: 6\nedges:" + arcs),
+                  "30 arcs; 24 is the most that keeps every weight readable"));
+  bool ran = false;
+  TryPath("Algorithms/Greedy/Dijkstra", "nodes: 7\nedges:" + edges, &ran);  // its picture has room for them all
+  EXPECT_TRUE(ran);
+}
+
 // ---- on screen ----
 
 std::string Draw(const View& view) {

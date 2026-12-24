@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <regex>
+#include <set>
 #include <sstream>
 #include <string>
 
@@ -132,6 +133,28 @@ TEST(SceneView, ALineGoesRoundANodeInItsWaySoItCannotBeReadAsTwoEdges) {
   const auto row = LineWith(skip, "(1)");
   EXPECT_FALSE(Has(row, "⠒(1)") || Has(row, "(1)⠒")) << skip;  // 0-2 does not run behind 1
   EXPECT_NE(std::regex_replace(skip, std::regex("[ ()012\n]"), ""), "") << skip;  // but it is drawn
+}
+
+// Every number drawn that is not a node: the weights, as they can be read.
+std::multiset<std::string> Weights(const std::string& out) {
+  std::multiset<std::string> found;
+  static const std::regex number("\\(?-?[0-9]+\\)?");
+  for (auto it = std::sregex_iterator(out.begin(), out.end(), number); it != std::sregex_iterator(); ++it)
+    if (it->str().front() != '(') found.insert(it->str());
+  return found;
+}
+
+TEST(SceneView, EveryWeightCanBeReadWhereLinesCrossOrShareALine) {
+  // a square and both its diagonals, which cross where both their middles are
+  const GraphPanel square{"", {{"0", 0, 0}, {"1", 100, 0}, {"2", 0, 100}, {"3", 100, 100}},
+                          {{0, 3, "11"}, {1, 2, "22"}, {0, 1, "33"}, {2, 3, "44"}, {0, 2, "55"}, {1, 3, "66"}}};
+  const auto out = Render({{square}, "", ""}, 30, 7);
+  EXPECT_EQ(Weights(out), (std::multiset<std::string>{"11", "22", "33", "44", "55", "66"})) << out;
+  // arcs both ways share one line: each weight is on the half by its own head
+  const GraphPanel pair{"", {{"0", 0, 50}, {"1", 100, 50}}, {{0, 1, "12"}, {1, 0, "34"}}, true};
+  const auto both = LineWith(Render({{pair}, "", ""}), "(0)");
+  EXPECT_EQ(Weights(both), (std::multiset<std::string>{"12", "34"})) << both;
+  EXPECT_LT(both.find("34"), both.find("12")) << both;  // 1>0 weighs 34, and its head is at 0
 }
 
 TEST(SceneView, ATreeStandsUpWithEachNodeOverItsChildren) {
