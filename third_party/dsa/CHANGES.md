@@ -132,8 +132,69 @@ allocated: `BinarySearchTree.c`'s `levelOrder()` now frees its queue, and `Binar
 These are limits of the programs rather than bugs, and the app refuses input that would cross them:
 
 - `CoinChangeVariants.c` reads out of bounds for an amount below 0 or above `MAX_AMOUNT`.
-- `HuffmanCoding.c` dereferences `NULL` when given no characters.
+- `HuffmanCoding.c`, given no characters, takes the root from an empty heap: it reads `nodes[-1]` and
+  then follows a pointer that was never set.
 - The graph files' `addEdge()` does not check `MAX_VERTICES` or `MAX_EDGES`.
 - `LevenshteinVariants.c` assumes strings no longer than `MAX_LEN`.
 - `IterativeBinaryTreeTraversal.c` writes `p = realloc(p, ...)`, which loses the buffer if
   `realloc` fails.
+- `DP/FloydWarshall.c` is fixed at `#define V 4`; the app says what to change for another size.
+- `Greedy/Kruskal.c` sorts with `qsort`, which may put edges of equal weight in either order, so with
+  ties it may print another tree of the same total weight.
+- `Greedy/ActivitySelection.c` and `Kadane.c` read element 0 before they look at `n`, so given nothing
+  they read past the array.
+- `Greedy/CoinChange.c` never ends for a coin of 0 or less, and prints `Total coins: 0` for an amount
+  below 0. Its `No solution` means only that greedy got stuck: other coins may still make the amount
+  (5 and 3 make 9 as 3 + 3 + 3).
+- `Greedy/FractionalKnapsack.c` divides by a weight of 0, and takes an item worth less than nothing
+  while there is room.
+- `Greedy/GaleShapley.c` is fixed at `#define N 4` and trusts every list to name all four of the other
+  side once: a man whose list repeats a name can stay free for ever, and a number past 3 indexes out of
+  bounds. A man set free starts his list from the top again, so he asks women who turned him down
+  before; the pairs come out the same.
+- `Greedy/HuffmanCoding.c` gives a lone letter an empty code.
+- `DP/Fibonacci.c` returns `n` itself for `n` below 0 (F(-3) comes out as -3), and a `long long`
+  overflows past F(92).
+- `DP/FibonacciVariants.c` keeps `memo[]` for F(0) to F(91) only, so `topDown()` reads past it for
+  any other `n`; `fastDoubling(92)` also works out F(93), which overflows.
+- `DP/CoinChange.c` sizes `int dp[amount + 1]` by the amount, so it needs one of 0 or more, and a coin
+  below 0 reads past `dp[amount]`.
+- `DP/CoinChangeVariants.c`'s `topDown()` calls itself on the same amount for ever when a coin is 0.
+- `DP/Knapsack01.c`, `Knapsack01Variants.c`, `SubsetSum.c` and `SubsetSumVariants.c` index their
+  tables by weight or sum, so an item weight or a set number below 0 reads past them; the variants
+  stop at `MAX_N` items and `MAX_W` or `MAX_S`.
+- `DP/LongestIncreasingSubsequence.c` makes `int dp[0]` when `n` is 0, which C does not allow, and then
+  returns 1.
+- `DP/MatrixChainMultiplication.c` needs at least 2 sizes (one matrix): with 1 it returns `dp[1][0]`,
+  a row past its 1 by 1 table.
+- `Backtracking/GraphColoring.c` and `HamiltonianCycle.c` are fixed at `#define V 4` and `5`, and
+  `Backtracking/NQueens.c` at a board of 8 by 8; the app says what to change for another size.
+  `HamiltonianCycle.c` calls 0 1 0 a cycle when there are 2 vertices.
+- `Backtracking/NQueensBitmask.c` shifts `1 << n`, which C leaves undefined for `n` below 0 or above
+  30.
+- `Backtracking/SudokuSolver.c` never checks the digits it is given, only those it places, so given a
+  digit twice it can fill the grid and print it as solved.
+- `BranchAndBound/AStar.c` never checks that the start is open: from a wall it walks out all the same.
+- `BranchAndBound/JobAssignmentProblem.c` and `KnapsackBranchAndBound.c` keep `Node queue[100000]` on
+  the stack, 4.4 MB and 1.6 MB, more than some systems give a thread.
+- `BranchAndBound/KnapsackBranchAndBound.c` divides by a weight of 0, and its `bound()` adds every item
+  that fits, even one worth less than nothing, so the bound can fall below the best and cut it: with
+  weights 1, 1 and 1, values 10, 4 and -5 and room for 3, it returns 10, not 14.
+- `BranchAndBound/TravelingSalesmanProblem.c` needs 2 roads at every city: with fewer, `firstMin()`
+  or `secondMin()` returns `INT_MAX`, and adding it overflows the bound. With no tour at all,
+  `finalRes` stays `INT_MAX` and is printed as the cost.
+- `DivideAndConquer/ClosestPairOfPoints.c` returns `FLT_MAX` given fewer than 2 points, and `main`
+  prints it as the distance. It keeps `Point strip[n]` on the stack, and in `float` a squared distance
+  past 2^24 (about 16.7 million) is rounded.
+- `DivideAndConquer/Karatsuba.c` multiplies a negative number at once, since it is below 10: the
+  product is right, but nothing is split. Two numbers of 10 digits can overflow `long long`.
+- `DivideAndConquer/QuickHull.c` takes the first point of equals as the leftmost, the rightmost and
+  the farthest, so a point on a straight edge of the hull can be printed as a corner while other
+  points on edges are left out. When every point has the same x, the leftmost and the rightmost are
+  one point: it prints that point twice and misses the two ends. `sideOfLine()` multiplies in an
+  `int`, which coordinates past about 16,000 can overflow.
+- `DivideAndConquer/StrassenMatrixMultiplication.c` needs `n` to be a power of 2: otherwise halving
+  leaves rows and columns out, and those cells of the result keep whatever `malloc` left there.
+- `Greedy/ActivitySelection.c` and `FractionalKnapsack.c` sort with `qsort` too: activities that finish
+  together, or items worth the same per unit, may come in either order. As many activities are taken
+  either way, and the bag is worth the same.
