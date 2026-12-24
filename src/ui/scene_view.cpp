@@ -82,7 +82,7 @@ Canvas DrawGrid(const GridPanel& grid) {
   const int box = grid.box;
   const int left = names ? names + 1 : 0;
   const int top = (grid.title.empty() ? 0 : 1) + (grid.columns.empty() ? 0 : 1);
-  const auto x_of = [&](int c) { return left + c * (cell + 1) + (box ? 2 * (c / box) : 0); };
+  const auto x_of = [&](int c) { return left + c * (cell + grid.gap) + (box ? 2 * (c / box) : 0); };
   const auto y_of = [&](int r) { return top + r + (box ? r / box : 0); };
   const int width = std::max(count ? x_of(count - 1) + cell : left, Glyphs(grid.title));
   Canvas canvas(width, rows ? y_of(rows - 1) + 1 : top);

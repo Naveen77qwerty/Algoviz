@@ -32,6 +32,7 @@ struct GridPanel {
   std::vector<std::string> rows = {};         // names left of the rows; may be empty
   std::vector<std::vector<Cell>> cells = {};  // [row][column]; a row may be shorter than the others
   int box = 0;                           // a line between every `box` rows and columns (sudoku)
+  int gap = 1;                           // blank cells between columns: 0 runs letters into words
   bool operator==(const GridPanel&) const = default;
 };
 

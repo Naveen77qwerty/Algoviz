@@ -403,6 +403,30 @@ TEST(WeightedGraphs, LimitsSayWhatTheyKeepReadable) {
   EXPECT_TRUE(ran);
 }
 
+TEST(Matching, TextTypedWrongOrOutOfReachSaysWhy) {
+  const char* kmp = "Algorithms/Strings/KMP";
+  EXPECT_TRUE(Has(TryPath(kmp, "text: GEEKS FOR GEEKS\npattern: GEEK"),
+                  "`text` holds 3 pieces: put it in quotes to keep its spaces, as \"GEEKS FOR GEEKS\"."));
+  EXPECT_TRUE(Has(TryPath(kmp, "text: café\npattern: f"), "kmpSearch counts bytes"));
+  EXPECT_TRUE(Has(TryPath(kmp, "text: ABABABABABABAB\npattern: ABABABABABA"), "10 letters keep each to one digit"));
+  EXPECT_TRUE(Has(TryPath(kmp, "text: ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGH\npattern: ABCDEFGHIJ"),
+                  "hang m-1 past the text's end"));
+  EXPECT_TRUE(Has(TryPath("Algorithms/Strings/BoyerMoore", "text: ABABABABABABABABABAB\npattern: ABABABABABABABABA"),
+                  "16 letters is what fits across"));
+  bool ran = false;
+  TryPath(kmp, "text: \"GEEKS FOR GEEKS\"\npattern: GEEK", &ran);
+  EXPECT_TRUE(ran);
+}
+
+TEST(Matching, ANoteSaysWhatTheCWillDoWithTheseStrings) {
+  const char* rk = "Algorithms/Strings/RabinKarp";
+  EXPECT_TRUE(Has(TryPath(rk, "text: ABC\npattern: \"\""), "rabinKarp returns 0 when m == 0"));
+  EXPECT_TRUE(Has(TryPath(rk, "text: AB\npattern: ABC"), "returns 0 before it looks"));
+  EXPECT_TRUE(Has(TryPath(rk, "text: \"hello world\"\npattern: World"), "'a' (97) is not 'A' (65)"));
+  EXPECT_TRUE(Has(TryPath(rk, "text: \"BAG OF CATS\"\npattern: CAT"), "1 window has the pattern's hash, 97"));
+  EXPECT_TRUE(Has(TryPath("Algorithms/Strings/KMP", "text: AAAA\npattern: AA"), "j = lps[m-1] keeps its border"));
+}
+
 // ---- on screen ----
 
 std::string Draw(const View& view) {

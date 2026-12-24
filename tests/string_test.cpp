@@ -1,10 +1,13 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <random>
 #include <regex>
 #include <string>
 #include <vector>
 
 #include "capture.hpp"
+#include "fits.hpp"
 #include "core/input.hpp"
 #include "core/player.hpp"
 #include "recorders/strings/strings.hpp"
@@ -55,6 +58,64 @@ void ExpectSameFinds(Film film, C c, Cpp cpp) {
     EXPECT_EQ(static_cast<int>(found.size()), count);
     EXPECT_EQ(found, cpp(s.text, s.pattern)) << s.text << " / " << s.pattern;
   }
+}
+
+// Any text and pattern: two letters or twenty-six, spaces, bytes past 127, an empty pattern, one
+// longer than the text. The truth is every place the pattern starts, overlaps too, and none for
+// an empty pattern, as the C files have it.
+TEST(Strings, AllThreeMatchYourCodeOnAnyText) {
+  std::mt19937 rng(59);
+  const std::string alphabets[] = {"AB", "ABC", "abcdefghijklmnopqrstuvwxyz", "a b", "01", "\xc3\xa9t", "xyz\xe9"};
+  int empty = 0, longer = 0, many = 0;
+  for (int round = 0; round < 600; ++round) {
+    const std::string& abc = alphabets[rng() % std::size(alphabets)];
+    const auto word = [&](std::size_t length) {
+      std::string w;
+      while (w.size() < length) w += abc[rng() % abc.size()];
+      return w;
+    };
+    Strings s;
+    s.text = word(rng() % 22);
+    switch (rng() % 6) {
+      case 0: break;  // empty
+      case 1: s.pattern = word(s.text.size() + 1 + rng() % 3); break;
+      case 2:
+        if (!s.text.empty()) {
+          const std::size_t at = rng() % s.text.size();
+          s.pattern = s.text.substr(at, 1 + rng() % (s.text.size() - at));
+          break;
+        }
+        [[fallthrough]];
+      default: s.pattern = word(1 + rng() % 5);
+    }
+    std::vector<int> truth;
+    for (std::size_t at = s.text.find(s.pattern); !s.pattern.empty() && at != std::string::npos;
+         at = s.text.find(s.pattern, at + 1))
+      truth.push_back(static_cast<int>(at));
+    const bool ascii = std::all_of(s.text.begin(), s.text.end(), [](char c) { return c > 0; }) &&
+                       std::all_of(s.pattern.begin(), s.pattern.end(), [](char c) { return c > 0; });
+    const std::string what = "\"" + s.text + "\" / \"" + s.pattern + "\"";
+    for (const auto& [film, c, cpp] : {std::tuple{FilmKmp, kmpSearch, kmp_search_cpp},
+                                       std::tuple{FilmBoyerMoore, boyerMoore, boyer_moore_cpp},
+                                       std::tuple{FilmRabinKarp, rabinKarp, rabin_karp_cpp}}) {
+      std::vector<int> found;
+      const Trace trace = film(s, &found);
+      if (ascii) {  // the app takes only ASCII, one letter to a cell
+        EXPECT_EQ(BadCaption(trace), "") << what;
+      }
+      EXPECT_EQ(found, truth) << what;
+      int count = -1;
+      EXPECT_EQ(Printed(Captured([&] { count = c(s.text.c_str(), s.pattern.c_str()); })), truth) << what;
+      EXPECT_EQ(count, static_cast<int>(truth.size())) << what;
+      EXPECT_EQ(cpp(s.text, s.pattern), truth) << what;
+    }
+    empty += s.pattern.empty();
+    longer += s.pattern.size() > s.text.size();
+    many += truth.size() > 5;
+  }
+  EXPECT_GT(empty, 0);
+  EXPECT_GT(longer, 0);
+  EXPECT_GT(many, 0);
 }
 
 TEST(Strings, KmpFindsWhatYourCodeFinds) { ExpectSameFinds(FilmKmp, kmpSearch, kmp_search_cpp); }

@@ -8,7 +8,7 @@
 namespace algoviz {
 namespace {
 
-std::string Ch(char c) { return std::string(1, c); }
+std::string Ch(char c) { return c == ' ' ? "␣" : std::string(1, c); }  // a space, seen
 std::string Num(int v) { return std::to_string(v); }
 
 // Where it was found, for the last caption: "found at 2 and 9."
@@ -19,8 +19,12 @@ std::string FoundAt(const std::vector<int>& found) {
     out += k == 0 ? "" : k + 1 == found.size() ? " and " : ", ";
     out += Num(found[k]);
   }
+  if (out.size() + 1 > 49)  // too many for the line
+    return "Done: found " + Num(static_cast<int>(found.size())) + " times, from " + Num(found.front()) + " to " +
+           Num(found.back()) + ".";
   return out + ".";
 }
+
 
 // The text, with the pattern under it from `shift` on, and rows that move with the pattern under
 // that. The column names are the last digit of the index, to count along.
@@ -36,6 +40,7 @@ struct Strip {
 
   GridPanel Panel(bool with_text = true) const {
     GridPanel grid;
+    grid.gap = 0;  // the letters run together, so the text reads as words
     const int width = with_text ? static_cast<int>(s.text.size()) : static_cast<int>(s.pattern.size());
     for (int i = 0; i < width; ++i) grid.columns.push_back(Num(i % 10));
     if (with_text) {
@@ -62,6 +67,18 @@ std::vector<Tone> TextTones(const Strings& s, const std::vector<int>& found, int
   for (int at : found)
     for (std::size_t k = 0; k < s.pattern.size(); ++k) tones[at + k] = Tone::Done;
   return tones;
+}
+
+// All three return 0 before they look when the pattern is empty or longer than the text: one
+// picture says so.
+bool Early(const Strings& s, Film& film, std::vector<int>* found_out) {
+  const std::size_t n = s.text.size(), m = s.pattern.size();
+  if (m != 0 && m <= n) return false;
+  Strip strip(s);
+  film.Shot({strip.Panel()}, m == 0 ? "Done: m == 0, so it returns 0 before looking."
+                                    : "Done: m > n, so it returns 0 before looking.");
+  if (found_out) found_out->clear();
+  return true;
 }
 
 }  // namespace
@@ -91,6 +108,7 @@ Strings MakeStrings(const std::vector<int>& input) {
 
 Trace FilmKmp(const Strings& s, std::vector<int>* found_out) {
   Film film;
+  if (Early(s, film, found_out)) return film.Take();
   const int n = static_cast<int>(s.text.size()), m = static_cast<int>(s.pattern.size());
   std::vector<int> lps(static_cast<std::size_t>(m), -1), found;
   const auto lps_row = [&](int lit, Tone tone) {
@@ -176,6 +194,7 @@ Trace FilmKmp(const Strings& s, std::vector<int>* found_out) {
 
 Trace FilmBoyerMoore(const Strings& s, std::vector<int>* found_out) {
   Film film;
+  if (Early(s, film, found_out)) return film.Take();
   const int n = static_cast<int>(s.text.size()), m = static_cast<int>(s.pattern.size());
   // the two tables, as buildBadChar and buildGoodSuffix make them
   std::vector<int> last(256, -1);
@@ -199,10 +218,24 @@ Trace FilmBoyerMoore(const Strings& s, std::vector<int>* found_out) {
       if (i == j) j = border[j];
     }
   }
+  // the bad character table's columns: the pattern's letters, then … for every other letter
+  std::string letters;
+  for (char c : s.pattern)
+    if (letters.find(c) == std::string::npos) letters += c;
+  std::sort(letters.begin(), letters.end());
+  const bool others = s.text.find_first_not_of(letters) != std::string::npos;
   const auto tables = [&](char lit_letter, int lit_shift) {
-    GridPanel bad{"bad char: last place in pattern", {"A", "B", "C"}, {}, {{}}};
-    for (char c : {'A', 'B', 'C'})
+    GridPanel bad{others ? "bad char: last place in pattern, … if none" : "bad char: last place in pattern", {}, {},
+                  {{}}};
+    for (char c : letters) {
+      bad.columns.push_back(Ch(c));
       bad.cells[0].push_back({Num(last[static_cast<unsigned char>(c)]), c == lit_letter ? Tone::Look : Tone::Plain});
+    }
+    if (others) {
+      bad.columns.push_back("…");
+      bad.cells[0].push_back({"-1", lit_letter && letters.find(lit_letter) == std::string::npos ? Tone::Look
+                                                                                                 : Tone::Plain});
+    }
     GridPanel good{"good suffix: shift[j]", {}, {}, {{}}};
     for (int k = 0; k <= m; ++k) {
       good.columns.push_back(Num(k));
@@ -266,6 +299,7 @@ Trace FilmBoyerMoore(const Strings& s, std::vector<int>* found_out) {
 Trace FilmRabinKarp(const Strings& s, std::vector<int>* found_out) {
   constexpr int kBase = 256, kPrime = 101;  // as RabinKarp.c defines them
   Film film;
+  if (Early(s, film, found_out)) return film.Take();
   const int n = static_cast<int>(s.text.size()), m = static_cast<int>(s.pattern.size());
   int high = 1;
   for (int i = 0; i < m - 1; ++i) high = (high * kBase) % kPrime;
