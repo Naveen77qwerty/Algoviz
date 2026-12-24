@@ -36,7 +36,8 @@ namespace {
 std::vector<std::vector<int>> Inputs() {
   std::vector<std::vector<int>> all;
   for (std::uint32_t seed = 1; seed <= 60; ++seed)
-    all.push_back(MakeInput(seed % 3 ? InputKind::Random : InputKind::FewUnique, 4 + static_cast<int>(seed % 12) * 4, seed));
+    all.push_back(
+        MakeInput(seed % 3 ? InputKind::Random : InputKind::FewUnique, 4 + static_cast<int>(seed % 12) * 4, seed));
   return all;
 }
 
@@ -59,7 +60,8 @@ std::vector<std::uint64_t> TheirsMerkle(const MerkleScript& script) {
     theirs.push_back(static_cast<std::uint64_t>(length));
     const std::string& real = blocks[static_cast<std::size_t>(script.proven)];
     theirs.push_back(static_cast<std::uint64_t>(mk_verify(real.c_str(), script.proven, proof, length, mk_root(&t))));
-    theirs.push_back(static_cast<std::uint64_t>(mk_verify(script.forged.c_str(), script.proven, proof, length, mk_root(&t))));
+    theirs.push_back(
+        static_cast<std::uint64_t>(mk_verify(script.forged.c_str(), script.proven, proof, length, mk_root(&t))));
 
     blocks[static_cast<std::size_t>(script.tampered)] = script.changed;
     pointers.clear();
@@ -166,9 +168,11 @@ void ExpectSaysWhetherAdded(const BloomScript& script, const Trace& trace, const
     if (!found[q]) continue;
     const std::string& item = script.queries[q];
     const bool added = std::find(script.added.begin(), script.added.end(), item) != script.added.end();
-    const std::string said = added ? item + ": all 3 bits are 1, probably present." : item + ": all 3 are 1, yet never added.";
-    EXPECT_TRUE(std::any_of(trace.scenes.begin(), trace.scenes.end(), [&](const Scene& s) { return s.caption == said; }))
-        << said;
+    const std::string said =
+        added ? item + ": all 3 bits are 1, probably present." : item + ": all 3 are 1, yet never added.";
+    EXPECT_TRUE(std::any_of(trace.scenes.begin(), trace.scenes.end(), [&](const Scene& s) {
+      return s.caption == said;
+    })) << said;
   }
 }
 

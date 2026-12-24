@@ -52,7 +52,8 @@ Trace FilmDisjointSet(const Unions& unions, std::vector<int>* out) {
       if (op.call != Unions::Call::Union || a == b) continue;
       if (r[static_cast<std::size_t>(a)] < r[static_cast<std::size_t>(b)]) std::swap(a, b);
       up[static_cast<std::size_t>(b)] = a;
-      if (r[static_cast<std::size_t>(a)] == r[static_cast<std::size_t>(b)]) levels = std::max(levels, ++r[static_cast<std::size_t>(a)]);
+      if (r[static_cast<std::size_t>(a)] == r[static_cast<std::size_t>(b)])
+        levels = std::max(levels, ++r[static_cast<std::size_t>(a)]);
     }
   }
 

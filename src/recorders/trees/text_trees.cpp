@@ -49,7 +49,9 @@ Trace FilmPatricia(const WordScript& script, std::string* printed) {
     nodes.back().child.fill(-1);
     return static_cast<int>(nodes.size()) - 1;
   };
-  const auto slot = [&](int node, char c) -> int& { return nodes[static_cast<std::size_t>(node)].child[static_cast<std::size_t>(c - 'a')]; };
+  const auto slot = [&](int node, char c) -> int& {
+    return nodes[static_cast<std::size_t>(node)].child[static_cast<std::size_t>(c - 'a')];
+  };
   const auto at = [&](int k) -> Node& { return nodes[static_cast<std::size_t>(k)]; };
   const auto picture = [&](const std::string& caption) {
     TreePanel panel{"", {}, 0};
@@ -129,7 +131,8 @@ Trace FilmPatricia(const WordScript& script, std::string* printed) {
       if (ch < 0 || word.compare(pos, at(ch).label.size(), at(ch).label) != 0) {
         found = false;
         if (ch >= 0) tones[ch] = Tone::Look;
-        picture(call + (ch < 0 ? ": no edge for '" + std::string(1, word[pos]) + "'; not there." : ": leaves this edge; not there."));
+        picture(call + (ch < 0 ? ": no edge for '" + std::string(1, word[pos]) + "'; not there."
+                               : ": leaves this edge; not there."));
         break;
       }
       pos += at(ch).label.size();
@@ -186,7 +189,9 @@ Trace FilmRope(const RopeScript& script, std::string* printed) {
     nodes.push_back({-1, -1, true, s, static_cast<int>(s.size())});
     return static_cast<int>(nodes.size()) - 1;
   };
-  const std::function<int(int)> length = [&](int r) { return r < 0 ? 0 : at(r).leaf ? at(r).weight : at(r).weight + length(at(r).right); };
+  const std::function<int(int)> length = [&](int r) {
+    return r < 0 ? 0 : at(r).leaf ? at(r).weight : at(r).weight + length(at(r).right);
+  };
   const auto concat = [&](int a, int b) {
     if (a < 0) return b;
     if (b < 0) return a;
@@ -215,7 +220,8 @@ Trace FilmRope(const RopeScript& script, std::string* printed) {
       for (int k = 0; k < static_cast<int>(nodes.size()); ++k) {
         const Node& n = at(k);
         const std::vector<int> children = n.leaf ? std::vector<int>{} : std::vector<int>{n.left, n.right};
-        panel.nodes.push_back({n.leaf ? shown(n.text) : S(n.weight), tones.count(k) ? tones[k] : Tone::Plain, children});
+        panel.nodes.push_back(
+            {n.leaf ? shown(n.text) : S(n.weight), tones.count(k) ? tones[k] : Tone::Plain, children});
       }
       panels.push_back(panel);
       whole += text(root);
@@ -223,8 +229,9 @@ Trace FilmRope(const RopeScript& script, std::string* printed) {
     GridPanel row;  // the whole text, under a single rope; pieces sit side by side without it
     row.cells.emplace_back();
     for (int i = 0; i < static_cast<int>(whole.size()); ++i)
-      row.cells.back().push_back({std::string(1, whole[static_cast<std::size_t>(i)] == ' ' ? '_' : whole[static_cast<std::size_t>(i)]),
-                                  i == lit ? Tone::Mark : Tone::Plain});
+      row.cells.back().push_back(
+          {std::string(1, whole[static_cast<std::size_t>(i)] == ' ' ? '_' : whole[static_cast<std::size_t>(i)]),
+           i == lit ? Tone::Mark : Tone::Plain});
     if (ropes.size() == 1) panels.push_back(row);
     film.Shot(panels, caption);
     tones.clear();
@@ -258,7 +265,8 @@ Trace FilmRope(const RopeScript& script, std::string* printed) {
   const char found = at(node).text[static_cast<std::size_t>(i)];
   tones[node] = Tone::Done;
   lit = script.at;
-  picture({{r, ""}}, "Leaf " + Quoted(shown(at(node).text)) + ": index " + S(i) + " is '" + (found == ' ' ? '_' : found) + "'.");
+  picture({{r, ""}},
+          "Leaf " + Quoted(shown(at(node).text)) + ": index " + S(i) + " is '" + (found == ' ' ? '_' : found) + "'.");
   out += std::string(1, found) + "\n";
   // split(): cut a rope at index i into what comes before and what comes after
   const std::function<std::pair<int, int>(int, int)> split = [&](int rope, int cut) -> std::pair<int, int> {
@@ -305,7 +313,8 @@ Trace FilmRope(const RopeScript& script, std::string* printed) {
   }
   const std::function<std::string(int)> shape = [&](int k) -> std::string {
     if (k < 0) return "";
-    return at(k).leaf ? Quoted(at(k).text) : "(" + S(at(k).weight) + " " + shape(at(k).left) + " " + shape(at(k).right) + ")";
+    return at(k).leaf ? Quoted(at(k).text)
+                      : "(" + S(at(k).weight) + " " + shape(at(k).left) + " " + shape(at(k).right) + ")";
   };
   out += shape(r) + "\n";
   picture({{r, ""}}, "Done: " + Quoted(text(r)) + ", never copied whole.");

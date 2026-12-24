@@ -295,7 +295,8 @@ TEST(Catalog, FindsByNameOrCategory) {
     for (int i : Matches(Catalog(), query)) out.push_back(Catalog()[i].name);
     return out;
   };
-  EXPECT_EQ(names("merge so"), (std::vector<std::string>{"Bottom Up Merge Sort", "Merge Sort", "Multithreaded Merge Sort"}));
+  EXPECT_EQ(names("merge so"),
+            (std::vector<std::string>{"Bottom Up Merge Sort", "Merge Sort", "Multithreaded Merge Sort"}));
   EXPECT_EQ(names("SORTING").size(), 14u);  // a category brings all of its entries
   EXPECT_EQ(names("").size(), Catalog().size());
   EXPECT_TRUE(names("zzz").empty());

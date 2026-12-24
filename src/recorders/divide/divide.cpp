@@ -28,7 +28,8 @@ Points Spread(const std::vector<int>& input, int n, int height) {
   for (int k = 0; k < 14; ++k) At(slots, k) = k;
   std::shuffle(slots.begin(), slots.end(), rng);
   Points points;
-  for (int k = 0; k < n; ++k) points.emplace_back(3 * At(slots, k), static_cast<int>(rng() % static_cast<unsigned>(height + 1)));
+  for (int k = 0; k < n; ++k)
+    points.emplace_back(3 * At(slots, k), static_cast<int>(rng() % static_cast<unsigned>(height + 1)));
   return points;
 }
 
@@ -134,7 +135,8 @@ Trace FilmClosestPair(const Points& given, float* distance_out) {
     for (int k : strip) names_in += At(names, k);
     picture("d = " + TwoDecimals(d) + "; near the split: " + (strip.empty() ? "none" : names_in) + ".");
     // stripClosest: by y, each point against those above it until the gap in y reaches the best
-    std::stable_sort(strip.begin(), strip.end(), [&](int a, int b) { return At(points, a).second < At(points, b).second; });
+    std::stable_sort(strip.begin(), strip.end(),
+                     [&](int a, int b) { return At(points, a).second < At(points, b).second; });
     float min = d;
     std::pair<int, int> pair{-1, -1};
     for (std::size_t i = 0; i < strip.size(); ++i)
@@ -151,8 +153,8 @@ Trace FilmClosestPair(const Points& given, float* distance_out) {
     if (pair.first >= 0) {
       note(pair.first, pair.second, min);
       trying = pair;
-      picture("Across the split, " + At(names, pair.first) + At(names, pair.second) + " is closer: " + TwoDecimals(min) +
-              ".");
+      picture("Across the split, " + At(names, pair.first) + At(names, pair.second) +
+              " is closer: " + TwoDecimals(min) + ".");
     } else if (!strip.empty()) {
       picture("Nothing across the split beats " + TwoDecimals(d) + ".");
     }
@@ -344,7 +346,8 @@ Trace FilmQuickHull(const Points& points, Points* hull_out) {
 std::pair<Square, Square> MakeSquares(const std::vector<int>& input) {
   Square a{}, b{};
   for (int k = 0; k < 16; ++k) {
-    a[static_cast<std::size_t>(k / 4)][static_cast<std::size_t>(k % 4)] = At(input, k % static_cast<int>(input.size())) % 10;
+    a[static_cast<std::size_t>(k / 4)][static_cast<std::size_t>(k % 4)] =
+        At(input, k % static_cast<int>(input.size())) % 10;
     b[static_cast<std::size_t>(k / 4)][static_cast<std::size_t>(k % 4)] =
         At(input, (k + 16) % static_cast<int>(input.size())) / 10 % 10;
   }
@@ -358,7 +361,8 @@ Trace FilmStrassen(const Square& a, const Square& b, Square* product_out) {
     Block out{};
     for (int i = 0; i < 2; ++i)
       for (int j = 0; j < 2; ++j)
-        out[static_cast<std::size_t>(i)][static_cast<std::size_t>(j)] = m[static_cast<std::size_t>(2 * r + i)][static_cast<std::size_t>(2 * c + j)];
+        out[static_cast<std::size_t>(i)][static_cast<std::size_t>(j)] =
+            m[static_cast<std::size_t>(2 * r + i)][static_cast<std::size_t>(2 * c + j)];
     return out;
   };
   const auto add = [](const Block& x, const Block& y, int sign) {
@@ -366,13 +370,16 @@ Trace FilmStrassen(const Square& a, const Square& b, Square* product_out) {
     for (int i = 0; i < 2; ++i)
       for (int j = 0; j < 2; ++j)
         out[static_cast<std::size_t>(i)][static_cast<std::size_t>(j)] =
-            x[static_cast<std::size_t>(i)][static_cast<std::size_t>(j)] + sign * y[static_cast<std::size_t>(i)][static_cast<std::size_t>(j)];
+            x[static_cast<std::size_t>(i)][static_cast<std::size_t>(j)] +
+            sign * y[static_cast<std::size_t>(i)][static_cast<std::size_t>(j)];
     return out;
   };
   int multiplies = 0;
   // a 2 by 2 product the way strassen() does it one level down, where the blocks are single numbers
   const auto times = [&](const Block& x, const Block& y) {
-    const auto v = [](const Block& m, int i, int j) { return m[static_cast<std::size_t>(i)][static_cast<std::size_t>(j)]; };
+    const auto v = [](const Block& m, int i, int j) {
+      return m[static_cast<std::size_t>(i)][static_cast<std::size_t>(j)];
+    };
     const int m1 = (v(x, 0, 0) + v(x, 1, 1)) * (v(y, 0, 0) + v(y, 1, 1));
     const int m2 = (v(x, 1, 0) + v(x, 1, 1)) * v(y, 0, 0);
     const int m3 = v(x, 0, 0) * (v(y, 0, 1) - v(y, 1, 1));
@@ -416,7 +423,10 @@ Trace FilmStrassen(const Square& a, const Square& b, Square* product_out) {
         const bool on = std::find(lit.begin(), lit.end(), std::pair{r / 2, col / 2}) != lit.end();
         const bool there = !known || (*known)[static_cast<std::size_t>(q)];
         grid.cells.back().push_back({there ? S(s[static_cast<std::size_t>(r)][static_cast<std::size_t>(col)]) : "·",
-                                     q == fresh ? Tone::Change : on ? Tone::Look : there && known ? Tone::Done : Tone::Plain});
+                                     q == fresh       ? Tone::Change
+                                     : on             ? Tone::Look
+                                     : there && known ? Tone::Done
+                                                      : Tone::Plain});
       }
     }
     return grid;
@@ -464,7 +474,9 @@ Trace FilmStrassen(const Square& a, const Square& b, Square* product_out) {
                {3, {0, 1, 2, 5}, "C22 = M1 - M2 + M3 + M6."}};
   for (int i = 0; i < 2; ++i)
     for (int j = 0; j < 2; ++j) {
-      const auto v = [&](int k) { return m[static_cast<std::size_t>(k)].value[static_cast<std::size_t>(i)][static_cast<std::size_t>(j)]; };
+      const auto v = [&](int k) {
+        return m[static_cast<std::size_t>(k)].value[static_cast<std::size_t>(i)][static_cast<std::size_t>(j)];
+      };
       c[static_cast<std::size_t>(i)][static_cast<std::size_t>(j)] = v(0) + v(3) - v(4) + v(6);
       c[static_cast<std::size_t>(i)][static_cast<std::size_t>(j + 2)] = v(2) + v(4);
       c[static_cast<std::size_t>(i + 2)][static_cast<std::size_t>(j)] = v(1) + v(3);

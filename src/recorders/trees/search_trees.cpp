@@ -276,7 +276,8 @@ Trace FilmAvl(const TreeScript& script, std::vector<int>* out) {
       remove(node, key < t.V(node), key);
     } else if (t.L(node) < 0 || t.R(node) < 0) {
       tones[node] = Tone::Change;
-      picture(call + (t.L(node) < 0 && t.R(node) < 0 ? ": a leaf, so it just goes." : ": its one child takes its place."));
+      picture(call +
+              (t.L(node) < 0 && t.R(node) < 0 ? ": a leaf, so it just goes." : ": its one child takes its place."));
       t.Slot(parent, is_left) = t.L(node) >= 0 ? t.L(node) : t.R(node);
       return;  // as in the C, no rebalance at this level
     } else {
@@ -295,7 +296,8 @@ Trace FilmAvl(const TreeScript& script, std::vector<int>* out) {
   for (int key : script.removed) {
     missing = false;
     remove(-1, false, key);
-    picture("deleteNode(" + S(key) + (missing ? "): not in the tree; no change." : "): done, and every ancestor checked."));
+    picture("deleteNode(" + S(key) +
+            (missing ? "): not in the tree; no change." : "): done, and every ancestor checked."));
   }
   std::vector<int> result;
   t.Preorder(t.root, result);
@@ -585,7 +587,9 @@ Trace FilmPlainTree(const PlainTree& plain, std::vector<int>* out) {
       array.title = "preorder, -1 is no child";
       for (int k = 0; k < static_cast<int>(plain.preorder.size()); ++k) {
         if (k % 8 == 0) array.cells.emplace_back();  // eight to a line
-        array.cells.back().push_back({S(At(plain.preorder, k)), k < idx ? Tone::Dim : k == idx ? Tone::Mark : Tone::Plain});
+        array.cells.back().push_back({S(At(plain.preorder, k)), k < idx    ? Tone::Dim
+                                                                : k == idx ? Tone::Mark
+                                                                           : Tone::Plain});
       }
       panels.push_back(array);
     } else if (levels) {

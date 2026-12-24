@@ -87,7 +87,8 @@ Trace FilmMerkle(const MerkleScript& script, std::vector<std::uint64_t>* out) {
       for (int l = levels_shown - 1; l >= 0; --l) {
         rows.rows.push_back("level " + S(l));
         rows.cells.emplace_back();
-        for (int i = 0; i < (l == levels_shown - 1 ? top_shown : size(l)); ++i) rows.cells.back().push_back({label(l, i), tone(l, i)});
+        for (int i = 0; i < (l == levels_shown - 1 ? top_shown : size(l)); ++i)
+          rows.cells.back().push_back({label(l, i), tone(l, i)});
       }
       film.Shot({rows, names}, caption);
     } else {  // one tree, the root on top; a node left without a partner has one child
@@ -97,7 +98,8 @@ Trace FilmMerkle(const MerkleScript& script, std::vector<std::uint64_t>* out) {
         first.push_back(static_cast<int>(tree.nodes.size()));
         for (int i = 0; i < size(l); ++i) {
           std::vector<int> children;
-          for (int c = 2 * i; l > 0 && c <= 2 * i + 1 && c < size(l - 1); ++c) children.push_back(first[static_cast<std::size_t>(l - 1)] + c);
+          for (int c = 2 * i; l > 0 && c <= 2 * i + 1 && c < size(l - 1); ++c)
+            children.push_back(first[static_cast<std::size_t>(l - 1)] + c);
           tree.nodes.push_back({label(l, i), tone(l, i), children});
         }
       }
@@ -167,7 +169,8 @@ Trace FilmMerkle(const MerkleScript& script, std::vector<std::uint64_t>* out) {
     }
     const bool valid = h == root;
     result.push_back(valid);
-    picture("verify(" + claim + "): ends at " + Short(h) + (valid ? ", the root: valid." : ", not " + Short(root) + ": INVALID."));
+    picture("verify(" + claim + "): ends at " + Short(h) +
+            (valid ? ", the root: valid." : ", not " + Short(root) + ": INVALID."));
   }
   // change one block and build again: every hash above it changes
   const std::string before = blocks[static_cast<std::size_t>(script.tampered)];
@@ -176,9 +179,11 @@ Trace FilmMerkle(const MerkleScript& script, std::vector<std::uint64_t>* out) {
   const auto old = level;
   build(false);
   for (int l = 0, index = script.tampered; l < static_cast<int>(level.size()); ++l, index /= 2)
-    tones[{l, index}] = at(l, index) == old[static_cast<std::size_t>(l)][static_cast<std::size_t>(index)] ? Tone::Look : Tone::Change;
+    tones[{l, index}] =
+        at(l, index) == old[static_cast<std::size_t>(l)][static_cast<std::size_t>(index)] ? Tone::Look : Tone::Change;
   result.push_back(level.back()[0]);
-  picture(before + " becomes " + blocks[static_cast<std::size_t>(script.tampered)] + ": the root is now " + Short(level.back()[0]) + ".");
+  picture(before + " becomes " + blocks[static_cast<std::size_t>(script.tampered)] + ": the root is now " +
+          Short(level.back()[0]) + ".");
   picture(level.back()[0] == root ? "Done: the same block, so the same root."
                                   : "Done: one block changed, and the root shows it.");
   if (out) *out = result;
@@ -228,7 +233,9 @@ Trace FilmBloom(const BloomScript& script, std::vector<int>* out) {
     for (int row = 0; row < 8; ++row) {
       std::string line;
       for (int k = row * 32; k < row * 32 + 32; ++k)
-        line += std::find(marked.begin(), marked.end(), k) != marked.end() ? "◆" : bits[static_cast<std::size_t>(k)] ? "■" : "·";
+        line += std::find(marked.begin(), marked.end(), k) != marked.end() ? "◆"
+                : bits[static_cast<std::size_t>(k)]                        ? "■"
+                                                                           : "·";
       map.rows.push_back(S(row * 32));
       map.cells.push_back({{line, Tone::Plain}});
     }
@@ -239,7 +246,8 @@ Trace FilmBloom(const BloomScript& script, std::vector<int>* out) {
       look.cells.resize(2);
       for (int k : marked) {
         look.cells[0].push_back({S(k), Tone::Plain});
-        look.cells[1].push_back({bits[static_cast<std::size_t>(k)] ? "1" : "0", bits[static_cast<std::size_t>(k)] ? Tone::Done : Tone::Change});
+        look.cells[1].push_back({bits[static_cast<std::size_t>(k)] ? "1" : "0",
+                                 bits[static_cast<std::size_t>(k)] ? Tone::Done : Tone::Change});
       }
       panels.push_back(look);
     }

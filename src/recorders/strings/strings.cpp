@@ -275,7 +275,8 @@ Trace FilmRabinKarp(const Strings& s, std::vector<int>* found_out) {
     window_hash = (kBase * window_hash + s.text[i]) % kPrime;
   }
   const auto hashes = [&](Tone tone) {
-    return GridPanel{"hash mod 101", {"pattern", "window"}, {}, {{{Num(pattern_hash), tone}, {Num(window_hash), tone}}}};
+    return GridPanel{
+        "hash mod 101", {"pattern", "window"}, {}, {{{Num(pattern_hash), tone}, {Num(window_hash), tone}}}};
   };
 
   std::vector<int> found;

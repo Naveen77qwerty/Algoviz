@@ -137,7 +137,8 @@ Trace FilmStore(const Net& net, Store store, std::vector<int>* printed, int ask)
     const auto& list = lists[static_cast<std::size_t>(busy)];
     for (std::size_t k = 0; k < list.size(); ++k) {
       found.push_back(list[k].to);
-      read(busy, static_cast<int>(k), true, who + "'s list, entry " + S(static_cast<int>(k)) + ": " + S(list[k].to) + ".");
+      read(busy, static_cast<int>(k), true,
+           who + "'s list, entry " + S(static_cast<int>(k)) + ": " + S(list[k].to) + ".");
     }
   } else if (store == Store::Matrix) {
     for (int u = 0; u < net.n; ++u) {

@@ -207,7 +207,8 @@ Trace FilmBsp(const BspScript& script, std::string* printed) {
       if (At(pieces, id).alive) drawn.push_back(id);
     std::stable_sort(drawn.begin(), drawn.end(), [&](int a, int b) { return Rank(At(tone, a)) < Rank(At(tone, b)); });
     for (int id : drawn)
-      for (auto [x, y] : Cells(At(pieces, id).seg)) cell(x, y) = {std::string(1, At(pieces, id).seg.name), At(tone, id)};
+      for (auto [x, y] : Cells(At(pieces, id).seg))
+        cell(x, y) = {std::string(1, At(pieces, id).seg.name), At(tone, id)};
     for (auto [x, y] : cut_cells) cell(x, y).tone = Tone::Change;
     if (viewer.first >= 0) cell(viewer.first, viewer.second) = {"V", Tone::Mark};
     return grid;

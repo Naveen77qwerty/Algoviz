@@ -46,7 +46,8 @@ namespace {
 std::vector<std::vector<int>> Inputs() {
   std::vector<std::vector<int>> all;
   for (std::uint32_t seed = 1; seed <= 60; ++seed)
-    all.push_back(MakeInput(seed % 3 ? InputKind::Random : InputKind::FewUnique, 4 + static_cast<int>(seed % 12) * 4, seed));
+    all.push_back(
+        MakeInput(seed % 3 ? InputKind::Random : InputKind::FewUnique, 4 + static_cast<int>(seed % 12) * 4, seed));
   return all;
 }
 
@@ -65,7 +66,8 @@ TEST(Greedy, ActivitySelectionMatchesYourCode) {
     FilmActivitySelection(acts, &chosen);
     std::vector<CActivity> theirs;
     for (const auto& a : acts) theirs.push_back({a.start, a.finish});
-    EXPECT_EQ(chosen, Numbers(Captured([&] { act_activitySelection(theirs.data(), static_cast<int>(theirs.size())); })));
+    EXPECT_EQ(chosen,
+              Numbers(Captured([&] { act_activitySelection(theirs.data(), static_cast<int>(theirs.size())); })));
   }
 }
 

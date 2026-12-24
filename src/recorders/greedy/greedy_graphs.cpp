@@ -107,8 +107,10 @@ Trace FilmDijkstra(const Net& net, std::vector<int>* printed) {
     for (int v = 0; v < n; ++v) {
       row.columns.push_back(S(v));
       row.cells[0].push_back({At(dist, v) == INT_MAX ? "∞" : S(At(dist, v)),
-                              v == changed ? Tone::Change : v == cur ? Tone::Mark : At(done, v) || finished ? Tone::Done
-                                                                                                         : Tone::Plain});
+                              v == changed              ? Tone::Change
+                              : v == cur                ? Tone::Mark
+                              : At(done, v) || finished ? Tone::Done
+                                                        : Tone::Plain});
     }
     film.Shot({Draw(net, nodes, arcs), row}, caption);
   };
@@ -138,7 +140,8 @@ Trace FilmDijkstra(const Net& net, std::vector<int>* printed) {
         changed = v;
         look = Tone::Change;
         ++film.Count("shorter");
-        picture(S(At(dist, u)) + " + " + S(w) + " = " + S(via) + " < " + was + ": dist[" + S(v) + "] = " + S(via) + ".");
+        picture(S(At(dist, u)) + " + " + S(w) + " = " + S(via) + " < " + was + ": dist[" + S(v) + "] = " + S(via) +
+                ".");
       } else {
         changed = -1;
         look = Tone::Look;
@@ -230,12 +233,15 @@ Trace FilmKruskal(const Net& net, std::vector<int>* printed) {
       At(arcs, at) = At(state, at) == State::Taken ? Tone::Change : Tone::Look;
       At(cells, at) = Tone::Mark;
     }
-    film.Shot({Draw(net, std::vector<Tone>(static_cast<std::size_t>(n), Tone::Plain), arcs), EdgeList(net, order, cells)},
+    film.Shot({Draw(net, std::vector<Tone>(static_cast<std::size_t>(n), Tone::Plain), arcs),
+               EdgeList(net, order, cells)},
               caption);
   };
   picture("Each node starts as a tree of its own.");
   std::stable_sort(order.begin(), order.end(),
-                   [&](int a, int b) { return net.arcs[static_cast<std::size_t>(a)].weight < net.arcs[static_cast<std::size_t>(b)].weight; });
+                   [&](int a, int b) {
+                     return net.arcs[static_cast<std::size_t>(a)].weight < net.arcs[static_cast<std::size_t>(b)].weight;
+                   });
   picture("The edges sorted, cheapest first.");
   Forest forest(n);
   int total = 0, count = 0;
@@ -285,7 +291,8 @@ Trace FilmBoruvka(const Net& net, std::vector<int>* printed) {
       At(arcs, at) = Tone::Change;
       At(cells, at) = Tone::Mark;
     }
-    film.Shot({Draw(net, std::vector<Tone>(static_cast<std::size_t>(n), Tone::Plain), arcs), EdgeList(net, order, cells)},
+    film.Shot({Draw(net, std::vector<Tone>(static_cast<std::size_t>(n), Tone::Plain), arcs),
+               EdgeList(net, order, cells)},
               caption);
   };
   Forest forest(n);
@@ -300,8 +307,9 @@ Trace FilmBoruvka(const Net& net, std::vector<int>* printed) {
       const int a = forest.Find(e.from), b = forest.Find(e.to);
       ++film.Count("edges read");
       if (a == b) continue;
-      if (At(cheapest, a) == -1 || net.arcs[static_cast<std::size_t>(At(cheapest, a))].weight > e.weight) At(cheapest, a) = k;
-      if (At(cheapest, b) == -1 || net.arcs[static_cast<std::size_t>(At(cheapest, b))].weight > e.weight) At(cheapest, b) = k;
+      for (const int end : {a, b})
+        if (At(cheapest, end) == -1 || net.arcs[static_cast<std::size_t>(At(cheapest, end))].weight > e.weight)
+          At(cheapest, end) = k;
     }
     marked.clear();
     for (int k : cheapest)

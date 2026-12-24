@@ -92,11 +92,13 @@ Net MakeNet(std::mt19937& rng, int n, const NetShape& shape) {
   for (int k = 0; k < n; ++k) rank[static_cast<std::size_t>(order[static_cast<std::size_t>(k)])] = k;
   for (auto [a, b] : chosen) {
     if (shape.directed) {
-      const bool flip = shape.acyclic ? rank[static_cast<std::size_t>(a)] > rank[static_cast<std::size_t>(b)] : rng() % 2;
+      const bool flip =
+          shape.acyclic ? rank[static_cast<std::size_t>(a)] > rank[static_cast<std::size_t>(b)] : rng() % 2;
       if (flip) std::swap(a, b);
     }
     const int span = shape.heaviest - shape.lightest + 1;
-    net.arcs.push_back({a, b, shape.weighted ? shape.lightest + static_cast<int>(rng() % static_cast<unsigned>(span)) : 1});
+    net.arcs.push_back(
+        {a, b, shape.weighted ? shape.lightest + static_cast<int>(rng() % static_cast<unsigned>(span)) : 1});
   }
   return net;
 }

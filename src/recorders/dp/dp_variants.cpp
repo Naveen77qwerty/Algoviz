@@ -124,7 +124,8 @@ Trace FilmFibonacciVariants(int n, long long* answer) {
     const bool even = ks[c] % 2 == 0;
     f[c] = even ? twice : next;
     g[c] = even ? next : twice + next;
-    doubling(c, "k=" + S(ks[c]) + (even ? " (even)" : " (odd)") + ": F(k) = " + S(f[c]) + ", F(k+1) = " + S(g[c]) + ".");
+    doubling(c,
+             "k=" + S(ks[c]) + (even ? " (even)" : " (odd)") + ": F(k) = " + S(f[c]) + ", F(k+1) = " + S(g[c]) + ".");
   }
   film.Shot({Table("", {"top-down", "O(1) space", "doubling"}, {}, 1, 3,
                    [&](int, int c) { return S(c == 0 ? first : c == 1 ? cur : f[0]); },
@@ -184,7 +185,8 @@ Trace FilmCoinChangeVariants(const Coins& p, long long* answer) {
   const auto bfs = [&](int lit, Tone tone, const std::string& caption) {
     std::vector<std::string> waiting;
     for (std::size_t k = front; k < queue.size(); ++k) waiting.push_back(S(queue[k]));
-    film.Shot({coins, Row("coins taken to get here", "dist", dist, [&](int i) { return i == lit ? tone : Tone::Plain; }),
+    film.Shot({coins,
+               Row("coins taken to get here", "dist", dist, [&](int i) { return i == lit ? tone : Tone::Plain; }),
                Table(waiting.empty() ? "queue empty" : "queue", {}, {}, 1, static_cast<int>(waiting.size()),
                      [&](int, int c) { return waiting[static_cast<std::size_t>(c)]; },
                      [](int, int) { return Tone::Look; })},
@@ -287,7 +289,9 @@ Trace FilmSubsetSumVariants(const Subset& p, long long* answer) {
   const auto truth = [](long long v) { return v == kUnset ? std::string() : v ? std::string("✓") : std::string("·"); };
   const auto shot = [&](int ci, int cs, Tone tone, const std::string& caption) {
     film.Shot({values, Memo("memo: can items i.. make s?", Indices(0, target), Indices(0, n - 1), memo, ci, cs, tone,
-                            +[](long long v) { return v == kUnset ? std::string() : v ? std::string("✓") : std::string("·"); }),
+                            +[](long long v) {
+                              return v == kUnset ? std::string() : v ? std::string("✓") : std::string("·");
+                            }),
                Calls(stack)},
               caption);
   };
@@ -315,7 +319,9 @@ Trace FilmSubsetSumVariants(const Subset& p, long long* answer) {
   const auto row = [&](int lit, int from, const std::string& caption) {
     film.Shot({values, Table("one row: can some values make s?", Indices(0, target), {"dp"}, 1, target + 1,
                              [&](int, int c) { return dp[c] ? std::string("✓") : std::string("·"); },
-                             [&](int, int c) { return c == lit ? Tone::Change : c == from ? Tone::Look : Tone::Plain; })},
+                             [&](int, int c) {
+                               return c == lit ? Tone::Change : c == from ? Tone::Look : Tone::Plain;
+                             })},
               caption);
   };
   row(0, -1, "One row, right to left: dp[0] is ✓.");
@@ -442,7 +448,8 @@ Trace FilmLevenshteinVariants(const Words& p, long long* answer) {
   const EditSteps step{p, m, n};
   const long long first = TopDownWords(film, p, "memo: edits from a[i..] to b[j..]", memo, step);
   const long long second = TwoRows(film, p, "edits", +[](int k) -> long long { return k; },
-                                   [&](int i, int j, const std::vector<long long>& prev, const std::vector<long long>& cur) {
+                                   [&](int i, int j, const std::vector<long long>& prev,
+                                       const std::vector<long long>& cur) {
                                      if (p.a[i - 1] == p.b[j - 1]) return prev[j - 1];
                                      return 1 + std::min({prev[j], cur[j - 1], prev[j - 1]});
                                    });
@@ -460,7 +467,8 @@ Trace FilmLcsVariants(const Words& p, long long* answer) {
   const LcsSteps step{p, m, n};
   const long long first = TopDownWords(film, p, "memo: LCS of a[i..] and b[j..]", memo, step);
   const long long second = TwoRows(film, p, "LCS", +[](int) -> long long { return 0; },
-                                   [&](int i, int j, const std::vector<long long>& prev, const std::vector<long long>& cur) {
+                                   [&](int i, int j, const std::vector<long long>& prev,
+                                       const std::vector<long long>& cur) {
                                      if (p.a[i - 1] == p.b[j - 1]) return prev[j - 1] + 1;
                                      return std::max(prev[j], cur[j - 1]);
                                    });
@@ -528,8 +536,9 @@ Trace FilmLisVariants(const std::vector<int>& arr, long long* answer) {
       ++film.Count("compares");
       const int mid = lo + (hi - lo) / 2;
       const bool below = tails[mid] < arr[i];
-      pile(i, lo, hi, mid, Tone::Mark, S(arr[i]) + ": tails[" + S(mid) + "] = " + S(tails[mid]) +
-                                           (below ? " < " : " ≥ ") + S(arr[i]) + (below ? ", go right." : ", go left."));
+      pile(i, lo, hi, mid, Tone::Mark,
+           S(arr[i]) + ": tails[" + S(mid) + "] = " + S(tails[mid]) + (below ? " < " : " ≥ ") + S(arr[i]) +
+               (below ? ", go right." : ", go left."));
       if (below) lo = mid + 1;
       else hi = mid;
     }

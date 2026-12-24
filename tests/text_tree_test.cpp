@@ -44,7 +44,8 @@ namespace {
 std::vector<std::vector<int>> Inputs() {
   std::vector<std::vector<int>> all;
   for (std::uint32_t seed = 1; seed <= 60; ++seed)
-    all.push_back(MakeInput(seed % 3 ? InputKind::Random : InputKind::FewUnique, 4 + static_cast<int>(seed % 12) * 4, seed));
+    all.push_back(
+        MakeInput(seed % 3 ? InputKind::Random : InputKind::FewUnique, 4 + static_cast<int>(seed % 12) * 4, seed));
   return all;
 }
 
@@ -56,7 +57,8 @@ TEST(TextTrees, PatriciaMatchesYourCode) {
     CTrieNode* root = pat_createNode("", 0, 0);
     for (const auto& word : script.words) pat_insert(root, word.c_str());
     std::string theirs = Captured([&] { pat_display(root, 0); });
-    for (const auto& word : script.queries) theirs += word + " " + std::to_string(pat_search(root, word.c_str())) + "\n";
+    for (const auto& word : script.queries)
+      theirs += word + " " + std::to_string(pat_search(root, word.c_str())) + "\n";
     pat_freeTree(root);
     EXPECT_EQ(ours, theirs);
   }
@@ -113,7 +115,8 @@ TEST(TextTrees, PatriciaMatchesYourCodeOnAnyWords) {
     CTrieNode* root = pat_createNode("", 0, 0);
     for (const auto& word : script.words) pat_insert(root, word.c_str());
     std::string theirs = Captured([&] { pat_display(root, 0); });
-    for (const auto& word : script.queries) theirs += word + " " + std::to_string(pat_search(root, word.c_str())) + "\n";
+    for (const auto& word : script.queries)
+      theirs += word + " " + std::to_string(pat_search(root, word.c_str())) + "\n";
     pat_freeTree(root);
     EXPECT_EQ(ours, theirs) << "round " << round;
   }

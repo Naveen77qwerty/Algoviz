@@ -78,8 +78,10 @@ TEST(Form, SaysWhichLineIsWrongAndWhy) {
     return f.Refused().refused;
   };
   EXPECT_EQ(refused("values: 5 x 7"), (std::vector<Lesson>{{1, "`x` is not a number."}}));
-  EXPECT_EQ(refused("values: 5 2.5"), (std::vector<Lesson>{{1, "`2.5` is not a whole number. Only whole numbers are used here."}}));
-  EXPECT_EQ(refused("values: 5\n -3"), (std::vector<Lesson>{{2, "-3 is not between 0 and 99: bars are drawn 0 to 99 tall."}}));
+  EXPECT_EQ(refused("values: 5 2.5"),
+            (std::vector<Lesson>{{1, "`2.5` is not a whole number. Only whole numbers are used here."}}));
+  EXPECT_EQ(refused("values: 5\n -3"),
+            (std::vector<Lesson>{{2, "-3 is not between 0 and 99: bars are drawn 0 to 99 tall."}}));
   EXPECT_EQ(refused("values: 99999999999"),
             (std::vector<Lesson>{{1, "99999999999 is not between 0 and 99: bars are drawn 0 to 99 tall."}}));
   EXPECT_EQ(refused("values: 1 2 3 4 5"), (std::vector<Lesson>{{1, "5 values given, at most 4 allowed: 4 fit."}}));
@@ -90,7 +92,8 @@ TEST(Form, SaysWhichLineIsWrongAndWhy) {
                                                    {0, "Add a line `values: ...` with the numbers to sort."}}));
   EXPECT_EQ(refused("values: 1\nvalue: 2").front(),
             (Lesson{2, "`value` is not something this program reads. It reads: values, find."}));
-  EXPECT_EQ(refused("values: 1\nvalues: 2").front(), (Lesson{2, "`values` was already given on line 1. Keep one of them."}));
+  EXPECT_EQ(refused("values: 1\nvalues: 2").front(),
+            (Lesson{2, "`values` was already given on line 1. Keep one of them."}));
 }
 
 TEST(Form, AWrongKeyDoesNotAlsoComplainAboutTheLinesUnderIt) {
@@ -180,7 +183,8 @@ std::vector<std::vector<int>> Inputs() {
   std::vector<std::vector<int>> all;
   for (auto kind : {InputKind::Random, InputKind::Reversed, InputKind::NearlySorted, InputKind::FewUnique})
     for (int size : {4, 12, 24, 48})
-      for (std::uint32_t seed : {1u, 2u, 3u}) all.push_back(MakeInput(kind, size, seed * 7 + static_cast<std::uint32_t>(size)));
+      for (std::uint32_t seed : {1u, 2u, 3u})
+        all.push_back(MakeInput(kind, size, seed * 7 + static_cast<std::uint32_t>(size)));
   return all;
 }
 
@@ -396,8 +400,8 @@ TEST(CustomScreen, EveryExampleDraws) {
       player.Load(*outcome.trace);
       while (player.Position() < player.Total() / 2 && player.Forward()) {
       }
-      const std::string out =
-          Draw({Catalog(), i, i, Page::Animation, player, InputKind::Random, source, 0, false, false, "", nullptr, true});
+      const std::string out = Draw(
+          {Catalog(), i, i, Page::Animation, player, InputKind::Random, source, 0, false, false, "", nullptr, true});
       EXPECT_TRUE(Has(out, "· yours")) << Catalog()[i].name << ": " << example.name << "\n" << out;
     }
   }
@@ -414,8 +418,8 @@ TEST(CustomScreen, ALoopOnSeveralRowsNamesTheNodeItGoesBackTo) {
   Player player;
   player.Load(*outcome.trace);
   const std::vector<std::string> source;
-  const std::string out =
-      Draw({Catalog(), open, open, Page::Animation, player, InputKind::Random, source, 0, false, false, "", nullptr, true});
+  const std::string out = Draw(
+      {Catalog(), open, open, Page::Animation, player, InputKind::Random, source, 0, false, false, "", nullptr, true});
   EXPECT_TRUE(Has(out, "─▶↺25")) << out;
 }
 

@@ -114,7 +114,8 @@ Trace FilmBellmanFord(const Net& net, std::vector<int>* dist_out) {
 Trace FilmFloydWarshall(const Net& net, std::vector<int>* dist_out) {
   Film film;
   const int n = net.n;
-  std::vector<std::vector<long long>> dist(static_cast<std::size_t>(n), std::vector<long long>(static_cast<std::size_t>(n), kInfinity));
+  std::vector<std::vector<long long>> dist(static_cast<std::size_t>(n),
+                                           std::vector<long long>(static_cast<std::size_t>(n), kInfinity));
   for (int i = 0; i < n; ++i) dist[i][i] = 0;
   for (const auto& arc : net.arcs) dist[arc.from][arc.to] = arc.weight;
   const auto shot = [&](int k, int i, int j, Tone tone, const std::string& caption) {

@@ -436,7 +436,8 @@ Canvas DrawList(const ListPanel& list, int width, int height) {
     if (k + 1 < count && (k + 1) % per_row != 0) canvas.Put(link, y + mid, list.link, theme::Dim());
     else if (k + 1 < count) canvas.Put(link, y + mid, "─↵", theme::Dim());
     else if (drawn_loop) canvas.Put(link, y + mid, "─╮", theme::Dim());
-    else if (loop) canvas.Put(link, y + mid, "─▶↺" + list.nodes[static_cast<std::size_t>(list.back)].label, theme::Dim());
+    else if (loop)
+      canvas.Put(link, y + mid, "─▶↺" + list.nodes[static_cast<std::size_t>(list.back)].label, theme::Dim());
     else canvas.Put(link, y + mid, "─▶∅", theme::Dim());
   }
   if (drawn_loop) {  // from the last node down, along the bottom and up into the one it points back to

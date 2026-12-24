@@ -144,7 +144,9 @@ Trace FilmList(ListKind kind, const std::vector<ListOp>& script, std::string* pr
         if (!has_tail && size() > 0) walk(call, "temp", size() - 1);  // no tail: find the end
         list.push_back(op.a);
         tones[size() - 1] = Tone::Change;
-        picture(call + (size() == 1 ? ": the only node." : has_tail ? ": straight after the tail." : ": linked after temp."));
+        picture(call + (size() == 1 ? ": the only node."
+                        : has_tail  ? ": straight after the tail."
+                                    : ": linked after temp."));
         break;
       }
       case ListOp::InsertAt: {
@@ -263,7 +265,8 @@ Trace FilmList(ListKind kind, const std::vector<ListOp>& script, std::string* pr
           while (!list.empty()) {
             reversed.insert(reversed.begin(), list.front());
             list.erase(list.begin());
-            picture(S(reversed.front()) + " now points back at " + (reversed.size() > 1 ? S(reversed[1]) : "NULL") + ".");
+            picture(S(reversed.front()) + " now points back at " + (reversed.size() > 1 ? S(reversed[1]) : "NULL") +
+                    ".");
           }
           list.swap(reversed);
           reversing = false;
@@ -424,7 +427,9 @@ Trace FilmSkipList(const SkipScript& script, std::string* printed_out) {
   std::string printed;
   std::vector<std::pair<int, int>> path;  // (level, key) the last walk passed; key -1 is the head
   int fresh = -1, hit = -1;
-  const auto passed = [&](int i, int key) { return std::find(path.begin(), path.end(), std::pair{i, key}) != path.end(); };
+  const auto passed = [&](int i, int key) {
+    return std::find(path.begin(), path.end(), std::pair{i, key}) != path.end();
+  };
   const auto picture = [&](const std::string& caption) {
     GridPanel grid;
     grid.columns.push_back("");

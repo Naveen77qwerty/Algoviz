@@ -27,7 +27,8 @@ RangeScript MakeRangeScript(const std::vector<int>& input) {
   auto rng = Seeded(input);
   RangeScript script;
   const int n = Sized(input, 6, 9);
-  for (int k = 0; k < n; ++k) script.values.push_back((At(input, k % static_cast<int>(input.size())) % 13 + 13) % 13 - 3);
+  for (int k = 0; k < n; ++k)
+    script.values.push_back((At(input, k % static_cast<int>(input.size())) % 13 + 13) % 13 - 3);
   script.first = static_cast<int>(rng() % static_cast<unsigned>(n));
   script.low = static_cast<int>(rng() % static_cast<unsigned>(n - 1));
   script.high = script.low + 1 + static_cast<int>(rng() % static_cast<unsigned>(n - 1 - script.low));
@@ -72,7 +73,8 @@ Trace FilmFenwick(const RangeScript& script, std::vector<int>* out) {
       if (!step_by_step) continue;
       cover(slot);
       const int next = slot + (slot & -slot);
-      picture("Slot " + S(slot) + " (" + Binary(slot) + ") += " + S(delta) + (next <= n ? "; next " + S(next) + "." : "; past the end."));
+      picture("Slot " + S(slot) + " (" + Binary(slot) + ") += " + S(delta) +
+              (next <= n ? "; next " + S(next) + "." : "; past the end."));
     }
     if (!step_by_step) {
       value_tones[i] = Tone::Mark;
@@ -88,7 +90,8 @@ Trace FilmFenwick(const RangeScript& script, std::vector<int>* out) {
       for (int k = slot + 1; k <= i + 1; ++k) slot_tones.emplace(k, Tone::Dim);
       slot_tones[slot] = Tone::Mark;
       cover(slot);
-      picture("Slot " + S(slot) + " (" + Binary(slot) + ") adds arr" + Span(slot - (slot & -slot), slot - 1) + ": sum " + S(sum) + ".");
+      picture("Slot " + S(slot) + " (" + Binary(slot) + ") adds arr" + Span(slot - (slot & -slot), slot - 1) +
+              ": sum " + S(sum) + ".");
     }
     return sum;
   };
@@ -107,7 +110,8 @@ Trace FilmFenwick(const RangeScript& script, std::vector<int>* out) {
   range("Sum of ");
   At(arr, script.at) += script.amount;
   value_tones[script.at] = Tone::Change;
-  picture("update(" + S(script.at) + ", " + S(script.amount) + "): arr[" + S(script.at) + "] goes up by " + S(script.amount) + ".");
+  picture("update(" + S(script.at) + ", " + S(script.amount) + "): arr[" + S(script.at) + "] goes up by " +
+          S(script.amount) + ".");
   update(script.at, script.amount, true);
   range("Now the sum of ");
   result.insert(result.end(), tree.begin() + 1, tree.end());
@@ -204,7 +208,8 @@ Trace FilmSegmentTree(const RangeScript& script, std::vector<int>* out) {
     At(tree, node) = At(tree, 2 * node + 1) + At(tree, 2 * node + 2);
     ++film.Count("writes");
     tones[node] = Tone::Change;
-    picture(Span(lo, hi) + " = " + S(At(tree, 2 * node + 1)) + " + " + S(At(tree, 2 * node + 2)) + " = " + S(At(tree, node)) + ".");
+    picture(Span(lo, hi) + " = " + S(At(tree, 2 * node + 1)) + " + " + S(At(tree, 2 * node + 2)) + " = " +
+            S(At(tree, node)) + ".");
   };
   At(arr, script.at) = script.amount;
   update(0, 0, n - 1);

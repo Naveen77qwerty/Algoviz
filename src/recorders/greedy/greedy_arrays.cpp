@@ -351,14 +351,16 @@ Trace FilmGaleShapley(const Preferences& prefer, std::vector<int>* partner_out) 
     for (int k = 0; k < 2 * N; ++k) {
       const bool man = k < N;
       const int who = man ? k : k - N;
-      Tone tone = man ? (At(engaged, who) ? Tone::Done : Tone::Plain) : (At(partner, who) >= 0 ? Tone::Done : Tone::Plain);
+      Tone tone =
+          man ? (At(engaged, who) ? Tone::Done : Tone::Plain) : (At(partner, who) >= 0 ? Tone::Done : Tone::Plain);
       if (man && who == dumped) tone = Tone::Look;
       if ((man && who == asker) || (!man && who == asked)) tone = Tone::Mark;
       pairs.nodes.push_back({(man ? "m" : "w") + S(who), man ? 0 : 100, who * 100 / (N - 1), tone});
     }
     for (int w = 0; w < N; ++w)
       if (At(partner, w) >= 0)
-        pairs.edges.push_back({At(partner, w), N + w, "", At(partner, w) == asker && w == asked ? Tone::Change : Tone::Done});
+        pairs.edges.push_back(
+            {At(partner, w), N + w, "", At(partner, w) == asker && w == asked ? Tone::Change : Tone::Done});
     if (asker >= 0 && At(partner, asked) != asker) pairs.edges.push_back({asker, N + asked, "", Tone::Look});
     GridPanel lists;
     lists.columns = {"1st", "2nd", "3rd", "4th"};
@@ -480,15 +482,21 @@ Trace FilmHuffman(const Frequencies& letters, std::vector<std::string>* codes_ou
     nodes.push_back({std::string(1, letters.chars[k]), letters.counts[k]});
     insert(static_cast<int>(k));
   }
-  moments.push_back({heap, static_cast<int>(nodes.size()), {}, {}, -1, {}, "Each letter and its count, in a min-heap."});
+  moments.push_back(
+      {heap, static_cast<int>(nodes.size()), {}, {}, -1, {}, "Each letter and its count, in a min-heap."});
   while (heap.size() > 1) {
     const int left = extract(), right = extract();
     nodes.push_back({"", At(nodes, left).count + At(nodes, right).count, left, right});
     const int made = static_cast<int>(nodes.size()) - 1;
     insert(made);
-    moments.push_back({heap, made + 1, {left, right}, {}, made, {},
-                       "Join the two smallest, " + name(left) + " and " + name(right) + ", into " + S(nodes.back().count) +
-                           "."});
+    moments.push_back(
+        {heap,
+         made + 1,
+         {left, right},
+         {},
+         made,
+         {},
+         "Join the two smallest, " + name(left) + " and " + name(right) + ", into " + S(nodes.back().count) + "."});
   }
   const int root = extract();
   std::vector<std::pair<char, std::string>> codes;
@@ -537,7 +545,8 @@ Trace FilmHuffman(const Frequencies& letters, std::vector<std::string>* codes_ou
     GraphPanel tree;
     for (int k = 0; k < m.made; ++k) {
       Tone tone = Tone::Plain;
-      for (const auto& [ch, code] : m.codes) tone = At(nodes, k).left < 0 && At(nodes, k).label[0] == ch ? Tone::Done : tone;
+      for (const auto& [ch, code] : m.codes)
+        tone = At(nodes, k).left < 0 && At(nodes, k).label[0] == ch ? Tone::Done : tone;
       for (int p : m.path) tone = p == k ? Tone::Look : tone;
       for (int p : m.look) tone = p == k ? Tone::Look : tone;
       if (k == m.fresh || (!m.path.empty() && m.path.back() == k)) tone = Tone::Mark;
@@ -550,7 +559,8 @@ Trace FilmHuffman(const Frequencies& letters, std::vector<std::string>* codes_ou
       for (int side = 0; side < 2; ++side) {
         const int child = side ? node.right : node.left;
         bool on_path = false;
-        for (std::size_t p = 0; p + 1 < m.path.size(); ++p) on_path = on_path || (m.path[p] == k && m.path[p + 1] == child);
+        for (std::size_t p = 0; p + 1 < m.path.size(); ++p)
+          on_path = on_path || (m.path[p] == k && m.path[p + 1] == child);
         tree.edges.push_back({k, child, side ? "1" : "0", on_path ? Tone::Look : Tone::Plain});
       }
     }
@@ -566,7 +576,8 @@ Trace FilmHuffman(const Frequencies& letters, std::vector<std::string>* codes_ou
       GridPanel table;
       for (std::size_t k = 0; k < m.codes.size(); ++k) {
         table.rows.push_back(std::string(1, m.codes[k].first));
-        table.cells.push_back({{m.codes[k].second, k + 1 == m.codes.size() && !m.path.empty() ? Tone::Mark : Tone::Done}});
+        table.cells.push_back(
+            {{m.codes[k].second, k + 1 == m.codes.size() && !m.path.empty() ? Tone::Mark : Tone::Done}});
       }
       panels.push_back(table);
     }

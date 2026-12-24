@@ -32,7 +32,8 @@ namespace {
 std::vector<std::vector<int>> Inputs() {
   std::vector<std::vector<int>> all;
   for (std::uint32_t seed = 1; seed <= 60; ++seed)
-    all.push_back(MakeInput(seed % 3 ? InputKind::Random : InputKind::FewUnique, 4 + static_cast<int>(seed % 12) * 4, seed));
+    all.push_back(
+        MakeInput(seed % 3 ? InputKind::Random : InputKind::FewUnique, 4 + static_cast<int>(seed % 12) * 4, seed));
   return all;
 }
 
@@ -86,7 +87,8 @@ TEST(BranchAndBound, KnapsackMatchesYourCode) {
     int ours = 0;
     FilmKnapsackBranchAndBound(bag, &ours);
     kbb_n = static_cast<int>(bag.items.size());
-    for (int k = 0; k < kbb_n; ++k) kbb_items[k] = {bag.items[static_cast<std::size_t>(k)].weight, bag.items[static_cast<std::size_t>(k)].value};
+    for (int k = 0; k < kbb_n; ++k)
+      kbb_items[k] = {bag.items[static_cast<std::size_t>(k)].weight, bag.items[static_cast<std::size_t>(k)].value};
     EXPECT_EQ(ours, kbb_knapsack(bag.capacity));
   }
 }

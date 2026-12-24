@@ -129,8 +129,9 @@ std::optional<int> Form::Number(const Token& token, int lo, int hi, const std::s
   const bool digits = i < t.size() && std::all_of(t.begin() + static_cast<long>(i), t.end(),
                                                   [](char c) { return std::isdigit(static_cast<unsigned char>(c)); });
   if (!digits) {
-    const bool decimal = t.find('.') != std::string::npos &&
-                         std::any_of(t.begin(), t.end(), [](char c) { return std::isdigit(static_cast<unsigned char>(c)); });
+    const bool decimal = t.find('.') != std::string::npos && std::any_of(t.begin(), t.end(), [](char c) {
+                           return std::isdigit(static_cast<unsigned char>(c));
+                         });
     Refuse(token.line, decimal ? "`" + Shown(t) + "` is not a whole number. Only whole numbers are used here."
                                : "`" + Shown(t) + "` is not a number.");
     return std::nullopt;

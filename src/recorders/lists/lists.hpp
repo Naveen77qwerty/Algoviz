@@ -12,7 +12,18 @@ namespace algoviz {
 enum class ListKind { Singly, Doubly, CircularSingly, CircularDoubly };
 
 struct ListOp {
-  enum Kind { InsertFirst, InsertLast, InsertAt, DeleteFirst, DeleteLast, DeleteAt, DeleteKey, Search, Reverse, Middle };
+  enum Kind {
+    InsertFirst,
+    InsertLast,
+    InsertAt,
+    DeleteFirst,
+    DeleteLast,
+    DeleteAt,
+    DeleteKey,
+    Search,
+    Reverse,
+    Middle
+  };
   Kind kind = InsertLast;
   int a = 0;  // the value, or the position for InsertAt and DeleteAt
   int b = 0;  // the value for InsertAt

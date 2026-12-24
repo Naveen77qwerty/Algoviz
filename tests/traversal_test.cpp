@@ -88,7 +88,8 @@ namespace {
 std::vector<std::vector<int>> Inputs() {
   std::vector<std::vector<int>> all;
   for (std::uint32_t seed = 1; seed <= 60; ++seed)
-    all.push_back(MakeInput(seed % 3 ? InputKind::Random : InputKind::FewUnique, 4 + static_cast<int>(seed % 12) * 4, seed));
+    all.push_back(
+        MakeInput(seed % 3 ? InputKind::Random : InputKind::FewUnique, 4 + static_cast<int>(seed % 12) * 4, seed));
   return all;
 }
 
@@ -397,7 +398,8 @@ TEST(TreeTraversals, AllWalksMatchYourCodeOnAnyShape) {
   std::mt19937 rng(61);
   for (int round = 0; round < 150; ++round) {
     std::vector<int> level{static_cast<int>(rng() % 10)};
-    for (int k = static_cast<int>(rng() % 30); k > 0; --k) level.push_back(rng() % 3 ? static_cast<int>(rng() % 10) : -1);
+    for (int k = static_cast<int>(rng() % 30); k > 0; --k)
+      level.push_back(rng() % 3 ? static_cast<int>(rng() % 10) : -1);
     BinaryTree tree = FromLevelOrder(level);
     // keep it to 5 levels, as typed input is
     std::vector<int> depth(tree.value.size(), 1);

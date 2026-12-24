@@ -124,11 +124,13 @@ Outcome RunList(const std::string& text) {
     const std::string nodes = std::to_string(size) + (size == 1 ? " node" : " nodes");
     const auto past_end = [&](int last) {  // p can be 0 to last
       Turn(turns, c.line, "`" + name + " " + std::to_string(a) + "` is past the end",
-           "the list had " + nodes + ", so p can " + (last ? "be 0 to " + std::to_string(last) : std::string("only be 0")) +
-               ". " + L.file + " prints \"" + L.out_of_range + "\", and nothing changes.");
+           "the list had " + nodes + ", so p can " +
+               (last ? "be 0 to " + std::to_string(last) : std::string("only be 0")) + ". " + L.file + " prints \"" +
+               L.out_of_range + "\", and nothing changes.");
     };
     const auto when_empty = [&] {
-      Turn(turns, c.line, "`" + name + "` on an empty list", std::string(L.file) + " returns NULL, and nothing changes.");
+      Turn(turns, c.line, "`" + name + "` on an empty list",
+           std::string(L.file) + " returns NULL, and nothing changes.");
     };
     switch (kind) {
       case ListOp::InsertFirst: list.insert(list.begin(), a); break;
@@ -187,12 +189,13 @@ Outcome RunFloyd(const std::string& text) {
   if (!values) return f.Refused();
   const int n = static_cast<int>(values->size());
   const auto back = f.Int("back", -1, n - 1,
-                          "-1 is NULL, and " + (n == 1 ? std::string("0 is the node") : "0 to " + std::to_string(n - 1) +
-                                                                                             " are the nodes"));
+                          "-1 is NULL, and " + (n == 1 ? std::string("0 is the node")
+                                                       : "0 to " + std::to_string(n - 1) + " are the nodes"));
   if (!back) return f.Refused();
   const std::set<int> distinct(values->begin(), values->end());
   if (static_cast<int>(distinct.size()) < n)
-    f.Note(f.Find("values")->line, "Some values repeat. The pointers compare nodes, not values, so that changes nothing.");
+    f.Note(f.Find("values")->line,
+           "Some values repeat. The pointers compare nodes, not values, so that changes nothing.");
   if (*back == n - 1) f.Note(f.Find("back")->line, "The last node points to itself: a loop of one node.");
   return f.Run(FilmFloydCycle({*values, *back}));
 }

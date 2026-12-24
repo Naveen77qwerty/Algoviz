@@ -49,7 +49,8 @@ Outcome RunBloom(const std::string& text) {
   Trace trace = FilmBloom({*added, *queries}, &out);
   for (std::size_t k = 0; k < added->size(); ++k) {
     const auto& item = (*added)[k];
-    if (std::find(added->begin(), added->begin() + static_cast<long>(k), item) != added->begin() + static_cast<long>(k)) {
+    const auto before = added->begin() + static_cast<long>(k);
+    if (std::find(added->begin(), before, item) != before) {
       f.Note(line, "Adding " + Quote(item) + " again sets the same 3 bits, so nothing changes.");
       break;
     }
@@ -78,8 +79,9 @@ void AddHashing(Customs& all) {
       BloomText, RunBloom,
       {{"the C's own example", "add: apple banana cherry\ncheck: apple banana cherry grape mango"},
        {"an item added twice", "add: fig fig date\ncheck: fig"},
-       {"a false positive", "add: w0 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15 w16 w17 w18 w19 w20 w21 w22 "
-                            "w23 w24 w25 w26 w27 w28 w29 w30 w31 w32 w33 w34 w35 w36 w37 w38 w39\ncheck: w5 hen cat ram dog"},
+       {"a false positive",
+        "add: w0 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15 w16 w17 w18 w19 w20 w21 w22 "
+        "w23 w24 w25 w26 w27 w28 w29 w30 w31 w32 w33 w34 w35 w36 w37 w38 w39\ncheck: w5 hen cat ram dog"},
        {"words with spaces", "add: \"new york\" paris\ncheck: \"new york\" york"},
        {"the most: 40 items", "add: a b c d e f g h i j k l m n o p q r s t u v w x y z aa bb cc dd ee ff gg hh ii "
                               "jj kk ll mm nn\ncheck: a zz"},

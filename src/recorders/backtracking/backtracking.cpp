@@ -21,7 +21,8 @@ std::string Joined(const std::vector<int>& values) {
 }
 
 std::vector<std::vector<bool>> Matrix(const Net& net) {
-  std::vector<std::vector<bool>> adj(static_cast<std::size_t>(net.n), std::vector<bool>(static_cast<std::size_t>(net.n)));
+  std::vector<std::vector<bool>> adj(static_cast<std::size_t>(net.n),
+                                     std::vector<bool>(static_cast<std::size_t>(net.n)));
   for (const auto& arc : net.arcs) adj[static_cast<std::size_t>(arc.from)][static_cast<std::size_t>(arc.to)] =
       adj[static_cast<std::size_t>(arc.to)][static_cast<std::size_t>(arc.from)] = true;
   return adj;
@@ -251,7 +252,8 @@ Trace FilmNQueensBitmask(int n, int* solutions_out) {
       grid.rows.push_back(S(r));
       grid.cells.emplace_back();
       for (int c = 0; c < n; ++c)
-        grid.cells.back().push_back(At(queen, r) == c ? Cell{"Q", r == row ? Tone::Mark : Tone::Done} : Cell{"·", Tone::Dim});
+        grid.cells.back().push_back(At(queen, r) == c ? Cell{"Q", r == row ? Tone::Mark : Tone::Done}
+                                                      : Cell{"·", Tone::Dim});
     }
     if (row >= 0) {
       const std::pair<const char*, int> masks[] = {{"cols", cols}, {"↘", d1}, {"↙", d2}, {"free", free}};
@@ -367,14 +369,17 @@ Sudoku MakeSudoku(const std::vector<int>& input) {
     for (int b = 0; b < 3; ++b) {
       std::array<int, 3> inner{0, 1, 2};
       std::shuffle(inner.begin(), inner.end(), rng);
-      for (int i = 0; i < 3; ++i) (*order)[static_cast<std::size_t>(3 * b + i)] = 3 * bands[static_cast<std::size_t>(b)] + inner[static_cast<std::size_t>(i)];
+      for (int i = 0; i < 3; ++i)
+        (*order)[static_cast<std::size_t>(3 * b + i)] =
+            3 * bands[static_cast<std::size_t>(b)] + inner[static_cast<std::size_t>(i)];
     }
   }
   Sudoku full{};
   for (int r = 0; r < 9; ++r)
     for (int c = 0; c < 9; ++c) {
       const int pr = rows[static_cast<std::size_t>(r)], pc = cols[static_cast<std::size_t>(c)];
-      full[static_cast<std::size_t>(r)][static_cast<std::size_t>(c)] = digit[static_cast<std::size_t>((pr * 3 + pr / 3 + pc) % 9)];
+      full[static_cast<std::size_t>(r)][static_cast<std::size_t>(c)] =
+          digit[static_cast<std::size_t>((pr * 3 + pr / 3 + pc) % 9)];
     }
   // empty some cells; while the search would take too long to watch, put one back
   std::vector<int> cells(81);
@@ -383,7 +388,8 @@ Sudoku MakeSudoku(const std::vector<int>& input) {
   int blanks = Sized(input, 20, 45);
   for (;; --blanks) {
     Sudoku puzzle = full;
-    for (int k = 0; k < blanks; ++k) puzzle[static_cast<std::size_t>(At(cells, k) / 9)][static_cast<std::size_t>(At(cells, k) % 9)] = 0;
+    for (int k = 0; k < blanks; ++k)
+      puzzle[static_cast<std::size_t>(At(cells, k) / 9)][static_cast<std::size_t>(At(cells, k) % 9)] = 0;
     int steps = 0;
     bool stop = false;
     auto count = [&](const Sudoku&, int, int, int, const std::vector<int>&) { stop = ++steps > 400; };

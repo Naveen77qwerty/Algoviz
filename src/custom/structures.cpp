@@ -91,8 +91,9 @@ std::optional<Actions> Read(Form& f, const Structure& s) {
     script.push_back({call.kind, 0, call.front});
   }
   for (const auto& [name, e] : empty) {
-    f.Note(e.line, "`" + name + "` on an empty " + s.what + (e.times > 1 ? " (" + std::to_string(e.times) + " times)" : "") +
-                       ": " + s.file + " " + s.when_empty);
+    f.Note(e.line, "`" + name + "` on an empty " + s.what +
+                       (e.times > 1 ? " (" + std::to_string(e.times) + " times)" : "") + ": " + s.file + " " +
+                       s.when_empty);
   }
   return script;
 }
@@ -133,7 +134,8 @@ void NoNotes(Form&, const Actions&) {}
 std::string Text(const Structure& s, const Actions& script) {
   std::vector<std::string> calls;
   for (const Action& a : script) {
-    const auto call = std::ranges::find_if(s.calls, [&](const Call& c) { return c.kind == a.kind && c.front == a.front; });
+    const auto call =
+        std::ranges::find_if(s.calls, [&](const Call& c) { return c.kind == a.kind && c.front == a.front; });
     calls.push_back(call->name + (a.kind == Kind::Add ? " " + std::to_string(a.value) : ""));
   }
   return Script("ops", calls);
@@ -229,7 +231,8 @@ void AddStructures(Customs& all) {
                       Run<kQueue, NoNotes>,
                       {{"the most: 48 nodes", Most("enqueue", kMostNodes, {"dequeue"})},
                        {"first in, first out", "ops: enqueue 1, enqueue 2, enqueue 3, dequeue, dequeue"},
-                       {"each enqueue walks further", "ops: enqueue 10, enqueue 20, enqueue 30, enqueue 40,\n  enqueue 50, enqueue 60"},
+                       {"each enqueue walks further",
+                        "ops: enqueue 10, enqueue 20, enqueue 30, enqueue 40,\n  enqueue 50, enqueue 60"},
                        {"dequeue on an empty queue", "ops: dequeue, enqueue 8"},
                        {"a stack's push (refused)", "ops: push 5"},
                        {"dequeue with a value (refused)", "ops: enqueue 3, dequeue 3"}}};
@@ -238,7 +241,8 @@ void AddStructures(Customs& all) {
                               Run<kCircularQueue, NoNotes>,
                               {{"the most: 48 nodes", Most("enqueue", kMostNodes, {"dequeue"})},
                                {"first in, first out", "ops: enqueue 1, enqueue 2, enqueue 3, dequeue, dequeue"},
-                               {"a tail pointer: no walk", "ops: enqueue 10, enqueue 20, enqueue 30, enqueue 40,\n  enqueue 50, enqueue 60"},
+                               {"a tail pointer: no walk",
+                                "ops: enqueue 10, enqueue 20, enqueue 30, enqueue 40,\n  enqueue 50, enqueue 60"},
                                {"empty it, then fill it again", "ops: enqueue 1, dequeue, dequeue, enqueue 2"},
                                {"a stack's pop (refused)", "ops: enqueue 1, pop"}}};
   all[l + "Deque"] = {"ops: insertFront v, insertRear v (v is 0 to 99), deleteFront or deleteRear",
@@ -246,7 +250,8 @@ void AddStructures(Customs& all) {
                       Run<kDeque, NoNotes>,
                       {{"the most: 48 nodes", Most("insertRear", kMostNodes, {"deleteFront", "deleteRear"})},
                        {"both ends", "ops: insertFront 1, insertRear 2, insertFront 3,\n  deleteRear, deleteFront"},
-                       {"one end only: a stack", "ops: insertFront 1, insertFront 2, insertFront 3,\n  deleteFront, deleteFront"},
+                       {"one end only: a stack",
+                        "ops: insertFront 1, insertFront 2, insertFront 3,\n  deleteFront, deleteFront"},
                        {"in at the rear, out at the front: a queue",
                         "ops: insertRear 1, insertRear 2, insertRear 3,\n  deleteFront, deleteFront"},
                        {"delete from an empty deque", "ops: insertRear 5, deleteRear, deleteFront"},
@@ -255,10 +260,12 @@ void AddStructures(Customs& all) {
   all[l + "ArrayPriorityQueue"] = {pq_help, PriorityText<kArrayPq, ~std::size_t{0}>, Run<kArrayPq, NoNotes>,
                                    Priority("inserted smallest first", "inserted largest first", kMostNodes)};
   all[p + "HeapPriorityQueue"] = {pq_help, PriorityText<kHeapPq, ~std::size_t{0}>, Run<kHeapPq, HeapNotes>,
-                                  Priority("smallest first: each climbs to the root", "largest first: no swaps", kMostNodes)};
+                                  Priority("smallest first: each climbs to the root", "largest first: no swaps",
+                                           kMostNodes)};
   all[p + "BSTPriorityQueue"] = {"ops: insert v (v is 0 to 99, 12 at once), extractMax or peekMax",
                                  PriorityText<kBstPq, 12>, Run<kBstPq, TreeNotes>,
-                                 Priority("smallest first: a chain to the right", "largest first: a chain to the left", 12)};
+                                 Priority("smallest first: a chain to the right",
+                                          "largest first: a chain to the left", 12)};
 }
 
 }  // namespace algoviz

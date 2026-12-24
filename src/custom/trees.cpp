@@ -133,7 +133,8 @@ Outcome RunSearch(const std::string& text) {
   std::vector<int> distinct;  // first time each key is inserted
   for (int key : *inserted)
     if (std::ranges::find(distinct, key) == distinct.end()) distinct.push_back(key);
-  if (distinct.size() >= 4 && (std::ranges::is_sorted(distinct) || std::ranges::is_sorted(distinct, std::greater<>()))) {
+  if (distinct.size() >= 4 &&
+      (std::ranges::is_sorted(distinct) || std::ranges::is_sorted(distinct, std::greater<>()))) {
     const bool up = std::ranges::is_sorted(distinct);
     f.Note(insert_line, std::string(up ? "In increasing order" : "In decreasing order") +
                             (T.kind == Kind::Bst ? ": every key goes " + std::string(up ? "right" : "left") +
@@ -149,12 +150,14 @@ Outcome RunSearch(const std::string& text) {
     f.Note(delete_line, std::string("`") + T.remove + " " + std::to_string(missing[0]) + "`" +
                             (missing.size() > 1 ? " (and " + std::to_string(missing.size() - 1) + " more)" : "") +
                             (again ? ": already deleted" : ": not in the tree") + ", so nothing changes" +
-                            (T.kind == Kind::RedBlack ? "; it prints \"Key " + std::to_string(missing[0]) + " not found\"."
-                                                      : "."));
+                            (T.kind == Kind::RedBlack
+                                 ? "; it prints \"Key " + std::to_string(missing[0]) + " not found\"."
+                                 : "."));
   }
   if (in.empty() && !removed->empty())
     f.Note(delete_line, std::string("Every key is deleted, so the tree ends empty") +
-                            (T.kind == Kind::Bst ? ": findMin and findMax print \"Tree is empty\" and return -1." : "."));
+                            (T.kind == Kind::Bst ? ": findMin and findMax print \"Tree is empty\" and return -1."
+                                                 : "."));
   return f.Run(T.film(TreeScript{*inserted, *searched, *removed}, nullptr));
 }
 
@@ -223,8 +226,8 @@ Outcome RunPlain(const std::string& text) {
   const bool has_a = values.count(a) > 0, has_b = values.count(b) > 0;
   if (nodes > 0 && (!has_a || !has_b))
     f.Note(pair->line, has_a || has_b
-                           ? "findCommonAncestor expects both to be in the tree. Only " + std::to_string(has_a ? a : b) +
-                                 " is, so it returns that node."
+                           ? "findCommonAncestor expects both to be in the tree. Only " +
+                                 std::to_string(has_a ? a : b) + " is, so it returns that node."
                            : std::string("Neither is in the tree, so findCommonAncestor returns NULL."));
   if (nodes > 0 && !values.count(*removed))
     f.Note(LineOf(f, "delete"), nodes == 1 ? "The only node does not hold " + std::to_string(*removed) +
@@ -363,8 +366,9 @@ bool Narrow(Form& f, int line, int name, int columns, int widest, const std::str
 void BackwardsNote(Form& f, int line, int low, int high, bool fenwick, const std::vector<int>& values) {
   if (low <= high) return;
   if (!fenwick) {
-    f.Note(line, "query(" + std::to_string(low) + ", " + std::to_string(high) + ") has l above r, so no slice is inside "
-                 "it and it returns 0, after a walk down the tree to find that out.");
+    f.Note(line, "query(" + std::to_string(low) + ", " + std::to_string(high) +
+                     ") has l above r, so no slice is inside it and it returns 0, after a walk down the tree to "
+                     "find that out.");
     return;
   }
   int between = 0;
@@ -393,7 +397,8 @@ Outcome RunRange(const std::string& text) {
   Form f(text, keys);
   const int most = kFenwick ? kMostFenwick : kMostSegment;
   const auto values = f.Ints("values", -99, 99, kValueWhy, 1, most,
-                             kFenwick ? "16 columns are wider than the screen" : "a tree of 13 is taller than the screen");
+                             kFenwick ? "16 columns are wider than the screen"
+                                      : "a tree of 13 is taller than the screen");
   if (!values) return f.Refused();
   const int n = static_cast<int>(values->size()), last = n - 1;
   const std::string indices = "0 to " + std::to_string(last) + " are the indices of " + std::to_string(n) +
@@ -404,7 +409,8 @@ Outcome RunRange(const std::string& text) {
                                       "its array");
   const auto range = kFenwick ? Two(f, "range", "l and r", 0, last, indices + "; past the end rangeSum reads past "
                                                                      "its array", 0, last, indices)
-                              : Two(f, "range", "l and r", 0, 99, "two digits is plenty", 0, 99, "two digits is plenty");
+                              : Two(f, "range", "l and r", 0, 99, "two digits is plenty", 0, 99,
+                                    "two digits is plenty");
   const auto update = Two(f, "update", kFenwick ? "an index and an amount" : "an index and a value", 0, last,
                           indices + (kFenwick ? "; FenwickTree.c does not check, and update(-1) never ends: "
                                                 "0 & -0 is 0, so i never moves"
@@ -680,7 +686,8 @@ Outcome RunMerkle(const std::string& text) {
     f.Note(line, std::to_string(n) + " blocks: on a level with an odd count, the last hash has no partner, so build() "
                  "hashes it with itself.");
   for (int k = 0; k < n; ++k)
-    if (std::find(blocks->begin(), blocks->begin() + k, (*blocks)[static_cast<std::size_t>(k)]) != blocks->begin() + k) {
+    if (std::find(blocks->begin(), blocks->begin() + k, (*blocks)[static_cast<std::size_t>(k)]) !=
+        blocks->begin() + k) {
       f.Note(line, Quote((*blocks)[static_cast<std::size_t>(k)]) + " is in two blocks, so their leaves have the same "
                    "hash.");
       break;
@@ -810,7 +817,8 @@ void AddTrees(Customs& all) {
   all[t + "BinaryTree"] = {
       "preorder: the tree, -1 for each missing child; ancestor: two values; delete: one value",
       PlainText, RunPlain,
-      {{"complete: every level filled from the left", "preorder: 1 2 4 -1 -1 5 -1 -1 3 -1 -1\nancestor: 4 5\ndelete: 1"},
+      {{"complete: every level filled from the left",
+        "preorder: 1 2 4 -1 -1 5 -1 -1 3 -1 -1\nancestor: 4 5\ndelete: 1"},
        {"not complete: a gap, then a child", "preorder: 1 2 -1 4 -1 -1 3 -1 -1\nancestor: 4 3\ndelete: 4"},
        {"the array runs out", "preorder: 1 2 3\nancestor: 2 3\ndelete: 3"},
        {"numbers left over", "preorder: 1 -1 -1 7 8 9\nancestor: 1 1\ndelete: 1"},
@@ -855,7 +863,8 @@ void AddTrees(Customs& all) {
        {"a range past the end", "values: 1 2 3 4 5\nrange: 2 40\nupdate: 4 0"},
        {"a range given high first", "values: 1 2 3 4 5 6\nrange: 4 1\nupdate: 2 10"},
        {"the most: 12 values", "values: 1 2 3 4 5 6 7 8 9 10 11 12\nrange: 3 9\nupdate: 11 -5"},
-       {"12 values of -99 (refused)", "values: -99 -99 -99 -99 -99 -99 -99 -99 -99 -99 -99 -99\nrange: 0 11\nupdate: 0 1"},
+       {"12 values of -99 (refused)",
+        "values: -99 -99 -99 -99 -99 -99 -99 -99 -99 -99 -99 -99\nrange: 0 11\nupdate: 0 1"},
        {"an index past the end (refused)", "values: 1 2 3\nrange: 0 2\nupdate: 3 5"}}};
   all[t + "PatriciaTree"] = {
       "insert: words of a to z, up to 10 letters; search: words to look for",

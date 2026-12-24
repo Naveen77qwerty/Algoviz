@@ -34,7 +34,8 @@ namespace {
 std::vector<std::vector<int>> Inputs() {
   std::vector<std::vector<int>> all;
   for (std::uint32_t seed = 1; seed <= 60; ++seed)
-    all.push_back(MakeInput(seed % 3 ? InputKind::Random : InputKind::FewUnique, 4 + static_cast<int>(seed % 12) * 4, seed));
+    all.push_back(
+        MakeInput(seed % 3 ? InputKind::Random : InputKind::FewUnique, 4 + static_cast<int>(seed % 12) * 4, seed));
   return all;
 }
 
@@ -48,7 +49,8 @@ std::string Shape(const CBspNode* node) {
 
 std::string Theirs(const BspScript& script) {
     std::vector<CSegment> segs;
-    for (const BspWall& w : script.walls) segs.push_back({double(w.x1), double(w.y1), double(w.x2), double(w.y2), w.name});
+    for (const BspWall& w : script.walls)
+      segs.push_back({double(w.x1), double(w.y1), double(w.x2), double(w.y2), w.name});
     CBspNode* root = bsp_build(segs.data(), static_cast<int>(segs.size()));
     std::string theirs = Shape(root) + "\n";
     for (auto [x, y] : script.views) {

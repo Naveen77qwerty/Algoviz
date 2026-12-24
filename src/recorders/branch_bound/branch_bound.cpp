@@ -192,7 +192,8 @@ Trace FilmJobAssignment(const Costs& cost, std::vector<int>* answer) {
       const Tone tone = static_cast<int>(k) == focus ? Tone::Mark : k >= fresh ? Tone::Change : Tone::Plain;
       live.cells.emplace_back();
       for (int i = 0; i < N; ++i)
-        live.cells.back().push_back({i <= node.level ? "j" + S(node.assignment[static_cast<std::size_t>(i)]) : "·", tone});
+        live.cells.back().push_back(
+            {i <= node.level ? "j" + S(node.assignment[static_cast<std::size_t>(i)]) : "·", tone});
       live.cells.back().push_back({S(node.total), tone});
     }
     if (queue.size() > kRows) live.cells.push_back({{"+" + S(static_cast<int>(queue.size() - kRows)), Tone::Dim}});
@@ -292,7 +293,9 @@ Trace FilmKnapsackBranchAndBound(const Bag& bag, int* profit_out) {
       profit += static_cast<float>(item(j).value);
       ++j;
     }
-    if (j < n) profit += static_cast<float>(capacity - weight) * (static_cast<float>(item(j).value) / static_cast<float>(item(j).weight));
+    if (j < n)
+      profit += static_cast<float>(capacity - weight) *
+                (static_cast<float>(item(j).value) / static_cast<float>(item(j).weight));
     return profit;
   };
   std::vector<Node> queue;
@@ -398,7 +401,8 @@ Trace FilmNQueensBranchAndBound(int n, std::vector<int>* columns_out) {
     }
     GridPanel flags;
     flags.title = "used";
-    const std::pair<const char*, const std::vector<int>*> rows[] = {{"col", &col_used}, {"diag1", &d1_used}, {"diag2", &d2_used}};
+    const std::pair<const char*, const std::vector<int>*> rows[] = {
+        {"col", &col_used}, {"diag1", &d1_used}, {"diag2", &d2_used}};
     const int fresh[] = {fresh_col, fresh_d1, fresh_d2};
     for (int k = 0; k < 3; ++k) {
       flags.rows.push_back(rows[k].first);
@@ -455,8 +459,8 @@ Costs MakeDistances(const std::vector<int>& input) {
   Costs cost{};
   for (int i = 0; i < 4; ++i)
     for (int j = i + 1; j < 4; ++j)
-      cost[static_cast<std::size_t>(i)][static_cast<std::size_t>(j)] = cost[static_cast<std::size_t>(j)][static_cast<std::size_t>(i)] =
-          5 + static_cast<int>(rng() % 36);
+      cost[static_cast<std::size_t>(i)][static_cast<std::size_t>(j)] =
+          cost[static_cast<std::size_t>(j)][static_cast<std::size_t>(i)] = 5 + static_cast<int>(rng() % 36);
   return cost;
 }
 

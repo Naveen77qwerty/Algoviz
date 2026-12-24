@@ -97,9 +97,10 @@ std::optional<std::vector<Called>> ReadCalls(Form& f, const char* key, const Cal
     Called called{static_cast<std::size_t>(s - calls.signatures.data()), {}, t.line};
     for (const Param& p : s->params) {
       if (k + 1 == tokens.size() || known(tokens[k + 1].text)) {
-        f.Refuse(t.line, "`" + std::string(s->name) + "` needs " +
-                             (s->params.size() == 1 ? std::string("a value") : std::to_string(s->params.size()) + " values") +
-                             " after it, like `" + Like({calls.file, {*s}}, "") + "`.");
+        f.Refuse(t.line,
+                 "`" + std::string(s->name) + "` needs " +
+                     (s->params.size() == 1 ? std::string("a value") : std::to_string(s->params.size()) + " values") +
+                     " after it, like `" + Like({calls.file, {*s}}, "") + "`.");
         return std::nullopt;
       }
       const auto value = f.Number(tokens[++k], p.lo, p.hi, p.why);
