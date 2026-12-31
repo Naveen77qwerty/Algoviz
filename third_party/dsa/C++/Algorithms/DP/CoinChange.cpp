@@ -8,13 +8,15 @@
 using namespace std;
 
 int coinChange(vector<int> &coins, int amount) {
+  if (amount < 0)
+    return -1;
   vector<int> dp(amount + 1, INT_MAX);  // INT_MAX means "not reachable yet"
   dp[0] = 0;  // zero coins needed to make amount 0
 
   for (int i = 1; i <= amount; i++) {
     for (int coin : coins) {
       // only usable if it fits and the remainder is actually reachable
-      if (coin <= i && dp[i - coin] != INT_MAX) {
+      if (coin > 0 && coin <= i && dp[i - coin] != INT_MAX) {
         dp[i] = min(dp[i], dp[i - coin] + 1);
       }
     }

@@ -28,6 +28,8 @@ struct CompareNodes {
 void printCodes(Node *root, vector<int> &code) {
     if (!root->left && !root->right) {
         cout << root->ch << ": ";
+        if (code.empty())
+            cout << 0;  // a tree with one letter still gives it one bit
         for (int bit : code)
             cout << bit;
         cout << endl;
@@ -53,6 +55,9 @@ void freeTree(Node *root) {
 }
 
 void huffmanCoding(vector<char> &chars, vector<int> &freq) {
+    if (chars.empty())
+        return;
+
     priority_queue<Node *, vector<Node *>, CompareNodes> heap;
 
     // start with one leaf per symbol

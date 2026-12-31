@@ -27,8 +27,9 @@ int isSafe(int v, int graph[][V], int path[], int pos) {
 int hamCycle(int graph[][V], int path[], int pos) {
   if (pos == V) {
     // all vertices placed - cycle only completes if the last one
-    // connects back to where we started
-    return graph[path[pos - 1]][path[0]];
+    // connects back to where we started. It takes 3 vertices or more: with
+    // 2, the way back is the edge just taken (0 1 0), and 1 has no way round
+    return V >= 3 && graph[path[pos - 1]][path[0]];
   }
 
   // start loop at 1 since path[0] is fixed to vertex 0

@@ -18,6 +18,10 @@ long long memo[MAX_N + 1];
  * @return F(n)
  */
 long long topDown(int n) {
+  if (n < 0 || n > MAX_N) {
+    printf("Fibonacci index must be between 0 and 91.\n");
+    return -1;
+  }
   if (n <= 1)
     return n;
   if (memo[n] != -1)
@@ -33,6 +37,10 @@ long long topDown(int n) {
  * @return F(n)
  */
 long long spaceOptimized(int n) {
+  if (n < 0 || n > MAX_N) {
+    printf("Fibonacci index must be between 0 and 91.\n");
+    return -1;
+  }
   if (n <= 1)
     return n;
   long long prev = 0, cur = 1;
@@ -54,6 +62,11 @@ long long spaceOptimized(int n) {
  * @param g receives F(n+1)
  */
 void fastDoubling(int n, long long *f, long long *g) {
+  if (n < 0 || n > MAX_N) {
+    printf("Fibonacci index must be between 0 and 91.\n");
+    *f = *g = -1;
+    return;
+  }
   if (n == 0) {
     *f = 0;
     *g = 1;

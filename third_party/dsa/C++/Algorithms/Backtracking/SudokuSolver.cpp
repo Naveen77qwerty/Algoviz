@@ -34,7 +34,7 @@ bool isSafe(vector<vector<int>> &grid, int row, int col, int num) {
 
 // finds the first blank cell, tries every digit in it, and recurses -
 // once we get all the way through with no blanks left, the grid is solved
-bool solveSudoku(vector<vector<int>> &grid) {
+bool solveCells(vector<vector<int>> &grid) {
   for (int row = 0; row < N; row++) {
     for (int col = 0; col < N; col++) {
       if (grid[row][col] == 0) {
@@ -42,7 +42,7 @@ bool solveSudoku(vector<vector<int>> &grid) {
           if (isSafe(grid, row, col, num)) {
             grid[row][col] = num;
 
-            if (solveSudoku(grid)) {
+            if (solveCells(grid)) {
               return true;
             }
 
@@ -57,6 +57,31 @@ bool solveSudoku(vector<vector<int>> &grid) {
   }
 
   return true;  // no empty cells left means the puzzle is fully solved
+}
+
+// the digits given must break no rule either: isSafe() only ever checks the
+// ones the search places, so a grid given 5 twice in a row could be filled
+// around it and look solved. Each given digit is checked against the rest.
+bool validGrid(vector<vector<int>> &grid) {
+  for (int row = 0; row < N; row++) {
+    for (int col = 0; col < N; col++) {
+      int num = grid[row][col];
+      if (num == 0)
+        continue;
+      if (num < 1 || num > 9)
+        return false;
+      grid[row][col] = 0;  // so it is not compared with itself
+      bool ok = isSafe(grid, row, col, num);
+      grid[row][col] = num;
+      if (!ok)
+        return false;
+    }
+  }
+  return true;
+}
+
+bool solveSudoku(vector<vector<int>> &grid) {
+  return validGrid(grid) && solveCells(grid);
 }
 
 void printGrid(vector<vector<int>> &grid) {

@@ -177,3 +177,14 @@ TEST(GraphStores, AnyGraphShowsWhatYourDisplayPrintsAndAnyNodesNeighbours) {
 
 }  // namespace
 }  // namespace algoviz
+
+TEST(GraphSafety, RejectsInvalidVerticesAndExcessEdges) {
+  void* graph = elg_createGraph(2);
+  elg_addEdge(graph, -1, 1);
+  elg_addEdge(graph, 0, 2);
+  for (int i = 0; i < 1000; ++i) elg_addEdge(graph, 0, 1);
+  elg_addEdge(graph, 0, 1);
+  const auto shown = algoviz::Captured([&] { elg_display(graph); });
+  EXPECT_EQ(std::count(shown.begin(), shown.end(), '\n'), 1000);
+  elg_freeGraph(graph);
+}

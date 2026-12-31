@@ -28,11 +28,17 @@ int topDown(int coins[], int n, int amount) {
     return 0;
   if (amount < 0)
     return IMPOSSIBLE;
+  if (amount > MAX_AMOUNT) {
+    printf("Amount exceeds MAX_AMOUNT.\n");
+    return IMPOSSIBLE;
+  }
   if (memo[amount] != UNSOLVED)
     return memo[amount];
 
   int best = IMPOSSIBLE;
   for (int i = 0; i < n; i++) {
+    if (coins[i] <= 0)
+      continue;
     int sub = topDown(coins, n, amount - coins[i]);
     if (sub != IMPOSSIBLE && (best == IMPOSSIBLE || sub + 1 < best))
       best = sub + 1;
@@ -50,6 +56,10 @@ int topDown(int coins[], int n, int amount) {
  * @return minimum coin count, or -1 if the amount cannot be made
  */
 int bfs(int coins[], int n, int amount) {
+  if (amount < 0 || amount > MAX_AMOUNT) {
+    printf("Amount must be between 0 and MAX_AMOUNT.\n");
+    return IMPOSSIBLE;
+  }
   if (amount == 0)
     return 0;
 
@@ -64,6 +74,8 @@ int bfs(int coins[], int n, int amount) {
   while (front < back) {
     int cur = queue[front++];
     for (int i = 0; i < n; i++) {
+      if (coins[i] <= 0)
+        continue;
       int next = cur - coins[i];
       if (next < 0 || dist[next] != -1)
         continue;

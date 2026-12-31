@@ -60,8 +60,8 @@ need git git git git git
 need cmake cmake cmake cmake cmake
 version=$(cmake --version | sed -n 's/^cmake version \([0-9]*\)\.\([0-9]*\).*/\1 \2/p')
 set -- $version
-if [ "${1:-0}" -lt 3 ] || { [ "${1:-0}" -eq 3 ] && [ "${2:-0}" -lt 28 ]; }; then
-  fail "CMake 3.28 or newer is needed; this is $(cmake --version | head -n 1).
+if [ "${1:-0}" -lt 3 ] || { [ "${1:-0}" -eq 3 ] && [ "${2:-0}" -lt 22 ]; }; then
+  fail "CMake 3.22 or newer is needed; this is $(cmake --version | head -n 1).
 Get a newer one from https://cmake.org/download/ or with: pip install --user cmake"
 fi
 set --
@@ -99,7 +99,8 @@ fi
 
 # Tests are left out: they need GoogleTest and take far longer to build than the app.
 say "Building with $CXX and $generator (the first build downloads FTXUI and takes a few minutes)"
-cmake -S "$home_dir" -B "$home_dir/build" -G "$generator" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF >/dev/null
+cmake -S "$home_dir" -B "$home_dir/build" -G "$generator" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
+  -DALGOVIZ_WERROR=OFF >/dev/null
 jobs=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
 cmake --build "$home_dir/build" --target algoviz --parallel "$jobs"
 

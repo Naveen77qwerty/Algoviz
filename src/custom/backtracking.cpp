@@ -95,12 +95,9 @@ Outcome RunHamiltonian(const std::string& text) {
   for (int v = 0; v < net->n; ++v)
     if (std::find(seen.begin(), seen.end(), v) == seen.end()) unreached.push_back(v);
   const auto thin = std::find_if(degree.begin(), degree.end(), [](int d) { return d < 2; });
-  if (net->n == 1) {
-    f.Note(line, "With 1 vertex, hamCycle() asks graph[0][0] for an edge back to 0: that is a loop, which there "
-                 "isn't, so it finds no cycle.");
-  } else if (net->n == 2 && !net->arcs.empty()) {
-    f.Note(line, "With 2 vertices, hamCycle() calls 0 1 0 a cycle, though it goes there and back on the one edge "
-                 "0-1. A cycle needs 3 vertices or more.");
+  if (net->n < 3) {
+    f.Note(line, "A cycle needs 3 vertices or more: with " + S(net->n) + ", hamCycle() finds none" +
+                     (net->n == 2 ? ", since 0 1 0 would go there and back on the one edge 0-1." : "."));
   } else if (net->n > 2 && thin != degree.end()) {
     const int v = static_cast<int>(thin - degree.begin());
     f.Note(line, "Node " + S(v) + " has " + (*thin ? "1 edge" : "no edges") + ": a cycle comes into each vertex and " +
@@ -169,7 +166,7 @@ Outcome RunBitmaskQueens(const std::string& text) {
   if (*n == 0)
     f.Refuse(line, "With n = 0, solve() returns 1 at once: the empty board counts as one way, and there is no board "
                    "to show.");
-  if (*n < 0) f.Refuse(line, "1 << n is undefined in C for n below 0, so mask could be anything.");
+  if (*n < 0) f.Refuse(line, "solve() rejects a board size below 0 and returns 0.");
   if (!f.Ok()) return f.Refused();
   if (*n == 2 || *n == 3)
     f.Note(line, "No way exists to place " + S(*n) + " queens on " + S(*n) + " by " + S(*n) + ", so solve() counts 0.");
@@ -238,17 +235,13 @@ Outcome RunSudoku(const std::string& text) {
   if (SudokuTries(puzzle, kMostSteps - 1) > kMostSteps - 1)
     return f.TooLong("solveSudoku() tries 1 to 9 in order at each empty cell and backs up when one runs out, so "
                      "this takes long. Give it more digits.");
-  Sudoku solved{};
-  Trace trace = FilmSudoku(puzzle, &solved);
-  const bool found = std::all_of(solved.begin(), solved.end(),
-                                 [](const auto& row) { return std::find(row.begin(), row.end(), 0) == row.end(); });
+  Trace trace = FilmSudoku(puzzle);
   const std::string clash = SudokuClash(puzzle);
   if (!clash.empty())
-    f.Note(grid->line, "In the digits given, " + clash + ". solveSudoku() checks only the digits it places, " +
-                           (found ? "so the grid it fills breaks the rules all the same."
-                                  : "not these, and here it finds no solution."));
+    f.Note(grid->line, "In the digits given, " + clash + ": validGrid() finds that before any search, so "
+                       "solveSudoku() returns 0, no solution.");
   else if (!empty)
-    f.Note(grid->line, "No cell is 0: solveSudoku() finds nothing to fill and returns 1 at once.");
+    f.Note(grid->line, "No cell is 0: solveCells() finds nothing to fill and returns 1 at once.");
   return f.Run(std::move(trace));
 }
 
@@ -272,7 +265,7 @@ std::vector<Example> SudokuExamples() {
           {"an empty grid", "grid:\n0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0\n"
                             "0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0\n"
                             "0 0 0 0 0 0 0 0 0"},
-          {"3 given twice: filled in all the same",
+          {"3 given twice: no solution",
            "grid:\n3 3 4 6 7 8 9 1 2\n6 7 2 1 9 5 3 4 8\n1 9 8 3 4 2 5 6 7\n8 5 9 7 6 1 4 2 3\n4 2 6 8 5 3 7 9 1\n"
            "7 1 3 9 2 4 8 5 6\n9 6 1 5 3 7 2 8 4\n2 8 7 4 1 9 6 3 5\n3 4 5 2 8 6 0 0 0"},
           {"no digit left for a cell", "grid:\n1 2 3 4 5 6 7 8 0\n0 0 0 0 0 0 0 0 9\n0 0 0 0 0 0 0 0 0\n"

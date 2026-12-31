@@ -97,6 +97,26 @@ TEST(Form, SaysWhichLineIsWrongAndWhy) {
             (Lesson{2, "`values` was already given on line 1. Keep one of them."}));
 }
 
+TEST(Form, ReportsEachBadNumberOncePerFieldAtItsFirstLine) {
+  Form f("first: x 101\n x 101 y\nsecond: x 101", {{"first", "numbers"}, {"second", "numbers"}});
+  EXPECT_FALSE(f.Ints("first", 0, 99, "why", 1, 9, "why"));
+  EXPECT_FALSE(f.Ints("second", 0, 99, "why", 1, 9, "why"));
+  EXPECT_EQ(f.Refused().refused,
+            (std::vector<Lesson>{{1, "`x` is not a number."}, {1, "101 is not between 0 and 99: why."},
+                                 {2, "`y` is not a number."}, {3, "`x` is not a number."},
+                                 {3, "101 is not between 0 and 99: why."}}));
+}
+
+TEST(Form, ReportsEveryRowWhoseLengthDiffersFromTheFirst) {
+  Form f("table: 1 2\n3\n4 5 6\n7 8\n9", {{"table", "a table"}});
+  EXPECT_FALSE(f.Rows("table", 0, 99, "why", 10, 10, "why"));
+  EXPECT_EQ(f.Refused().refused,
+            (std::vector<Lesson>{
+                {2, "This row has 1 numbers but the first has 2. Every row must be as long as the first."},
+                {3, "This row has 3 numbers but the first has 2. Every row must be as long as the first."},
+                {5, "This row has 1 numbers but the first has 2. Every row must be as long as the first."}}));
+}
+
 TEST(Form, AWrongKeyDoesNotAlsoComplainAboutTheLinesUnderIt) {
   Form f("valuez: 1\n 2\n 3\nvalues: 4", {{"values", "numbers"}});
   f.Ints("values", 0, 99, "why", 1, 9, "why");
@@ -494,17 +514,12 @@ TEST(GreedyInput, EachLimitFitsAtItsEdgeAndSaysWhyPastIt) {
 
 TEST(GreedyInput, WrongInputSaysWhatTheCWouldDoWithIt) {
   const char* coins = "Algorithms/Greedy/CoinChange";
-  EXPECT_TRUE(Has(TryPath(coins, "coins: 0 1\namount: 5"), "would take it for ever"));
-  EXPECT_TRUE(Has(TryPath(coins, "coins: -3 1\namount: 5"), "makes the amount grow"));
   EXPECT_TRUE(Has(TryPath(coins, "coins: 1 2\namount: -4"), "as if it were done"));
   const char* bag = "Algorithms/Greedy/FractionalKnapsack";
-  EXPECT_TRUE(Has(TryPath(bag, "items:\n0 10\ncapacity: 5"), "divide by 0"));
   EXPECT_TRUE(Has(TryPath(bag, "items:\n-2 10\ncapacity: 5"), "make room in the bag"));
   EXPECT_TRUE(Has(TryPath(bag, "items:\n120 10\ncapacity: 5"), "five characters wide"));
   const char* activities = "Algorithms/Greedy/ActivitySelection";
   EXPECT_TRUE(Has(TryPath(activities, "activities:\n5 3"), "(5, 3) finishes before it starts"));
-  EXPECT_TRUE(Has(TryPath(activities, "activities:"), "reads past the array"));
-  EXPECT_TRUE(Has(TryPath("Algorithms/Greedy/Kadane", "values:"), "reads past the array"));
   const char* gale = "Algorithms/Greedy/GaleShapley";
   const std::string all = "\n0 1 2 3\n0 1 2 3\n0 1 2 3";
   EXPECT_TRUE(Has(TryPath(gale, "men:\n0 0 0 2" + all + "\nwomen:\n0 1 2 3" + all),
@@ -515,15 +530,14 @@ TEST(GreedyInput, WrongInputSaysWhatTheCWouldDoWithIt) {
   EXPECT_TRUE(Has(TryPath(huffman, "letters: ab\ncounts: 1"), "put spaces between them"));
   EXPECT_TRUE(Has(TryPath(huffman, "letters: é\ncounts: 1"), "takes two"));
   EXPECT_TRUE(Has(TryPath(huffman, "letters: \" \" a\ncounts: 1 2"), "use _ in its place"));
-  EXPECT_TRUE(Has(TryPath(huffman, "letters:\ncounts: 1"), "garbage, then a crash"));
+  EXPECT_TRUE(Has(TryPath(huffman, "letters:\ncounts: 1"), "0 letters but 1 count"));
   EXPECT_TRUE(Has(TryPath(huffman, "letters: a b c\ncounts: 1 2"), "each letter needs its own"));
 }
 
 TEST(GreedyInput, ANoteSaysWhatTheCWillDoWithThisInput) {
   const char* activities = "Algorithms/Greedy/ActivitySelection";
   EXPECT_TRUE(Has(TryPath(activities, "activities:\n0 1\n2 4\n3 4\n4 6"),
-                  "(2, 4) and (3, 4) both finish at 4: qsort keeps no order for ties"));
-  EXPECT_FALSE(Has(TryPath(activities, "activities:\n0 2\n1 4\n3 4\n4 6"), "qsort"));  // either way, the same taken
+                  "(2, 4) and (3, 4) finish together: the earlier start is tried first"));
   EXPECT_TRUE(Has(TryPath(activities, "activities:\n0 2\n2 2"), "(2, 2) takes no time"));
   const char* coins = "Algorithms/Greedy/CoinChange";
   EXPECT_TRUE(Has(TryPath(coins, "coins: 1 3 4\namount: 6"), "Greedy takes 3 coins, 4 1 1, but 3 3 is only 2"));
@@ -532,8 +546,7 @@ TEST(GreedyInput, ANoteSaysWhatTheCWillDoWithThisInput) {
   EXPECT_TRUE(Has(TryPath(coins, "coins: 5 1 5\namount: 7"), "5 is given twice"));
   EXPECT_EQ(TryPath(coins, "coins: 1 2 5 10\namount: 18"), "");  // greedy is right here: nothing to add
   const char* bag = "Algorithms/Greedy/FractionalKnapsack";
-  EXPECT_TRUE(Has(TryPath(bag, "items:\n4 20\n3 -6\ncapacity: 6"), "B is worth less than nothing"));
-  EXPECT_FALSE(Has(TryPath(bag, "items:\n4 20\n3 -6\ncapacity: 4"), "less than nothing"));  // full before B
+  EXPECT_TRUE(Has(TryPath(bag, "items:\n4 20\n3 -6\ncapacity: 6"), "B is worth less than nothing, so it is skipped"));
   EXPECT_TRUE(Has(TryPath(bag, "items:\n2 6\n3 5\n4 12\ncapacity: 5"), "A and C are worth the same per unit"));
   EXPECT_TRUE(Has(TryPath("Algorithms/Greedy/Kadane", "values: -3 -1 -4"), "the largest alone, -1"));
   const char* gale = "Algorithms/Greedy/GaleShapley";
@@ -541,9 +554,21 @@ TEST(GreedyInput, ANoteSaysWhatTheCWillDoWithThisInput) {
                   "so 10 asks are spent again"));
   EXPECT_EQ(TryPath(gale, "men:\n0 1 2 3\n1 0 2 3\n2 0 1 3\n3 0 1 2\nwomen:" + Repeated("\n0 1 2 3", 4)), "");
   const char* huffman = "Algorithms/Greedy/HuffmanCoding";
-  EXPECT_TRUE(Has(TryPath(huffman, "letters: a\ncounts: 10"), "prints \"a: \" with an empty code"));
+  EXPECT_TRUE(Has(TryPath(huffman, "letters: a\ncounts: 10"), "One letter: it gets the one-bit code 0"));
   EXPECT_TRUE(Has(TryPath(huffman, "letters: a b c d\ncounts: 2 3 3 4"), "Nodes tie at 3"));
   EXPECT_FALSE(Has(TryPath(huffman, "letters: a b c d\ncounts: 2 2 3 3"), "tie"));  // both 2s join, then both 3s
+}
+
+TEST(GreedyInput, AcceptsEmptyInputsAndSkipsUnusableCoinsAndItems) {
+  const auto accepts = [](const char* path, const char* input, const char* note) {
+    EXPECT_TRUE(RunsAndFits(path, input));
+    EXPECT_TRUE(Has(TryPath(path, input), note));
+  };
+  accepts("Algorithms/Greedy/ActivitySelection", "activities:", "No activities");
+  accepts("Algorithms/Greedy/Kadane", "values:", "maximum sum is 0");
+  accepts("Algorithms/Greedy/CoinChange", "coins: 0 -3 1\namount: 5", "Coins of 0 or less are skipped");
+  accepts("Algorithms/Greedy/FractionalKnapsack", "items:\n0 10\ncapacity: 0", "taken whole even at capacity 0");
+  accepts("Algorithms/Greedy/HuffmanCoding", "letters:\ncounts:", "no codes to print");
 }
 
 std::string Same(char c, int times) { return std::string(static_cast<std::size_t>(times), c); }
@@ -614,22 +639,19 @@ TEST(DynamicProgrammingInput, WrongInputSaysWhatTheCWouldDoWithIt) {
   const auto says = [&](const std::string& name, const std::string& text, const std::string& why) {
     return Has(TryPath((dp + name).c_str(), text), why);
   };
-  EXPECT_TRUE(says("Fibonacci", "n: -3", "F(-3) would come out as -3"));
+  EXPECT_TRUE(says("Fibonacci", "n: -3", "rejects negative indices"));
   EXPECT_TRUE(says("Fibonacci", "n: 93", "F(92) is the last that fits"));
-  EXPECT_TRUE(says("FibonacciVariants", "n: 92", "topDown(92) would write past its end"));
-  EXPECT_TRUE(says("CoinChange", "coins: -2 3\namount: 5", "the amount 2 above the one being made"));
-  EXPECT_TRUE(says("CoinChange", "coins: 1\namount: -1", "int dp[amount + 1] needs a size of 1 or more"));
-  EXPECT_TRUE(says("CoinChangeVariants", "coins: 0 1\namount: 3", "call itself on the same amount for ever"));
-  EXPECT_TRUE(says("CoinChangeVariants", "coins: 1\namount: -1", "before the start of the array"));
+  EXPECT_TRUE(says("FibonacciVariants", "n: 92", "variants reject indices past 91"));
+  EXPECT_TRUE(says("CoinChange", "coins: 1\namount: -1", "negative amount is not supported"));
+  EXPECT_TRUE(says("CoinChangeVariants", "coins: 1\namount: -1", "negative amount is not supported"));
   EXPECT_TRUE(says("Knapsack01", "weights: 1 2\nvalues: 3\ncapacity: 4", "2 weights but 1 value"));
-  EXPECT_TRUE(says("Knapsack01Variants", "weights: -1\nvalues: 3\ncapacity: 4", "would make room as it is taken"));
+  EXPECT_TRUE(says("Knapsack01Variants", "weights: -1\nvalues: 3\ncapacity: 4", "is skipped by the C code"));
   EXPECT_TRUE(says("Knapsack01", "weights: 1\nvalues: 3\ncapacity: -1", "The bag's room starts at 0"));
-  EXPECT_TRUE(says("SubsetSum", "set: -3 5\nsum: 2", "the sum 3 above the one being made"));
+  EXPECT_TRUE(says("SubsetSum", "set: -3 5\nsum: 2", "is skipped by the C code"));
   EXPECT_TRUE(says("SubsetSumVariants", "set: 3\nsum: -2", "so the sum starts at 0"));
   EXPECT_TRUE(says("Levenshtein", "a: café\nb: cafe", "levenshtein counts bytes"));
   EXPECT_TRUE(says("LongestCommonSubsequence", "a: AB CD\nb: B", "put it in quotes to keep its spaces"));
-  EXPECT_TRUE(says("LongestIncreasingSubsequence", "values:", "it would say 1 for nothing"));
-  EXPECT_TRUE(says("MatrixChainMultiplication", "sizes: 5", "even one matrix needs 2 sizes"));
+  EXPECT_TRUE(says("MatrixChainMultiplicationVariants", "sizes: 5", "even one matrix needs 2 sizes"));
   EXPECT_TRUE(says("MatrixChainMultiplicationVariants", "sizes: 4 0 3", "at least one row and one column"));
 }
 
@@ -640,7 +662,7 @@ TEST(DynamicProgrammingInput, ANoteSaysWhatTheCWillDoWithThisInput) {
   };
   EXPECT_TRUE(says("Fibonacci", "n: 1", "returns n before it makes dp[]"));
   EXPECT_TRUE(says("CoinChange", "coins: 5 10\namount: 3", "coinChange() returns -1"));
-  EXPECT_TRUE(says("CoinChange", "coins: 0 1\namount: 3", "A coin of 0 leaves the amount as it was"));
+  EXPECT_TRUE(says("CoinChange", "coins: 0 1\namount: 3", "coinChange() skips coins of 0 or less"));
   EXPECT_TRUE(says("CoinChangeVariants", "coins: 2 2 5\namount: 9", "2 is given twice"));
   EXPECT_TRUE(says("Knapsack01", "weights: 0 2\nvalues: 5 3\ncapacity: 2", "Item 1 weighs nothing"));
   EXPECT_TRUE(says("Knapsack01Variants", "weights: 0 2\nvalues: 5 3\ncapacity: 2", "Item 0 weighs nothing"));
@@ -656,6 +678,18 @@ TEST(DynamicProgrammingInput, ANoteSaysWhatTheCWillDoWithThisInput) {
   EXPECT_TRUE(says("LongestIncreasingSubsequence", "values: 3 3 3", "arr[j] < arr[i] is strict"));
   EXPECT_TRUE(says("MatrixChainMultiplication", "sizes: 4 5", "nothing to multiply"));
   EXPECT_EQ(TryPath("Algorithms/DP/Knapsack01", "weights: 1 3 4 5\nvalues: 1 4 5 7\ncapacity: 7"), "");
+}
+
+TEST(DynamicProgrammingInput, AcceptsEmptySequencesEmptyChainsAndNonpositiveCoinsInVariants) {
+  const auto accepts = [](const char* path, const char* input, const char* note) {
+    EXPECT_TRUE(RunsAndFits(path, input));
+    EXPECT_TRUE(Has(TryPath(path, input), note));
+  };
+  accepts("Algorithms/DP/LongestIncreasingSubsequence", "values:", "No values: both ways return 0");
+  accepts("Algorithms/DP/MatrixChainMultiplication", "sizes: 5", "No matrices: the answer is 0");
+  accepts("Algorithms/DP/MatrixChainMultiplication", "sizes:", "No matrices: the answer is 0");
+  accepts("Algorithms/DP/CoinChange", "coins: 0 -2 1\namount: 3", "coinChange() skips coins of 0 or less");
+  accepts("Algorithms/DP/CoinChangeVariants", "coins: 0 -2 1\namount: 3", "Both ways skip coins of 0 or less");
 }
 
 TEST(BacktrackingInput, EachLimitFitsAtItsEdgeAndSaysWhyPastIt) {
@@ -713,7 +747,7 @@ TEST(BacktrackingInput, WrongInputSaysWhatTheCWouldDoWithIt) {
   EXPECT_TRUE(says("NQueens", "n: -3", "loop over columns would never run"));
   EXPECT_TRUE(says("NQueens", "n: 12", "board[r][8] runs past each row"));
   EXPECT_TRUE(says("NQueensBitmask", "n: 0", "the empty board counts as one way"));
-  EXPECT_TRUE(says("NQueensBitmask", "n: -1", "undefined in C"));
+  EXPECT_TRUE(says("NQueensBitmask", "n: -1", "rejects a board size below 0"));
   EXPECT_TRUE(says("NQueensBitmask", "n: 40", "needs n below 31"));
   const std::string blank = "\n0 0 0 0 0 0 0 0 0";
   std::string eight;
@@ -734,8 +768,8 @@ TEST(BacktrackingInput, ANoteSaysWhatTheCWillDoWithThisInput) {
   EXPECT_TRUE(says("GraphColoring", "nodes: 4\nedges: 0-1\ncolors: 0", "for (c = 1; c <= m; c++) never runs"));
   EXPECT_EQ(TryPath("Algorithms/Backtracking/GraphColoring", "nodes: 4\nedges: 0-1 0-2 0-3 1-2 2-3\ncolors: 3"), "");
   EXPECT_TRUE(says("HamiltonianCycle", "nodes: 1\nedges:", "this 1 node there"));
-  EXPECT_TRUE(says("HamiltonianCycle", "nodes: 1\nedges:", "graph[0][0]"));
   EXPECT_TRUE(says("HamiltonianCycle", "nodes: 2\nedges: 0-1", "there and back on the one edge"));
+  EXPECT_TRUE(says("HamiltonianCycle", "nodes: 1\nedges:", "A cycle needs 3 vertices or more: with 1"));
   EXPECT_TRUE(says("HamiltonianCycle", "nodes: 5\nedges: 0-1 1-2 2-3 3-0 3-4", "Node 4 has 1 edge"));
   EXPECT_TRUE(says("HamiltonianCycle", "nodes: 5\nedges: 0-1 1-2 2-3 3-0", "Node 4 has no edges"));
   EXPECT_TRUE(says("HamiltonianCycle", "nodes: 6\nedges: 0-1 1-2 2-0 3-4 4-5 5-3", "reaches 3, 4 and 5"));
@@ -749,13 +783,12 @@ TEST(BacktrackingInput, ANoteSaysWhatTheCWillDoWithThisInput) {
   std::string clash = "grid:\n3" + full.substr(1);  // row 0 starts 3 3, and the last three cells are empty
   clash.replace(clash.size() - 5, 5, "0 0 0");
   EXPECT_TRUE(says("SudokuSolver", clash, "row 0 has 3 twice"));
-  EXPECT_TRUE(says("SudokuSolver", clash, "breaks the rules all the same"));
+  EXPECT_TRUE(says("SudokuSolver", clash, "validGrid() finds that before any search"));
   // 1 twice in column 0, and (0,8) can't be 9, which column 8 has
   EXPECT_TRUE(says("SudokuSolver", "grid:\n1 2 3 4 5 6 7 8 0\n1 0 0 0 0 0 0 0 9" + std::string(
                                        "\n0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0"
                                        "\n0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0"),
-                   "column 0 has 1 twice. solveSudoku() checks only the digits it places, not these, and here it "
-                   "finds no solution."));
+                   "column 0 has 1 twice: validGrid() finds that before any search, so solveSudoku() returns 0"));
 }
 
 TEST(BranchAndBoundInput, EachLimitFitsAtItsEdgeAndSaysWhyPastIt) {
@@ -809,14 +842,10 @@ TEST(BranchAndBoundInput, WrongInputSaysWhatTheCWouldDoWithIt) {
   EXPECT_TRUE(says("AStar", "grid:\n0010\n0000", "put a space between the numbers"));
   EXPECT_TRUE(says("JobAssignmentProblem", "costs:\n1 2 3\n4 5 6", "the costs are N by N"));
   EXPECT_TRUE(says("JobAssignmentProblem", "costs:\n1 2\n3 100", "two digits wide"));
-  EXPECT_TRUE(says("KnapsackBranchAndBound", "items:\n0 5\ncapacity: 4", "sortItems() divide by 0"));
   EXPECT_TRUE(says("KnapsackBranchAndBound", "items:\n-2 5\ncapacity: 4", "make room in the bag"));
   EXPECT_TRUE(says("KnapsackBranchAndBound", "items:\n2 5\ncapacity: -1", "less than nothing"));
   EXPECT_TRUE(says("NQueensBranchAndBound", "n: 0", "returns 1 at once"));
   EXPECT_TRUE(says("NQueensBranchAndBound", "n: -2", "loop over columns would never run"));
-  EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 4\nedges: 0-1:5 1-2:5 2-0:5 2-3:5", "City 3 has 1 road"));
-  EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 3\nedges: 0-1:5 1-2:5", "secondMin() returns INT_MAX"));
-  EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 1\nedges:", "firstMin() returns INT_MAX"));
   EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 3\nedges: 0-1:0 1-2:5 2-0:5", "holds 0 where there is no road"));
   EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 3\nedges: 0-1:4 1-2:5 2-0:5 1-1:2", "cost[i][i] must stay 0"));
   EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 3\nedges: 0>1:4 1-2:5 2-0:5", "go both ways"));
@@ -830,19 +859,24 @@ TEST(BranchAndBoundInput, ANoteSaysWhatTheCWillDoWithThisInput) {
   EXPECT_EQ(TryPath("Algorithms/BranchAndBound/AStar", "grid:\n0 0 0 0 1\n1 1 0 1 0\n0 0 0 0 0\n0 1 1 1 0\n0 0 0 0 0"),
             "");
   EXPECT_TRUE(says("AStar", "grid:\n0 0 0\n0 0 0", "change them to 2 and 3"));
-  EXPECT_TRUE(says("AStar", "grid:\n1 0\n0 0", "never checks it"));
+  EXPECT_TRUE(says("AStar", "grid:\n1 0\n0 0", "checks that before it searches"));
   EXPECT_TRUE(says("AStar", "grid:\n0 0\n0 1", "never lets the search into it"));
   EXPECT_TRUE(says("AStar", "grid:\n0 0\n0 0\nstart: 1 0\ngoal: 1 0", "at a cost of 0"));
   EXPECT_TRUE(says("JobAssignmentProblem", "costs:\n7", "for this 1 worker"));
   EXPECT_TRUE(says("JobAssignmentProblem", "costs:\n1 2 3\n4 5 6\n7 8 9", "change it to #define N 3"));
-  EXPECT_TRUE(says("KnapsackBranchAndBound", "items:\n1 10\n1 4\n1 -5\ncapacity: 3", "missed 14 and returns 10"));
-  EXPECT_TRUE(says("KnapsackBranchAndBound", "items:\n1 10\n1 -5\ncapacity: 1", "still finds the best, 10"));
-  EXPECT_TRUE(says("KnapsackBranchAndBound", "items:\n1 10\ncapacity: 0", "bound() gives it 0"));
+  EXPECT_TRUE(says("KnapsackBranchAndBound", "items:\n1 10\n1 4\n1 -5\ncapacity: 3", "Item C is worth less"));
+  EXPECT_TRUE(says("KnapsackBranchAndBound", "items:\n0 5\n2 3\ncapacity: 4", "Item A weighs 0, so it always fits"));
+  // the item worth something gets the note, not the first that weighs nothing
+  EXPECT_TRUE(says("KnapsackBranchAndBound", "items:\n4 6\n0 0\n0 2\ncapacity: 4", "Item C weighs 0"));
+  EXPECT_TRUE(says("KnapsackBranchAndBound", "items:\n1 10\ncapacity: 0", "nothing that weighs anything fits"));
   EXPECT_TRUE(says("KnapsackBranchAndBound", "items:\ncapacity: 5", "already n - 1"));
   EXPECT_TRUE(says("NQueensBranchAndBound", "n: 3", "No way exists to place 3 queens"));
   EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 3\nedges: 0-1:4 1-2:5 2-0:6", "change it to #define N 3"));
   EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 5\nedges: 0-1:3 1-2:4 2-0:5 0-3:6 3-4:7 4-0:8",
-                   "minimum cost of 2147483647"));
+                   "though each has 2 roads"));
+  EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 4\nedges: 0-1:5 1-2:5 2-0:5 2-3:5", "City 3 has 1 road"));
+  EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 3\nedges: 0-1:5 1-2:5", "tsp() stops before it searches"));
+  EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 1\nedges:", "City 0 has no roads"));
 }
 
 TEST(DivideAndConquerInput, EachLimitFitsAtItsEdgeAndSaysWhyPastIt) {
@@ -871,7 +905,7 @@ TEST(DivideAndConquerInput, EachLimitFitsAtItsEdgeAndSaysWhyPastIt) {
   }
   EXPECT_TRUE(fits("QuickHull", ring));
   EXPECT_TRUE(refused("QuickHull", ring + " 0 0", "15 fit"));
-  EXPECT_TRUE(refused("QuickHull", "points: 0 0, 10000 0, 0 1", "4 digits keep that from overflowing"));
+  EXPECT_TRUE(refused("QuickHull", "points: 0 0, 10000 0, 0 1", "4 digits are plenty"));
   // the widest numbers there are: the products reach 78408 and -42768, and C reaches 39204
   const std::string wide = "99 99 99 99\n-9 99 -9 99\n99 99 99 99\n-9 99 -9 99";
   EXPECT_TRUE(fits("StrassenMatrixMultiplication", "a:\n" + wide + "\nb:\n" + wide));
@@ -899,10 +933,10 @@ TEST(DivideAndConquerInput, WrongInputSaysWhatTheCWouldDoWithIt) {
   EXPECT_TRUE(says("QuickHull", "points: 0 0, 5 5", "requires at least 3 points"));
   EXPECT_TRUE(says("QuickHull", "points: 0 0", "1 point: quickHull() prints"));
   EXPECT_TRUE(says("StrassenMatrixMultiplication", "a:\n1 2 3\n4 5 6\n7 8 9\nb:\n1 2 3\n4 5 6\n7 8 9",
-                   "3 / 2 = 1 leaves row 2 and column 2 out"));
+                   "padding to a power of 2"));
   EXPECT_TRUE(says("StrassenMatrixMultiplication",
                    "a:" + Repeated(Repeated("1", 6) + "\n", 6) + "b:" + Repeated(Repeated("1", 6) + "\n", 6),
-                   "Halving 6 comes to 3, and 3 / 2 = 1 leaves a row and a column of each block out"));
+                   "6 by 6 is more than the picture holds"));
   EXPECT_TRUE(says("StrassenMatrixMultiplication", "a:\n1 2\n3 4\nb:\n5 6\n7 8", "top-left corners of 4 by 4"));
   EXPECT_TRUE(says("StrassenMatrixMultiplication", "a:\n7\nb:\n6", "strassen() takes 1 by 1 too"));
   EXPECT_TRUE(says("StrassenMatrixMultiplication",
@@ -926,14 +960,14 @@ TEST(DivideAndConquerInput, ANoteSaysWhatTheCWillDoWithThisInput) {
   EXPECT_EQ(TryPath("Algorithms/DivideAndConquer/Karatsuba", "x: 1234\ny: 5678"), "");
   EXPECT_TRUE(says("Karatsuba", "x: 12\ny: -3", "-3 is below 10"));
   EXPECT_EQ(TryPath("Algorithms/DivideAndConquer/QuickHull", "points: 0 0, 9 0, 4 6, 4 2"), "");
-  EXPECT_TRUE(says("QuickHull", "points: 3 5, 3 0, 3 9", "it missed B and C, the two ends"));
-  EXPECT_TRUE(says("QuickHull", "points: 3 0, 3 5, 3 9", "it missed C, the other end"));
-  EXPECT_TRUE(says("QuickHull", "points: 1 1, 1 1, 1 1", "Every point is (1, 1)"));
+  EXPECT_TRUE(says("QuickHull", "points: 3 5, 3 0, 3 9", "its two ends, C and B"));
+  EXPECT_TRUE(says("QuickHull", "points: 1 1, 1 1, 1 1", "Every point is (1, 1), so the hull is that one point"));
   EXPECT_TRUE(says("QuickHull", "points: 0 0, 2 1, 4 2", "its two ends, C and A"));
-  EXPECT_TRUE(says("QuickHull", "points: 0 0, 2 0, 4 0, 2 3", "B is on the edge from C to A"));
-  EXPECT_TRUE(says("QuickHull", "points: 0 2, 0 0, 0 4, 4 0, 4 4", "with the smallest x, 0"));
-  EXPECT_TRUE(says("QuickHull", "points: 4 2, 4 0, 4 4, 0 0, 0 4", "with the largest x, 4"));
-  EXPECT_TRUE(says("QuickHull", "points: 0 0, 4 0, 2 4, 1 4, 3 4", "just as far from the line"));
+  EXPECT_TRUE(says("QuickHull", "points: 0 0, 2 0, 4 0, 2 3", "B is on the edge from C to A, not a corner"));
+  // a straight side through the leftmost, the rightmost or the farthest: its middle is not a corner
+  EXPECT_TRUE(says("QuickHull", "points: 0 2, 0 0, 0 4, 4 0, 4 4", "A is on the edge"));
+  EXPECT_TRUE(says("QuickHull", "points: 4 2, 4 0, 4 4, 0 0, 0 4", "A is on the edge"));
+  EXPECT_TRUE(says("QuickHull", "points: 0 0, 4 0, 2 4, 1 4, 3 4", "C is on the edge"));
   EXPECT_TRUE(says("QuickHull", "points: 0 0, 6 0, 3 5, 3 5", "C and D are the same point"));
 }
 

@@ -132,16 +132,17 @@ TEST(BranchAndBound, TravelingSalesmanMatchesYourCode) {
 
 // ---- any problem, against the C where it is that size and against every answer where it is not ----
 
-// The fewest steps from the start to each cell over open cells, the start itself counted as open,
-// as aStar() never checks it; -1 where there is no way.
+// The fewest steps from the start to each cell over open cells; -1 where there is no way, and
+// everywhere when the start is a wall.
 std::vector<std::vector<int>> Steps(const Maze& maze) {
   const int rows = static_cast<int>(maze.cells.size()), cols = static_cast<int>(maze.cells[0].size());
   std::vector<std::vector<int>> dist(maze.cells.size(), std::vector<int>(maze.cells[0].size(), -1));
+  if (maze.cells[static_cast<std::size_t>(maze.start.first)][static_cast<std::size_t>(maze.start.second)]) return dist;
   std::vector<std::pair<int, int>> queue{maze.start};
   dist[static_cast<std::size_t>(maze.start.first)][static_cast<std::size_t>(maze.start.second)] = 0;
   for (std::size_t k = 0; k < queue.size(); ++k) {
     const auto [r, c] = queue[k];
-    for (const auto [dr, dc] : {std::pair{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) {
+    for (const auto& [dr, dc] : {std::pair{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) {
       const int nr = r + dr, nc = c + dc;
       if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
       const auto ur = static_cast<std::size_t>(nr), uc = static_cast<std::size_t>(nc);
@@ -173,9 +174,7 @@ TEST(BranchAndBound, AStarMatchesYourCodeOnAnyGrid) {
     const int best = Steps(maze)[static_cast<std::size_t>(maze.goal.first)][static_cast<std::size_t>(maze.goal.second)];
     blocked += best < 0;
     from_a_wall += maze.cells[static_cast<std::size_t>(maze.start.first)][static_cast<std::size_t>(maze.start.second)];
-    if (best < 0 ||
-        (maze.start != maze.goal &&
-         maze.cells[static_cast<std::size_t>(maze.goal.first)][static_cast<std::size_t>(maze.goal.second)])) {
+    if (best < 0) {
       EXPECT_TRUE(ours.empty());
     } else {
       ASSERT_FALSE(ours.empty());
@@ -241,13 +240,14 @@ TEST(BranchAndBound, JobAssignmentMatchesYourCodeOnAnyCosts) {
 
 TEST(BranchAndBound, KnapsackMatchesYourCodeOnAnyItems) {
   std::mt19937 rng(23);
-  int missed = 0;
   for (int round = 0; round < 600; ++round) {
     Bag bag;
     const int n = static_cast<int>(rng() % 8);
     const bool negative = round % 2;
+    const int lightest = round % 4 >= 2 ? 0 : 1;  // half the rounds have items that weigh nothing
     for (int k = 0; k < n; ++k)
-      bag.items.push_back({1 + static_cast<int>(rng() % 99), (negative ? -99 : 0) + static_cast<int>(rng() % 1000)});
+      bag.items.push_back({lightest + static_cast<int>(rng() % 99) % (round % 5 ? 99 : 3),
+                           (negative ? -99 : 0) + static_cast<int>(rng() % 1000) % (round % 7 ? 1000 : 5)});
     bag.capacity = static_cast<int>(rng() % 1000) % (round % 3 == 0 ? 1000 : 60);
     int ours = 0;
     EXPECT_EQ(BadCaption(FilmKnapsackBranchAndBound(bag, &ours)), "");
@@ -264,13 +264,8 @@ TEST(BranchAndBound, KnapsackMatchesYourCodeOnAnyItems) {
               value += bag.items[static_cast<std::size_t>(k)].value;
       if (weight <= bag.capacity) best = std::max(best, value);
     }
-    const bool all_worth_something =
-        std::all_of(bag.items.begin(), bag.items.end(), [](const Item& it) { return it.value >= 0; });
-    if (all_worth_something) EXPECT_EQ(ours, best);
-    else EXPECT_LE(ours, best);
-    missed += ours < best;
+    ASSERT_EQ(ours, best) << "round " << round;  // every subset tried: the best, whatever the items
   }
-  EXPECT_GT(missed, 0);  // a value below 0 can pull a bound under the best
 }
 
 TEST(BranchAndBound, NQueensMatchesYourCodeOnEveryBoard) {
@@ -301,9 +296,6 @@ TEST(BranchAndBound, TravelingSalesmanMatchesYourCodeOnAnyMap) {
         cost[static_cast<std::size_t>(i)][static_cast<std::size_t>(j)] =
             cost[static_cast<std::size_t>(j)][static_cast<std::size_t>(i)] =
                 round % 3 && rng() % 4 == 0 ? 0 : 1 + static_cast<int>(rng() % 99);
-    bool enough = true;  // the input refuses a city with fewer than 2 roads
-    for (const auto& row : cost) enough &= std::count_if(row.begin(), row.end(), [](int v) { return v != 0; }) >= 2;
-    if (!enough) continue;
     std::vector<int> ours;
     EXPECT_EQ(BadCaption(FilmTravelingSalesman(cost, &ours)), "");
     std::vector<int> order(static_cast<std::size_t>(n - 1));
@@ -341,7 +333,7 @@ TEST(BranchAndBound, TravelingSalesmanMatchesYourCodeOnAnyMap) {
     tsp_finalRes = INT_MAX;
     tsp_tsp(matrix);
     std::vector<int> theirs{tsp_finalRes};
-    theirs.insert(theirs.end(), tsp_finalPath, tsp_finalPath + 5);
+    if (tsp_finalRes != INT_MAX) theirs.insert(theirs.end(), tsp_finalPath, tsp_finalPath + 5);
     EXPECT_EQ(ours, theirs);
   }
   EXPECT_GT(no_tour, 0);

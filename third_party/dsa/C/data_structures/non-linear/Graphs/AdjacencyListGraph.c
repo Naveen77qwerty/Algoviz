@@ -26,6 +26,10 @@ struct AdjNode *createAdjNode(int vertex) {
 }
 
 struct Graph *createGraph(int numVertices) {
+  if (numVertices < 0 || numVertices > MAX_VERTICES) {
+    printf("Vertex count out of range\n");
+    return NULL;
+  }
   struct Graph *graph = (struct Graph *)malloc(sizeof(struct Graph));
   graph->numVertices = numVertices;
   for (int i = 0; i < numVertices; i++)
@@ -36,6 +40,12 @@ struct Graph *createGraph(int numVertices) {
 // undirected means every edge has to be recorded on both ends -
 // add dest to src's list and src to dest's list
 void addEdge(struct Graph *graph, int src, int dest) {
+  if (!graph || src < 0 || dest < 0 || src >= graph->numVertices || dest >= graph->numVertices ||
+      src >= MAX_VERTICES || dest >= MAX_VERTICES) {
+    printf("Vertex out of range\n");
+    return;
+  }
+
   struct AdjNode *node = createAdjNode(dest);
   node->next = graph->adjLists[src];
   graph->adjLists[src] = node;

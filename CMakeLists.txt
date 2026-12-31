@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.28)
+cmake_minimum_required(VERSION 3.22)  # Ubuntu 22.04
 project(algoviz VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -17,11 +17,22 @@ FetchContent_Declare(ftxui
   GIT_REPOSITORY https://github.com/ArthurSonzogni/FTXUI.git
   GIT_TAG v7.0.3
   GIT_SHALLOW TRUE
-  SYSTEM
 )
 FetchContent_MakeAvailable(ftxui)
+# FTXUI's headers as system headers, so our warnings stay off them. (FetchContent's SYSTEM does
+# this from CMake 3.25.)
+foreach(part screen dom component)
+  get_target_property(headers ${part} INTERFACE_INCLUDE_DIRECTORIES)
+  set_target_properties(${part} PROPERTIES INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${headers}")
+endforeach()
 
-set(ALGOVIZ_WARNINGS -Wall -Wextra -Wpedantic -Werror)
+# Warnings are errors here and in CI. The installer turns that off: a new compiler's new warning (or
+# GCC 12's false ones in its own <string> at -O2) shouldn't stop someone installing.
+option(ALGOVIZ_WERROR "Treat warnings as errors" ON)
+set(ALGOVIZ_WARNINGS -Wall -Wextra -Wpedantic)
+if(ALGOVIZ_WERROR)
+  list(APPEND ALGOVIZ_WARNINGS -Werror)
+endif()
 
 add_library(algoviz_lib
   src/core/catalog.cpp

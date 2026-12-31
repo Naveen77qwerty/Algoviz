@@ -11,8 +11,9 @@ struct Point {
 };
 
 // cross product sign tells us which side of line p1->p2 the point p is on
+// (in long long: two differences of ints multiplied can overflow an int)
 int sideOfLine(struct Point p1, struct Point p2, struct Point p) {
-  int val = (p.y - p1.y) * (p2.x - p1.x) - (p2.y - p1.y) * (p.x - p1.x);
+  long long val = ((long long)p.y - p1.y) * ((long long)p2.x - p1.x) - ((long long)p2.y - p1.y) * ((long long)p.x - p1.x);
   if (val > 0)
     return 1;
   if (val < 0)
@@ -21,9 +22,14 @@ int sideOfLine(struct Point p1, struct Point p2, struct Point p) {
 }
 
 // same cross product, just unsigned - bigger value means farther from the line
-int distanceFromLine(struct Point p1, struct Point p2, struct Point p) {
-  int val = (p.y - p1.y) * (p2.x - p1.x) - (p2.y - p1.y) * (p.x - p1.x);
+long long distanceFromLine(struct Point p1, struct Point p2, struct Point p) {
+  long long val = ((long long)p.y - p1.y) * ((long long)p2.x - p1.x) - ((long long)p2.y - p1.y) * ((long long)p.x - p1.x);
   return val < 0 ? -val : val;
+}
+
+// how far along the line p1->p2 the point p is (a dot product, unscaled)
+long long alongLine(struct Point p1, struct Point p2, struct Point p) {
+  return ((long long)p.x - p1.x) * ((long long)p2.x - p1.x) + ((long long)p.y - p1.y) * ((long long)p2.y - p1.y);
 }
 
 // finds hull points on one "side" of the line p1-p2. Any point strictly
@@ -32,12 +38,16 @@ int distanceFromLine(struct Point p1, struct Point p2, struct Point p) {
 // given side - that's what keeps this from degenerating into checking everything.
 void findHull(struct Point points[], int n, struct Point p1, struct Point p2, int side, struct Point hull[], int *hullSize) {
   int farthestIndex = -1;
-  int maxDist = 0;
+  long long maxDist = 0;
 
+  // of points just as far, the one nearest p1 along the line: they lie on a
+  // line parallel to p1-p2, and only its two ends are corners of the hull
   for (int i = 0; i < n; i++) {
     if (sideOfLine(p1, p2, points[i]) == side) {
-      int dist = distanceFromLine(p1, p2, points[i]);
-      if (dist > maxDist) {
+      long long dist = distanceFromLine(p1, p2, points[i]);
+      if (dist > maxDist ||
+          (dist == maxDist && farthestIndex != -1 &&
+           alongLine(p1, p2, points[i]) < alongLine(p1, p2, points[farthestIndex]))) {
         maxDist = dist;
         farthestIndex = i;
       }
@@ -66,12 +76,14 @@ void quickHull(struct Point points[], int n) {
   }
 
   // the leftmost and rightmost points are always on the hull - they
-  // anchor the initial dividing line
+  // anchor the initial dividing line. Of several with the same x, the lowest
+  // leftmost and the highest rightmost: those are corners, the rest of that
+  // side is a straight edge (and when every x is the same, they are its ends)
   int minIndex = 0, maxIndex = 0;
   for (int i = 1; i < n; i++) {
-    if (points[i].x < points[minIndex].x)
+    if (points[i].x < points[minIndex].x || (points[i].x == points[minIndex].x && points[i].y < points[minIndex].y))
       minIndex = i;
-    if (points[i].x > points[maxIndex].x)
+    if (points[i].x > points[maxIndex].x || (points[i].x == points[maxIndex].x && points[i].y > points[maxIndex].y))
       maxIndex = i;
   }
 
@@ -80,6 +92,12 @@ void quickHull(struct Point points[], int n) {
 
   struct Point hull[n];
   int hullSize = 0;
+
+  // every point the same: the hull is that one point
+  if (minPoint.x == maxPoint.x && minPoint.y == maxPoint.y) {
+    printf("Convex Hull:\n(%d, %d)\n", minPoint.x, minPoint.y);
+    return;
+  }
 
   // process both sides of the min-max line separately (upper hull, lower hull)
   findHull(points, n, minPoint, maxPoint, 1, hull, &hullSize);

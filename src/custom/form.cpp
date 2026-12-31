@@ -124,6 +124,22 @@ const Form::Field* Form::Need(const char* key) {
 
 std::optional<int> Form::Number(const Token& token, int lo, int hi, const std::string& why) {
   const std::string& t = token.text;
+  const auto refuse_number = [&](std::string message) {
+    const Field* field = nullptr;
+    for (const Field& f : fields_) {
+      if (f.line == token.line || std::any_of(f.lines.begin(), f.lines.end(),
+                                             [&](const auto& line) { return line.first == token.line; })) {
+        field = &f;
+        break;
+      }
+    }
+    if (field) {
+      const auto bad = std::make_pair(field->key, t);
+      if (std::find(refused_numbers_.begin(), refused_numbers_.end(), bad) != refused_numbers_.end()) return;
+      refused_numbers_.push_back(bad);
+    }
+    Refuse(token.line, std::move(message));
+  };
   std::size_t i = (t[0] == '-' || t[0] == '+') ? 1 : 0;
   const bool digits = i < t.size() && std::all_of(t.begin() + static_cast<long>(i), t.end(),
                                                   [](char c) { return std::isdigit(static_cast<unsigned char>(c)); });
@@ -131,7 +147,7 @@ std::optional<int> Form::Number(const Token& token, int lo, int hi, const std::s
     const bool decimal = t.find('.') != std::string::npos && std::any_of(t.begin(), t.end(), [](char c) {
                            return std::isdigit(static_cast<unsigned char>(c));
                          });
-    Refuse(token.line, decimal ? "`" + Shown(t) + "` is not a whole number. Only whole numbers are used here."
+    refuse_number(decimal ? "`" + Shown(t) + "` is not a whole number. Only whole numbers are used here."
                                : "`" + Shown(t) + "` is not a number.");
     return std::nullopt;
   }
@@ -142,7 +158,7 @@ std::optional<int> Form::Number(const Token& token, int lo, int hi, const std::s
   }
   if (t[0] == '-') value = -value;
   if (value < lo || value > hi) {
-    Refuse(token.line, Shown(t) + " is not between " + std::to_string(lo) + " and " + std::to_string(hi) + ": " +
+    refuse_number(Shown(t) + " is not between " + std::to_string(lo) + " and " + std::to_string(hi) + ": " +
                            why + ".");
     return std::nullopt;
   }
@@ -262,7 +278,6 @@ std::optional<std::vector<std::vector<int>>> Form::Rows(const char* key, int lo,
     if (static_cast<int>(rows[r].size()) != width) {
       Refuse(lines[r], "This row has " + std::to_string(rows[r].size()) + " numbers but the first has " +
                            std::to_string(width) + ". Every row must be as long as the first.");
-      return std::nullopt;
     }
   }
   if (!Ok()) return std::nullopt;

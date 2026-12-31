@@ -82,8 +82,16 @@ bool isStackEmpty(Stack *s) { return s->top == -1; }
 
 void push(Stack *s, TreeNode *node) {
   if (s->top == s->capacity - 1) {
-    s->capacity *= 2;
-    s->items = (TreeNode **)realloc(s->items, sizeof(TreeNode *) * s->capacity);
+    int newCapacity = s->capacity * 2;
+    TreeNode **items = (TreeNode **)realloc(s->items, sizeof(TreeNode *) * newCapacity);
+    if (items == NULL) {
+      free(s->items);
+      free(s);
+      fprintf(stderr, "Could not grow traversal stack.\n");
+      exit(EXIT_FAILURE);
+    }
+    s->items = items;
+    s->capacity = newCapacity;
   }
   s->items[++s->top] = node;
 }

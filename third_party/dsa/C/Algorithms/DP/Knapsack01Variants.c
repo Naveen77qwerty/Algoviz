@@ -33,14 +33,19 @@ int max(int a, int b) { return a > b ? a : b; }
  * @param w capacity still free
  * @return best value achievable from items i.. with w capacity left
  */
+// Items with negative weights are skipped.
 int topDown(int wt[], int val[], int n, int i, int w) {
+  if (n < 0 || n > MAX_N || i < 0 || i > n || w < 0 || w > MAX_W) {
+    printf("Knapsack dimensions out of range\n");
+    return -1;
+  }
   if (i == n)  // not w == 0 too: an item that weighs nothing still fits
     return 0;
   if (memo[i][w] != -1)
     return memo[i][w];
 
   int best = topDown(wt, val, n, i + 1, w);  // skip item i
-  if (wt[i] <= w)                            // or take it
+  if (wt[i] >= 0 && wt[i] <= w)                            // or take it
     best = max(best, val[i] + topDown(wt, val, n, i + 1, w - wt[i]));
   return memo[i][w] = best;
 }
@@ -56,9 +61,13 @@ int topDown(int wt[], int val[], int n, int i, int w) {
  * @return best total value that fits in the knapsack
  */
 int spaceOptimized(int wt[], int val[], int n, int capacity) {
+  if (n < 0 || n > MAX_N || capacity < 0 || capacity > MAX_W) {
+    printf("Knapsack dimensions out of range\n");
+    return -1;
+  }
   int dp[MAX_W + 1] = {0};
   for (int i = 0; i < n; i++)
-    for (int w = capacity; w >= wt[i]; w--)  // descending: dp[w - wt[i]] is still last row's
+    for (int w = capacity; wt[i] >= 0 && w >= wt[i]; w--)  // descending: dp[w - wt[i]] is still last row's
       dp[w] = max(dp[w], dp[w - wt[i]] + val[i]);
   return dp[capacity];
 }

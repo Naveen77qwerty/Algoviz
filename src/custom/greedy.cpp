@@ -23,7 +23,7 @@ std::vector<int> RowLines(const Form::Field& field) {
   return lines;
 }
 
-// A field with nothing after its key, or no field: the reader says which C line that breaks.
+// A field with nothing after its key.
 bool Empty(const Form& f, const char* key) {
   const Form::Field* field = f.Find(key);
   return field && field->tokens.empty();
@@ -36,22 +36,11 @@ constexpr int kLatest = 37;          // the ruler runs from 0 to here, with room
 
 std::string Pair(const Activity& a) { return "(" + S(a.start) + ", " + S(a.finish) + ")"; }
 
-// What activitySelection() takes, ties in finish kept in the order given, or turned round.
-std::vector<Activity> Selected(std::vector<Activity> acts, bool turned) {
-  if (turned) std::reverse(acts.begin(), acts.end());
-  std::stable_sort(acts.begin(), acts.end(), [](const Activity& a, const Activity& b) { return a.finish < b.finish; });
-  std::vector<Activity> out;
-  for (const auto& a : acts)
-    if (out.empty() || a.start >= out.back().finish) out.push_back(a);
-  return out;
-}
-
 Outcome RunActivities(const std::string& text) {
   Form f(text, {{"activities", "one activity a line: its start, then its finish, as 1 4"}});
   if (Empty(f, "activities")) {
-    f.Refuse(f.Find("activities")->line, "activitySelection() prints activities[0] before it looks at n, so with "
-                                         "none it reads past the array. Give at least one.");
-    return f.Refused();
+    f.Note(f.Find("activities")->line, "No activities: there is nothing to select.");
+    return f.Run(FilmActivitySelection({}));
   }
   const auto rows = f.Rows("activities", 0, kLatest, "the time line starts at 0, and 37 is what fits across",
                            kMostActivities, 2, "a bar a line, and 13 fit down");
@@ -73,13 +62,16 @@ Outcome RunActivities(const std::string& text) {
       f.Note(lines[r], Pair(acts[r]) + " takes no time: it is drawn as │ where it starts and ends.");
       break;
     }
-  const auto kept = Selected(acts, false), turned = Selected(acts, true);
-  for (std::size_t k = 0; k < std::min(kept.size(), turned.size()); ++k)
-    if (kept[k].start != turned[k].start) {
-      f.Note(0, Pair(kept[k]) + " and " + Pair(turned[k]) + " both finish at " + S(kept[k].finish) + ": qsort keeps "
-                "no order for ties, so the C may take either. As many are taken both ways.");
+  for (std::size_t r = 0; r < acts.size(); ++r) {
+    const Activity& a = acts[r];
+    const auto tie = std::find_if(acts.begin(), acts.end(), [&](const Activity& b) {
+      return a.finish == b.finish && a.start != b.start;
+    });
+    if (tie != acts.end()) {
+      f.Note(lines[r], Pair(a) + " and " + Pair(*tie) + " finish together: the earlier start is tried first.");
       break;
     }
+  }
   return f.Run(FilmActivitySelection(acts));
 }
 
@@ -94,11 +86,11 @@ std::vector<Example> ActivityExamples() {
           {"starting first is not the trick", "activities:\n0 10\n1 2\n3 4\n5 6"},
           {"back to back: a start may equal a finish", "activities:\n0 3\n3 6\n6 9"},
           {"all overlapping: only one", "activities:\n0 5\n1 6\n2 7\n3 8"},
-          {"finishing together: qsort picks", "activities:\n0 1\n2 4\n3 4\n4 6"},
+          {"finishing together: earlier start first", "activities:\n4 4\n2 4\n4 6"},
           {"one that takes no time", "activities:\n0 2\n2 2\n2 5"},
           {"a single activity", "activities:\n4 7"},
           {"finishes before it starts (refused)", "activities:\n5 3\n1 4"},
-          {"no activities (refused)", "activities:"},
+          {"no activities", "activities:"},
           {"time 38 (refused)", "activities:\n0 38"},
           {"three numbers on a line (refused)", "activities:\n1 2 3"}};
 }
@@ -114,24 +106,18 @@ Outcome RunCoins(const std::string& text) {
   const auto amount = f.Int("amount", -999, 999, "the amount is drawn at most three characters wide");
   if (!coins || !amount) return f.Refused();
   const int coins_line = f.Find("coins")->line, line = f.Find("amount")->line;
-  for (int c : *coins)
-    if (c <= 0) {
-      f.Refuse(coins_line, c == 0 ? "A coin of 0 never brings the amount down: while (coins[i] <= amount) would "
-                                    "take it for ever."
-                                  : "A coin of " + S(c) + " makes the amount grow: while (coins[i] <= amount) would "
-                                                          "never stop.");
-      return f.Refused();
-    }
   if (*amount < 0) {
     f.Refuse(line, "An amount below 0 can't be paid. The C would skip its loop and print \"Total coins: 0\" as if it "
                    "were done.");
     return f.Refused();
   }
+  if (std::any_of(coins->begin(), coins->end(), [](int c) { return c <= 0; }))
+    f.Note(coins_line, "Coins of 0 or less are skipped: only positive coins bring the amount down.");
   std::vector<int> sorted = *coins, used;
   std::sort(sorted.begin(), sorted.end(), std::greater<>());
   int left = *amount;
   for (std::size_t i = 0; i < sorted.size() && left > 0; ++i)
-    while (sorted[i] <= left) left -= sorted[i], used.push_back(sorted[i]);
+    while (sorted[i] > 0 && sorted[i] <= left) left -= sorted[i], used.push_back(sorted[i]);
   int wide = Width(*amount);
   for (int c : *coins) wide = std::max(wide, Width(c));
   const int fit = kCoinRoom / (wide + 1);
@@ -142,7 +128,7 @@ Outcome RunCoins(const std::string& text) {
     return f.Refused();
   }
   for (std::size_t k = 1; k < sorted.size(); ++k)
-    if (sorted[k] == sorted[k - 1]) {
+    if (sorted[k] > 0 && sorted[k] == sorted[k - 1]) {
       f.Note(coins_line, S(sorted[k]) + " is given twice: the first " + S(sorted[k]) + " takes all it can, so the "
                          "second is never used.");
       break;
@@ -153,7 +139,7 @@ Outcome RunCoins(const std::string& text) {
   best[0] = 0;
   for (std::size_t a = 1; a < best.size(); ++a)
     for (int c : *coins)
-      if (static_cast<std::size_t>(c) <= a && best[a - static_cast<std::size_t>(c)] + 1 < best[a]) {
+      if (c > 0 && static_cast<std::size_t>(c) <= a && best[a - static_cast<std::size_t>(c)] + 1 < best[a]) {
         best[a] = best[a - static_cast<std::size_t>(c)] + 1;
         last[a] = c;
       }
@@ -189,7 +175,7 @@ std::vector<Example> CoinExamples() {
           {"no way at all", "coins: 4 6\namount: 7"},
           {"a coin given twice", "coins: 5 5 1\namount: 12"},
           {"nothing to pay", "coins: 1 2 5\namount: 0"},
-          {"a coin of 0 (refused)", "coins: 0 1 2\namount: 5"},
+          {"skip a coin of 0", "coins: 0 1 2\namount: 5"},
           {"a negative amount (refused)", "coins: 1 2 5\namount: -4"},
           {"too many coins to draw (refused)", "coins: 1\namount: 30"}};
 }
@@ -218,11 +204,8 @@ Outcome RunKnapsack(const std::string& text) {
         return f.Refused();
       }
       const int w = row[0];
-      if (w == 0)
-        f.Refuse(lines[r], "A weight of 0 makes value / weight divide by 0: the ratio is inf, or NaN for 0 / 0, and "
-                           "NaN breaks qsort's order.");
-      else if (w < 0)
-        f.Refuse(lines[r], "A weight of " + S(w) + " would make room in the bag as it is taken: weights start at 1.");
+      if (w < 0)
+        f.Refuse(lines[r], "A weight of " + S(w) + " would make room in the bag as it is taken: weights start at 0.");
       else if (w > 99)
         f.Refuse(lines[r], "A weight of " + S(w) + ": up to 99 keeps \"taken\", like 41/99, five characters wide.");
       items.push_back({row[0], row[1]});
@@ -233,33 +216,22 @@ Outcome RunKnapsack(const std::string& text) {
   const int capacity_line = f.Find("capacity")->line;
   const int items_line = f.Find("items") ? f.Find("items")->line : capacity_line;
   if (n == 0) f.Note(items_line, "No items: the loop has nothing to take, so the bag stays empty, worth 0.");
+  for (int k = 0; k < n; ++k) {
+    const Item& item = items[static_cast<std::size_t>(k)];
+    const int line = lines[static_cast<std::size_t>(k)];
+    if (item.value < 0)
+      f.Note(line, Letter(k) + " is worth less than nothing, so it is skipped.");
+    else if (item.weight == 0)
+      f.Note(line, Letter(k) + " weighs nothing, so it is taken whole even at capacity 0.");
+  }
   for (int a = 0; a < n; ++a)
     for (int b = a + 1; b < n; ++b) {
       const Item &x = items[static_cast<std::size_t>(a)], &y = items[static_cast<std::size_t>(b)];
-      if (x.value * y.weight != y.value * x.weight) continue;
+      if (x.weight == 0 || y.weight == 0 || x.value < 0 || x.value * y.weight != y.value * x.weight) continue;
       f.Note(items_line, Letter(a) + " and " + Letter(b) + " are worth the same per unit: qsort may take either first, "
                          "and the bag is worth the same.");
       a = b = n;
     }
-  // what the loop takes, best per unit first, as the film sorts them
-  std::vector<int> order(items.size());
-  for (int k = 0; k < n; ++k) order[static_cast<std::size_t>(k)] = k;
-  const auto ratio = [&](int k) {
-    const Item& it = items[static_cast<std::size_t>(k)];
-    return static_cast<double>(it.value) / it.weight;
-  };
-  std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return ratio(a) > ratio(b); });
-  int remaining = *capacity;
-  for (std::size_t k = 0; k < order.size() && remaining > 0; ++k) {
-    const Item& it = items[static_cast<std::size_t>(order[k])];
-    if (it.value < 0) {
-      f.Note(lines[static_cast<std::size_t>(order[k])],
-             Letter(order[k]) + " is worth less than nothing, yet fractionalKnapsack() takes it while there is room: "
-                              "it never checks a value.");
-      break;
-    }
-    remaining -= std::min(remaining, it.weight);
-  }
   return f.Run(FilmFractionalKnapsack({items, *capacity}));
 }
 
@@ -277,7 +249,7 @@ std::vector<Example> KnapsackExamples() {
           {"everything fits", "items:\n3 9\n2 4\ncapacity: 10"},
           {"a bag that holds nothing", "items:\n3 9\n2 4\ncapacity: 0"},
           {"no items", "items:\ncapacity: 5"},
-          {"a weight of 0 (refused)", "items:\n0 10\n2 4\ncapacity: 5"},
+          {"a weight of 0 in a full bag", "items:\n0 10\n2 4\ncapacity: 0"},
           {"8 items (refused)", "items:\n1 1\n1 2\n1 3\n1 4\n1 5\n1 6\n1 7\n1 8\ncapacity: 5"},
           {"a weight with no value (refused)", "items:\n3\ncapacity: 5"}};
 }
@@ -295,8 +267,8 @@ Outcome RunKadane(const std::string& text) {
   const int line = f.Find("values")->line;
   const std::vector<int>& a = *values;
   if (a.empty()) {
-    f.Refuse(line, "kadane() starts from arr[0] before it looks at n, so with no numbers it reads past the array.");
-    return f.Refused();
+    f.Note(line, "No values: the maximum sum is 0.");
+    return f.Run(FilmKadane(a));
   }
   // the widest number drawn, in its row: a value, or cur or best as they grow
   int widest = a[0], cur = a[0], best = a[0];
@@ -332,7 +304,7 @@ std::vector<Example> KadaneExamples() {
           {"a dip worth crossing", "values: 5 -2 5"},
           {"a dip not worth crossing", "values: 3 -9 4"},
           {"one number", "values: 7"},
-          {"no numbers (refused)", "values:"},
+          {"no numbers", "values:"},
           {"sums too wide to draw (refused)", "values: 999 999 999 999 999 999 999 999 999 999"}};
 }
 
@@ -471,11 +443,6 @@ Outcome RunHuffman(const std::string& text) {
     }
   }
   const int n = static_cast<int>(letters.chars.size());
-  if (n == 0) {
-    f.Refuse(line, "With no letters the heap is empty, and huffmanCoding() still takes a root out of it: garbage, "
-                   "then a crash.");
-    return f.Refused();
-  }
   if (n > kMostLetters) {
     f.Refuse(line, S(n) + " letters: the tree has a leaf for each along its bottom, and 7 fit across with their "
                           "labels apart.");
@@ -490,9 +457,8 @@ Outcome RunHuffman(const std::string& text) {
     return f.Refused();
   }
   letters.counts = *counts;
-  if (n == 1)
-    f.Note(line, "One letter: the root is its leaf, so printCodes() prints \"" + std::string(1, letters.chars[0]) +
-                     ": \" with an empty code. A real encoder would give it one bit.");
+  if (n == 0) f.Note(line, "No letters: there are no codes to print.");
+  if (n == 1) f.Note(line, "One letter: it gets the one-bit code 0.");
   // a tie that matters: the second and third smallest are equal, so which one is joined is the heap's choice
   std::multiset<int> heap(counts->begin(), counts->end());
   while (heap.size() > 1) {
@@ -522,9 +488,9 @@ std::vector<Example> HuffmanExamples() {
           {"all the same count: a balanced tree", "letters: a b c d\ncounts: 5 5 5 5"},
           {"doubling counts: a long thin tree", "letters: a b c d e f\ncounts: 1 2 4 8 16 32"},
           {"two letters: a bit each", "letters: x y\ncounts: 3 7"},
-          {"one letter: an empty code", "letters: a\ncounts: 10"},
+          {"one letter: code 0", "letters: a\ncounts: 10"},
           {"a tie: the heap decides", "letters: a b c d\ncounts: 2 3 3 4"},
-          {"no letters (refused)", "letters:\ncounts:"},
+          {"no letters", "letters:\ncounts:"},
           {"a letter twice (refused)", "letters: a b a\ncounts: 1 2 3"},
           {"8 letters (refused)", "letters: a b c d e f g h\ncounts: 1 2 3 4 5 6 7 8"},
           {"a count of 0 (refused)", "letters: a b\ncounts: 0 4"},
@@ -537,8 +503,8 @@ void AddGreedy(Customs& all) {
   const std::string g = "Algorithms/Greedy/";
   all[g + "ActivitySelection"] = {"activities: one a line, start then finish, from 0 to 37; up to 13", ActivityText,
                                   RunActivities, ActivityExamples()};
-  all[g + "CoinChange"] = {"coins: 1 to 999 each; amount: 0 to 999", CoinText, RunCoins, CoinExamples()};
-  all[g + "FractionalKnapsack"] = {"items: one a line, weight 1 to 99 then value; up to 7 · capacity: 0 to 999",
+  all[g + "CoinChange"] = {"coins: -999 to 999; amount: 0 to 999", CoinText, RunCoins, CoinExamples()};
+  all[g + "FractionalKnapsack"] = {"items: one a line, weight 0 to 99 then value; up to 7 · capacity: 0 to 999",
                                    KnapsackText, RunKnapsack, KnapsackExamples()};
   all[g + "Kadane"] = {"values: up to 15 numbers, -999 to 999", KadaneText, RunKadane, KadaneExamples()};
   all[g + "GaleShapley"] = {"men: 4 lines, each 0 to 3 once · women: the same", GaleShapleyText, RunGaleShapley,

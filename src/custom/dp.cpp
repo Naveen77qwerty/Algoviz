@@ -36,13 +36,12 @@ Outcome RunFibonacci(const std::string& text) {
   if (!n) return f.Refused();
   const int line = f.Find("n")->line;
   if (*n < 0) {
-    f.Refuse(line, "The sequence starts at F(0). The C returns n itself for any n <= 1, so F(" + S(*n) +
-                       ") would come out as " + S(*n) + ".");
+    f.Refuse(line, "The sequence starts at F(0); the C rejects negative indices and returns -1.");
   } else if (*n > 92) {
     f.Refuse(line, "F(" + S(*n) + ") is too big for a long long: F(92) is the last that fits, and past it the "
                    "sum overflows.");
   } else if (kWay == Way::Variants && *n > 91) {
-    f.Refuse(line, "memo[] holds F(0) to F(91) (#define MAX_N 91), so topDown(92) would write past its end.");
+    f.Refuse(line, "The variants reject indices past 91: fast doubling also computes the next Fibonacci number.");
   } else if (kWay == Way::Table && *n > 20) {
     f.Refuse(line, "dp[] has a cell for each of 0 to n, nine a row, and up to F(20) = 6765 the cells fit across.");
   } else if (kWay == Way::Variants && *n > 6) {
@@ -68,21 +67,8 @@ Outcome RunCoins(const std::string& text) {
   if (!coins || !amount) return f.Refused();
   const int coins_line = f.Find("coins")->line, line = f.Find("amount")->line;
   const int most = kWay == Way::Table ? 15 : 14;
-  for (int c : *coins) {
-    if (c < 0) {
-      f.Refuse(coins_line, "A coin of " + S(c) + " would look at the amount " + S(-c) + " above the one being made, "
-                           "past what is worked out so far.");
-      return f.Refused();
-    }
-    if (c == 0 && kWay == Way::Variants) {
-      f.Refuse(coins_line, "A coin of 0 never brings the amount down: topDown() would call itself on the same "
-                           "amount for ever.");
-      return f.Refused();
-    }
-  }
   if (*amount < 0) {
-    f.Refuse(line, kWay == Way::Table ? "int dp[amount + 1] needs a size of 1 or more, so the amount starts at 0."
-                                      : "bfs() would start at dist[amount], before the start of the array.");
+    f.Refuse(line, "A negative amount is not supported: the C returns -1.");
     return f.Refused();
   }
   if (*amount > most) {
@@ -90,10 +76,11 @@ Outcome RunCoins(const std::string& text) {
                        S(most + 1) + " fit across: 0 to " + S(most) + ".");
     return f.Refused();
   }
-  if (std::find(coins->begin(), coins->end(), 0) != coins->end())
-    f.Note(coins_line, "A coin of 0 leaves the amount as it was: dp[i] would be made from dp[i] itself, not known "
-                       "yet, so it never helps.");
-  if (const auto twice = Twice(*coins))
+  if (std::any_of(coins->begin(), coins->end(), [](int c) { return c <= 0; }))
+    f.Note(coins_line, kWay == Way::Table ? "coinChange() skips coins of 0 or less."
+                                          : "Both ways skip coins of 0 or less: only positive coins bring "
+                                            "the amount down.");
+  if (const auto twice = Twice(*coins); twice && (kWay == Way::Table || *twice > 0))
     f.Note(coins_line, S(*twice) + " is given twice: the second " + S(*twice) + " only tries what the first did.");
   std::vector<bool> made(static_cast<std::size_t>(*amount) + 1, false);
   made[0] = true;
@@ -141,8 +128,8 @@ Outcome RunKnapsack(const std::string& text) {
   }
   for (int w : *weights)
     if (w < 0) {
-      f.Refuse(weights_line, "A weight of " + S(w) + " would make room as it is taken: w - weight would point past "
-                             "the room the table has.");
+      f.Refuse(weights_line, "A weight of " + S(w) +
+                                 " is skipped by the C code; this display accepts nonnegative weights only.");
       return f.Refused();
     }
   if (*capacity < 0) {
@@ -201,8 +188,8 @@ Outcome RunSubset(const std::string& text) {
   const int set_line = f.Find("set")->line, line = f.Find("sum")->line;
   for (int v : *set)
     if (v < 0) {
-      f.Refuse(set_line, "A value of " + S(v) + " would look at the sum " + S(-v) + " above the one being made, past "
-                         "the table.");
+      f.Refuse(set_line, "A value of " + S(v) +
+                             " is skipped by the C code; this display accepts nonnegative values only.");
       return f.Refused();
     }
   if (*sum < 0) {
@@ -289,11 +276,6 @@ Outcome RunLis(const std::string& text) {
                              "15 columns two characters wide is what fits across");
   if (!values) return f.Refused();
   const int line = f.Find("values")->line, n = static_cast<int>(values->size());
-  if (n == 0 && kWay == Way::Table) {
-    f.Refuse(line, "int dp[n] with n = 0 is not allowed in C, and maxLen starts at 1, so it would say 1 for "
-                   "nothing.");
-    return f.Refused();
-  }
   int wide = Width(n), widest = 0;
   for (int v : *values)
     if (Width(v) > wide) wide = Width(v), widest = v;
@@ -320,9 +302,8 @@ Outcome RunChain(const std::string& text) {
                             "7 sizes make 6 matrices, and that is what fits across");
   if (!sizes) return f.Refused();
   const int line = f.Find("sizes")->line;
-  if (sizes->size() < 2) {
-    f.Refuse(line, "Matrix i is sizes[i-1] × sizes[i], so even one matrix needs 2 sizes. With fewer, the answer, "
-                   "dp[1][n-1], is outside the table.");
+  if (kWay == Way::Variants && sizes->size() < 2) {
+    f.Refuse(line, "Matrix i is sizes[i-1] × sizes[i], so even one matrix needs 2 sizes.");
     return f.Refused();
   }
   for (int s : *sizes)
@@ -330,6 +311,7 @@ Outcome RunChain(const std::string& text) {
       f.Refuse(line, "A size of " + S(s) + ": a matrix has at least one row and one column.");
       return f.Refused();
     }
+  if (sizes->size() < 2) f.Note(line, "No matrices: the answer is 0 multiplications.");
   if (sizes->size() == 2) f.Note(line, "One matrix: there is nothing to multiply, so the answer is 0.");
   return f.Run(kWay == Way::Table ? FilmMatrixChain(*sizes) : FilmMatrixChainVariants(*sizes));
 }
@@ -363,13 +345,13 @@ std::vector<Example> CoinExamples(Way way) {
             {"nothing to make", "coins: 1 2\namount: 0"},
             {"a coin of 0", "coins: 0 1 3\namount: 5"},
             {"a coin twice", "coins: 2 2 5\namount: 9"},
-            {"a negative coin (refused)", "coins: -2 3\namount: 5"},
+            {"a negative coin is skipped", "coins: -2 3\namount: 5"},
             {"amount 16 (refused)", "coins: 1\namount: 16"}};
   return {{"CoinChangeVariants.c's own coins, for 11", "coins: 1 5 6 9\namount: 11"},
           {"the same, for 13", "coins: 1 5 6 9\namount: 13"},
           {"{5, 10} can't make 3", "coins: 5 10\namount: 3"},
           {"nothing to make", "coins: 1 5 6 9\namount: 0"},
-          {"a coin of 0 (refused)", "coins: 0 1\namount: 3"},
+          {"skip a coin of 0", "coins: 0 1\namount: 3"},
           {"amount 15 (refused)", "coins: 1\namount: 15"}};
 }
 
@@ -438,16 +420,15 @@ std::vector<Example> LcsExamples(Way way) {
 }
 
 std::vector<Example> LisExamples(Way way) {
-  std::vector<Example> all = {{way == Way::Table ? "LongestIncreasingSubsequence.c's own values"
-                                                 : "LongestIncreasingSubsequenceVariants.c's own values",
-                               "values: 10 9 2 5 3 7 101 18"},
-                              {"already increasing", "values: 1 2 3 4 5"},
-                              {"decreasing: runs of 1", "values: 5 4 3 2 1"},
-                              {"equal values", "values: 3 3 3 3"},
-                              {"one value", "values: 7"},
-                              {"16 values (refused)", "values: 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16"}};
-  all.push_back(way == Way::Table ? Example{"no values (refused)", "values:"} : Example{"no values", "values:"});
-  return all;
+  return {{way == Way::Table ? "LongestIncreasingSubsequence.c's own values"
+                             : "LongestIncreasingSubsequenceVariants.c's own values",
+           "values: 10 9 2 5 3 7 101 18"},
+          {"already increasing", "values: 1 2 3 4 5"},
+          {"decreasing: runs of 1", "values: 5 4 3 2 1"},
+          {"equal values", "values: 3 3 3 3"},
+          {"one value", "values: 7"},
+          {"16 values (refused)", "values: 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16"},
+          {"no values", "values:"}};
 }
 
 std::vector<Example> ChainExamples(Way way) {
@@ -457,7 +438,7 @@ std::vector<Example> ChainExamples(Way way) {
           {"the order matters a lot", "sizes: 10 30 5 60"},
           {"one matrix", "sizes: 4 5"},
           {"all square", "sizes: 5 5 5 5"},
-          {"one size (refused)", "sizes: 5"},
+          {way == Way::Table ? "one size: no matrices" : "one size (refused)", "sizes: 5"},
           {"a size of 0 (refused)", "sizes: 4 0 3"},
           {"8 sizes (refused)", "sizes: 2 3 4 5 6 7 8 9"}};
 }
@@ -469,9 +450,9 @@ void AddDynamicProgramming(Customs& all) {
   all[d + "Fibonacci"] = {"n: 0 to 20", FibonacciText, RunFibonacci<Way::Table>, FibonacciExamples()};
   all[d + "FibonacciVariants"] = {"n: 0 to 6", FibonacciVariantsText, RunFibonacci<Way::Variants>,
                                   FibonacciVariantsExamples()};
-  all[d + "CoinChange"] = {"coins: up to 12, 0 to 99 · amount: 0 to 15", CoinText, RunCoins<Way::Table>,
+  all[d + "CoinChange"] = {"coins: up to 12, -99 to 99 · amount: 0 to 15", CoinText, RunCoins<Way::Table>,
                            CoinExamples(Way::Table)};
-  all[d + "CoinChangeVariants"] = {"coins: up to 12, 1 to 99 · amount: 0 to 14", CoinText, RunCoins<Way::Variants>,
+  all[d + "CoinChangeVariants"] = {"coins: up to 12, -99 to 99 · amount: 0 to 14", CoinText, RunCoins<Way::Variants>,
                                    CoinExamples(Way::Variants)};
   all[d + "Knapsack01"] = {"weights, values: up to 7 items · capacity: up to 15", KnapsackText,
                            RunKnapsack<Way::Table>, KnapsackExamples(Way::Table)};
@@ -489,11 +470,11 @@ void AddDynamicProgramming(Customs& all) {
                                          RunWords<Pair::Lcs, Way::Table>, LcsExamples(Way::Table)};
   all[d + "LongestCommonSubsequenceVariants"] = {"a: up to 10 letters · b: up to 14; quote to keep spaces", LcsText,
                                                  RunWords<Pair::Lcs, Way::Variants>, LcsExamples(Way::Variants)};
-  all[d + "LongestIncreasingSubsequence"] = {"values: 1 to 15 numbers, -999 to 999", LisText, RunLis<Way::Table>,
+  all[d + "LongestIncreasingSubsequence"] = {"values: up to 15 numbers, -999 to 999", LisText, RunLis<Way::Table>,
                                              LisExamples(Way::Table)};
   all[d + "LongestIncreasingSubsequenceVariants"] = {"values: up to 15 numbers, -999 to 999", LisText,
                                                      RunLis<Way::Variants>, LisExamples(Way::Variants)};
-  all[d + "MatrixChainMultiplication"] = {"sizes: 2 to 7, each 1 to 99", ChainText, RunChain<Way::Table>,
+  all[d + "MatrixChainMultiplication"] = {"sizes: up to 7, each 1 to 99", ChainText, RunChain<Way::Table>,
                                           ChainExamples(Way::Table)};
   all[d + "MatrixChainMultiplicationVariants"] = {"sizes: 2 to 7, each 1 to 99", ChainText, RunChain<Way::Variants>,
                                                   ChainExamples(Way::Variants)};

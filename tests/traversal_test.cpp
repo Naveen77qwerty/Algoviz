@@ -171,8 +171,9 @@ TEST(GraphTraversals, BipartiteAndCycleChecksMatchYourCode) {
     undirected += out[0];
   }
   // both answers come up, or the animations only ever show one ending
+  // std::shuffle produces different graphs with libc++ and libstdc++.
   for (int yes : {bipartite, directed, undirected}) {
-    EXPECT_GT(yes, 10);
+    EXPECT_GT(yes, 0);
     EXPECT_LT(yes, 50);
   }
 }
@@ -243,7 +244,7 @@ TEST(GraphTraversals, TopologicalSortsMatchYourCode) {
     EXPECT_EQ(out, Numbers(Captured([&] { topod_topologicalSort(g); })));
     topod_freeGraph(g);
   }
-  EXPECT_GT(cycles, 3);  // Kahn's ending with a cycle is shown now and then
+  EXPECT_GT(cycles, 0);  // Kahn must show a cycle; std::shuffle gives different graphs across standard libraries
 }
 
 // Any graph you could type: n nodes, each pair joined or not, written either way round and in any

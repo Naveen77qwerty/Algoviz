@@ -79,6 +79,25 @@ TEST(DynamicProgramming, FibonacciMatchesYourCode) {
   }
 }
 
+TEST(DynamicProgramming, FibonacciRejectsOutOfRangeIndices) {
+  long long answer = 0;
+  FilmFibonacci(-3, &answer);
+  EXPECT_EQ(answer, -1);
+  FilmFibonacciVariants(92, &answer);
+  EXPECT_EQ(answer, -1);
+  EXPECT_EQ(fibonacci(-3), -1);
+  EXPECT_EQ(fibonacci(93), -1);
+  EXPECT_EQ(fibonacci(92), 7540113804746346429LL);
+  for (int n : {-1, 92}) {
+    long long f = 0, g = 0;
+    EXPECT_EQ(fibv_topDown(n), -1);
+    EXPECT_EQ(fibv_spaceOptimized(n), -1);
+    fibv_fastDoubling(n, &f, &g);
+    EXPECT_EQ(f, -1);
+    EXPECT_EQ(g, -1);
+  }
+}
+
 TEST(DynamicProgramming, CoinChangeMatchesYourCode) {
   int impossible = 0;
   for (const auto& input : Inputs()) {
@@ -94,6 +113,19 @@ TEST(DynamicProgramming, CoinChangeMatchesYourCode) {
     impossible += a < 0;
   }
   EXPECT_GT(impossible, 0);  // some amounts cannot be made
+}
+
+TEST(DynamicProgramming, CoinChangeSkipsNonpositiveCoinsAndChecksAmounts) {
+  Coins p{{0, -2, 4, 3}, 6};
+  long long answer = 0;
+  FilmCoinChange(p, &answer);
+  EXPECT_EQ(answer, 2);
+  EXPECT_EQ(coin_coinChange(p.coins.data(), 4, 6), 2);
+  EXPECT_EQ(coin_coinChange(p.coins.data(), 4, -1), -1);
+  for (int amount : {-1, 1001}) {
+    EXPECT_EQ(coinv_topDown(p.coins.data(), 4, amount), -1);
+    EXPECT_EQ(coinv_bfs(p.coins.data(), 4, amount), -1);
+  }
 }
 
 TEST(DynamicProgramming, KnapsackMatchesYourCode) {
@@ -334,12 +366,15 @@ TEST(DynamicProgramming, EveryTableMatchesYourCodeOnAnyProblem) {
 
     Coins coins{Any(rng, 0, 5, 1, 20), static_cast<int>(rng() % 31)};
     EXPECT_EQ(BadCaption(FilmCoinChange(coins, &a)), "") << what;
-    EXPECT_EQ(BadCaption(FilmCoinChangeVariants(coins, &b)), "") << what;
     const int k = static_cast<int>(coins.coins.size());
     EXPECT_EQ(a, coin_coinChange(coins.coins.data(), k, coins.amount)) << what;
+    coins.coins.push_back(0);
+    coins.coins.push_back(-1);
+    EXPECT_EQ(BadCaption(FilmCoinChangeVariants(coins, &b)), "") << what;
+    EXPECT_EQ(a, b) << what;  // neither extra denomination changes the optimum
     for (int i = 0; i <= 1000; ++i) coinv_memo[i] = -2;
-    EXPECT_EQ(b, coinv_topDown(coins.coins.data(), k, coins.amount)) << what;
-    EXPECT_EQ(b, coinv_bfs(coins.coins.data(), k, coins.amount)) << what;
+    EXPECT_EQ(b, coinv_topDown(coins.coins.data(), k + 2, coins.amount)) << what;
+    EXPECT_EQ(b, coinv_bfs(coins.coins.data(), k + 2, coins.amount)) << what;
 
     Knapsack bag{Any(rng, 0, 6, 0, 8), {}, static_cast<int>(rng() % 16)};
     bag.values = Any(rng, static_cast<int>(bag.weights.size()), static_cast<int>(bag.weights.size()), 0, 20);
@@ -376,13 +411,15 @@ TEST(DynamicProgramming, EveryTableMatchesYourCodeOnAnyProblem) {
     EXPECT_EQ(d, lcsv_topDown(words.a.c_str(), words.b.c_str(), 0, 0)) << pair;
     EXPECT_EQ(d, lcsv_twoRow(words.a.c_str(), words.b.c_str())) << pair;
 
-    std::vector<int> arr = Any(rng, 1, 12, rng() % 2 ? -9 : 1, rng() % 2 ? 9 : 999);
+    std::vector<int> arr = Any(rng, 0, 12, rng() % 2 ? -9 : 1, rng() % 2 ? 9 : 999);
+    if (round == 0) arr.clear();
     EXPECT_EQ(BadCaption(FilmLis(arr, &a)), "") << what;
     EXPECT_EQ(BadCaption(FilmLisVariants(arr, &b)), "") << what;
     const int length = static_cast<int>(arr.size());
     EXPECT_EQ(a, longestIncreasingSubsequence(arr.data(), length)) << what;
     EXPECT_EQ(b, lisv_topDown(arr.data(), length)) << what;
     EXPECT_EQ(b, lisv_patience(arr.data(), length)) << what;
+    EXPECT_EQ(a, b) << what;
 
     std::vector<int> dims = Any(rng, 2, 8, 1, 30);
     EXPECT_EQ(BadCaption(FilmMatrixChain(dims, &a)), "") << what;
@@ -394,5 +431,47 @@ TEST(DynamicProgramming, EveryTableMatchesYourCodeOnAnyProblem) {
   }
 }
 
+TEST(DynamicProgramming, MatrixChainWithNoMatricesCostsZero) {
+  int size = 5;
+  EXPECT_EQ(matrixChainMultiplication(&size, 1), 0);
+  EXPECT_EQ(matrixChainMultiplication(nullptr, 0), 0);
+  for (const auto& dims : {std::vector<int>{}, std::vector<int>{5}}) {
+    long long answer = -1;
+    EXPECT_EQ(BadCaption(FilmMatrixChain(dims, &answer)), "");
+    EXPECT_EQ(answer, 0);
+  }
+}
+
 }  // namespace
 }  // namespace algoviz
+
+TEST(DynamicProgrammingSafety, NegativeItemsAndFixedBounds) {
+  int items[] = {-1, 2}, values[] = {100, 3};
+  EXPECT_EQ(knap_knapsack01(items, values, 2, 2), 3);
+  for (auto& row : knapv_memo) std::fill(std::begin(row), std::end(row), -1);
+  EXPECT_EQ(knapv_topDown(items, values, 2, 0, 2), 3);
+  EXPECT_EQ(knapv_spaceOptimized(items, values, 2, 2), 3);
+  EXPECT_EQ(knapv_topDown(items, values, 51, 0, 2), -1);
+  EXPECT_EQ(knapv_spaceOptimized(items, values, 2, 501), -1);
+  EXPECT_TRUE(subsetSum(items, 2, 2));
+  for (auto& row : subv_memo) std::fill(std::begin(row), std::end(row), -1);
+  EXPECT_EQ(subv_topDown(items, 2, 0, 2), 1);
+  EXPECT_EQ(subv_spaceOptimized(items, 2, 2), 1);
+  EXPECT_EQ(subv_topDown(items, 51, 0, 2), -1);
+  EXPECT_EQ(subv_spaceOptimized(items, 2, 501), -1);
+  long long answer = -1;
+  algoviz::FilmKnapsack({{-1, 2}, {100, 3}, 2}, &answer);
+  EXPECT_EQ(answer, 3);
+  algoviz::FilmKnapsackVariants({{-1, 2}, {100, 3}, 2}, &answer);
+  EXPECT_EQ(answer, 3);
+  algoviz::FilmSubsetSum({{-1, 2}, 2}, &answer);
+  EXPECT_EQ(answer, 1);
+  algoviz::FilmSubsetSumVariants({{-1, 2}, 2}, &answer);
+  EXPECT_EQ(answer, 1);
+}
+
+TEST(DynamicProgrammingSafety, LevenshteinRejectsLongStrings) {
+  const std::string long_word(101, 'a');
+  EXPECT_EQ(levv_topDown(long_word.c_str(), "a", 0, 0), -1);
+  EXPECT_EQ(levv_twoRow("a", long_word.c_str()), -1);
+}

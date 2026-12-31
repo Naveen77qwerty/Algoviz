@@ -30,7 +30,7 @@ int isSafe(int grid[N][N], int row, int col, int num) {
   return 1;
 }
 
-int solveSudoku(int grid[N][N]) {
+int solveCells(int grid[N][N]) {
   for (int row = 0; row < N; row++) {
     for (int col = 0; col < N; col++) {
       if (grid[row][col] == 0) {
@@ -38,7 +38,7 @@ int solveSudoku(int grid[N][N]) {
           if (isSafe(grid, row, col, num)) {
             grid[row][col] = num;
 
-            if (solveSudoku(grid)) {
+            if (solveCells(grid)) {
               return 1;
             }
 
@@ -54,6 +54,31 @@ int solveSudoku(int grid[N][N]) {
 
   // no empty cells left means the board is fully and correctly filled
   return 1;
+}
+
+// the digits given must break no rule either: isSafe() only ever checks the
+// ones the search places, so a grid given 5 twice in a row could be filled
+// around it and look solved. Each given digit is checked against the rest.
+int validGrid(int grid[N][N]) {
+  for (int row = 0; row < N; row++) {
+    for (int col = 0; col < N; col++) {
+      int num = grid[row][col];
+      if (num == 0)
+        continue;
+      if (num < 1 || num > 9)
+        return 0;
+      grid[row][col] = 0;  // so it is not compared with itself
+      int ok = isSafe(grid, row, col, num);
+      grid[row][col] = num;
+      if (!ok)
+        return 0;
+    }
+  }
+  return 1;
+}
+
+int solveSudoku(int grid[N][N]) {
+  return validGrid(grid) && solveCells(grid);
 }
 
 void printGrid(int grid[N][N]) {

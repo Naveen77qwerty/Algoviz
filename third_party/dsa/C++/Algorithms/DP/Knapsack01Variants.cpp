@@ -22,6 +22,7 @@ using namespace std;
  * @param memo memo[i][w], -1 if not computed yet
  * @return best value achievable from items i.. with w capacity left
  */
+// Items with negative weights are skipped.
 int topDown(const vector<int> &wt, const vector<int> &val, int i, int w,
             vector<vector<int>> &memo) {
     if (i == (int)wt.size())  // not w == 0 too: an item that weighs nothing still fits
@@ -30,7 +31,7 @@ int topDown(const vector<int> &wt, const vector<int> &val, int i, int w,
         return memo[i][w];
 
     int best = topDown(wt, val, i + 1, w, memo);  // skip item i
-    if (wt[i] <= w)                               // or take it
+    if (wt[i] >= 0 && wt[i] <= w)                               // or take it
         best = max(best, val[i] + topDown(wt, val, i + 1, w - wt[i], memo));
     return memo[i][w] = best;
 }
@@ -47,7 +48,7 @@ int topDown(const vector<int> &wt, const vector<int> &val, int i, int w,
 int spaceOptimized(const vector<int> &wt, const vector<int> &val, int capacity) {
     vector<int> dp(capacity + 1, 0);
     for (size_t i = 0; i < wt.size(); i++)
-        for (int w = capacity; w >= wt[i]; w--)  // descending: dp[w - wt[i]] is still last row's
+        for (int w = capacity; wt[i] >= 0 && w >= wt[i]; w--)  // descending: dp[w - wt[i]] is still last row's
             dp[w] = max(dp[w], dp[w - wt[i]] + val[i]);
     return dp[capacity];
 }

@@ -8,6 +8,9 @@
 #include <stdio.h>
 
 int matrixChainMultiplication(int dims[], int n) {
+  if (n < 2)
+    return 0;  // fewer than two sizes describe no matrices
+
   int dp[n][n];
 
   // a single matrix costs nothing to "multiply" - base case

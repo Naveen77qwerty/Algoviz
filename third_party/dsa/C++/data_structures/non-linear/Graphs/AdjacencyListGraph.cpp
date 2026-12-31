@@ -19,6 +19,11 @@ public:
     // undirected, so the edge goes in both lists
     void addEdge(int src, int dest)
     {
+        if (src < 0 || dest < 0 || src >= numVertices || dest >= numVertices) {
+            cout << "Vertex out of range\n";
+            return;
+        }
+
         adjLists[src].push_back(dest);
         adjLists[dest].push_back(src);
     }

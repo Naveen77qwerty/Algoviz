@@ -28,11 +28,15 @@ int topDown(const vector<int> &coins, int amount, vector<int> &memo) {
         return 0;
     if (amount < 0)
         return IMPOSSIBLE;
+    if (static_cast<size_t>(amount) >= memo.size())
+        return IMPOSSIBLE;
     if (memo[amount] != UNSOLVED)
         return memo[amount];
 
     int best = IMPOSSIBLE;
     for (int coin : coins) {
+        if (coin <= 0)
+            continue;
         int sub = topDown(coins, amount - coin, memo);
         if (sub != IMPOSSIBLE && (best == IMPOSSIBLE || sub + 1 < best))
             best = sub + 1;
@@ -49,6 +53,8 @@ int topDown(const vector<int> &coins, int amount, vector<int> &memo) {
  * @return minimum coin count, or -1 if the amount cannot be made
  */
 int bfs(const vector<int> &coins, int amount) {
+    if (amount < 0)
+        return IMPOSSIBLE;
     if (amount == 0)
         return 0;
 
@@ -61,6 +67,8 @@ int bfs(const vector<int> &coins, int amount) {
         int cur = q.front();
         q.pop();
         for (int coin : coins) {
+            if (coin <= 0)
+                continue;
             int next = cur - coin;
             if (next < 0 || dist[next] != -1)
                 continue;

@@ -60,6 +60,11 @@ std::vector<std::string> LettersOf(const std::string& s) {
 
 Trace FilmFibonacciVariants(int n, long long* answer) {
   Film film;
+  if (n < 0 || n > 91) {
+    film.Shot({}, "Fibonacci index must be between 0 and 91; return -1.");
+    if (answer) *answer = -1;
+    return film.Take();
+  }
   std::vector<long long> memo(static_cast<std::size_t>(n + 1), kUnset);
   TreePanel tree;
   const auto shot = [&](int now, Tone tone, const std::string& caption) {
@@ -178,6 +183,7 @@ Trace FilmCoinChangeVariants(const Coins& p, long long* answer) {
     shot(a, Tone::Mark, "top(" + S(a) + "): try each coin.");
     long long best = kImpossible;
     for (int coin : p.coins) {
+      if (coin <= 0) continue;
       const long long sub = self(self, a - coin);
       if (sub != kImpossible && (best == kImpossible || sub + 1 < best)) best = sub + 1;
     }
@@ -209,6 +215,7 @@ Trace FilmCoinChangeVariants(const Coins& p, long long* answer) {
   while (amount > 0 && front < queue.size() && second == kImpossible) {
     const int cur = queue[front++];
     for (int coin : p.coins) {
+      if (coin <= 0) continue;
       const int next = cur - coin;
       if (next < 0 || dist[next] != kUnset) continue;
       ++film.Count("steps");
@@ -258,7 +265,8 @@ Trace FilmKnapsackVariants(const Knapsack& p, long long* answer) {
     stack.push_back(S(i) + "," + S(w));
     shot(i, w, Tone::Mark, "top(" + S(i) + ", " + S(w) + "): skip or take item " + S(i) + ".");
     long long best = self(self, i + 1, w);
-    if (p.weights[i] <= w) best = std::max(best, p.values[i] + self(self, i + 1, w - p.weights[i]));
+    if (p.weights[i] >= 0 && p.weights[i] <= w)
+      best = std::max(best, p.values[i] + self(self, i + 1, w - p.weights[i]));
     memo[i][w] = best;
     stack.pop_back();
     shot(i, w, Tone::Change, "top(" + S(i) + ", " + S(w) + ") = " + S(best) + ", into the memo.");
@@ -274,7 +282,7 @@ Trace FilmKnapsackVariants(const Knapsack& p, long long* answer) {
   };
   row(-1, -1, "One row is enough if it is filled right to left.");
   for (int i = 0; i < n; ++i) {
-    for (int w = cap; w >= p.weights[i]; --w) {
+    for (int w = cap; p.weights[i] >= 0 && w >= p.weights[i]; --w) {
       ++film.Count("cells");
       const long long take = dp[w - p.weights[i]] + p.values[i], keep = dp[w];
       dp[w] = std::max(keep, take);
@@ -318,7 +326,7 @@ Trace FilmSubsetSumVariants(const Subset& p, long long* answer) {
     }
     stack.push_back(S(i) + "," + S(sum));
     shot(i, sum, Tone::Mark, "top(" + S(i) + ", " + S(sum) + "): take " + S(p.set[i]) + " or leave it.");
-    const long long result = self(self, i + 1, sum - p.set[i]) || self(self, i + 1, sum);
+    const long long result = (p.set[i] >= 0 && self(self, i + 1, sum - p.set[i])) || self(self, i + 1, sum);
     memo[i][sum] = result;
     stack.pop_back();
     shot(i, sum, Tone::Change, "top(" + S(i) + ", " + S(sum) + ") = " + truth(result) + ", into the memo.");
@@ -338,7 +346,7 @@ Trace FilmSubsetSumVariants(const Subset& p, long long* answer) {
   };
   row(0, -1, "One row, right to left: dp[0] is ✓.");
   for (int i = 0; i < n; ++i) {
-    for (int s = target; s >= p.set[i]; --s) {
+    for (int s = target; p.set[i] >= 0 && s >= p.set[i]; --s) {
       ++film.Count("cells");
       if (dp[s - p.set[i]] && !dp[s]) {
         dp[s] = 1;

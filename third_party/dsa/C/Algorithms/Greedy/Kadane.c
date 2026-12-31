@@ -5,6 +5,9 @@
 #include <stdio.h>
 
 int kadane(int arr[], int n) {
+  if (n <= 0)
+    return 0;
+
   int maxSum = arr[0];
   int currSum = arr[0];  // best sum of a subarray ending exactly at i
 

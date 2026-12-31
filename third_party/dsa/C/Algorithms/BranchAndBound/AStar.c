@@ -36,6 +36,13 @@ void printPath(int parentX[ROWS][COLS], int parentY[ROWS][COLS], int x, int y, i
 }
 
 void aStar(int grid[ROWS][COLS], int srcX, int srcY, int destX, int destY) {
+  // a start in a wall (or off the grid) has no way out: without this the
+  // search set its gScore to 0 and walked out of the wall all the same
+  if (!isValid(srcX, srcY, grid)) {
+    printf("No path found\n");
+    return;
+  }
+
   bool closed[ROWS][COLS] = {false};  // cells we've already finalized
   int gScore[ROWS][COLS];
   int parentX[ROWS][COLS], parentY[ROWS][COLS];

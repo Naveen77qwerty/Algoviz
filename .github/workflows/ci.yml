@@ -1,17 +1,67 @@
 name: CI
 on: [push, pull_request]
 jobs:
+  # Every test, under AddressSanitizer and UBSan, on the newest and the oldest compilers the
+  # README promises, and on macOS.
   test:
-    runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false
       matrix:
-        compiler: [{ cc: gcc, cxx: g++ }, { cc: clang, cxx: clang++ }]
+        include:
+          - { os: ubuntu-24.04, cc: gcc, cxx: g++ }          # GCC 13
+          - { os: ubuntu-24.04, cc: clang, cxx: clang++ }    # Clang 18
+          - { os: ubuntu-22.04, cc: gcc, cxx: g++ }          # GCC 11
+          - { os: ubuntu-22.04, cc: clang, cxx: clang++ }    # Clang 14
+          - { os: macos-latest, cc: clang, cxx: clang++ }    # Apple Clang
+    runs-on: ${{ matrix.os }}
+    name: test (${{ matrix.os }}, ${{ matrix.cc }})
     env:
-      CC: ${{ matrix.compiler.cc }}
-      CXX: ${{ matrix.compiler.cxx }}
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+      # macOS's libc++.dylib isn't built with ASan, and its std::string code writes into memory the
+      # newer headers mark as poisoned: a known false "container-overflow". Every other check stays.
+      ASAN_OPTIONS: ${{ startsWith(matrix.os, 'macos') && 'detect_container_overflow=0' || '' }}
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y ninja-build libgtest-dev
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ninja-build libgtest-dev
+      - if: runner.os == 'macOS'
+        run: brew install ninja googletest
+      - run: $CXX --version && cmake --version
       - run: cmake --preset debug
-      - run: cmake --build --preset debug
+      - run: cmake --build --preset debug -- -k 0  # every error, not just the first file's
       - run: ctest --preset debug
+
+  # The one-line install from the README, on fresh systems: install, run it, update, uninstall.
+  install:
+    if: github.event_name == 'push'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: ubuntu-24.04, image: 'ubuntu:24.04', deps: 'apt-get update && apt-get install -y git cmake g++ ninja-build curl ca-certificates python3' }
+          - { name: ubuntu-22.04, image: 'ubuntu:22.04', deps: 'apt-get update && apt-get install -y git cmake g++ ninja-build curl ca-certificates python3' }
+          - { name: debian-12, image: 'debian:12', deps: 'apt-get update && apt-get install -y git cmake g++ make curl ca-certificates python3' }
+          - { name: fedora, image: 'fedora:latest', deps: 'dnf install -y git cmake gcc-c++ ninja-build curl python3' }
+          - { name: arch, image: 'archlinux:latest', deps: 'pacman -Syu --noconfirm git cmake gcc ninja curl python' }
+          - { name: macos, image: '', deps: 'true' }
+    runs-on: ${{ matrix.image && 'ubuntu-24.04' || 'macos-latest' }}
+    container: ${{ matrix.image }}
+    name: install (${{ matrix.name }})
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      RAW: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}
+      ALGOVIZ_REPO: https://github.com/${{ github.repository }}.git
+      ALGOVIZ_BRANCH: ${{ github.ref_name }}
+    steps:
+      - run: ${{ matrix.deps }}
+      - name: install
+        run: curl -fsSL "$RAW/install.sh" | sh
+      - name: run it
+        run: curl -fsSL "$RAW/.github/smoke.py" -o smoke.py && python3 smoke.py "$HOME/.local/bin/algoviz"
+      - name: update
+        run: curl -fsSL "$RAW/install.sh" | sh
+      - name: uninstall
+        run: |
+          curl -fsSL "$RAW/install.sh" | sh -s -- --uninstall
+          test ! -e "$HOME/.local/bin/algoviz" && test ! -e "$HOME/.local/share/algoviz"

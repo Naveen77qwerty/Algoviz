@@ -64,7 +64,12 @@ public:
      * @param u source vertex
      * @param v destination vertex
      */
-    void addEdge(int u, int v) { adj[u].push_back(v); }
+    void addEdge(int u, int v) {
+        if (u < 0 || v < 0 || u >= V || v >= V) {
+            cout << "Vertex out of range\n";
+            return;
+        }
+         adj[u].push_back(v); }
 
     /**
      * Starts a DFS from every unvisited vertex and prints every strongly

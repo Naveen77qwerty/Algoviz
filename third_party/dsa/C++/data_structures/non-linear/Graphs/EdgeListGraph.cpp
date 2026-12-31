@@ -24,7 +24,12 @@ private:
 public:
     Graph(int vertices) : numVertices(vertices) {}
 
-    void addEdge(int src, int dest) { edges.push_back(Edge(src, dest)); }
+    void addEdge(int src, int dest) {
+        if (src < 0 || dest < 0 || src >= numVertices || dest >= numVertices) {
+            cout << "Vertex out of range\n";
+            return;
+        }
+         edges.push_back(Edge(src, dest)); }
 
     void display()
     {

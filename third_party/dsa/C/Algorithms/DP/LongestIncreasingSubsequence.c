@@ -5,6 +5,9 @@
 #include <stdio.h>
 
 int longestIncreasingSubsequence(int arr[], int n) {
+  if (n <= 0)
+    return 0;
+
   int dp[n];
   for (int i = 0; i < n; i++)
     dp[i] = 1;  // every element is at least a subsequence of length 1 on its own

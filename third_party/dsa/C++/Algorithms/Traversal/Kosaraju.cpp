@@ -55,6 +55,11 @@ public:
      * @param v destination vertex
      */
     void addEdge(int u, int v) {
+        if (u < 0 || v < 0 || u >= V || v >= V) {
+            cout << "Vertex out of range\n";
+            return;
+        }
+
         adj[u].push_back(v);
         radj[v].push_back(u);
     }

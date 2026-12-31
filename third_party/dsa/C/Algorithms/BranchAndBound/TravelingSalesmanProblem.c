@@ -112,6 +112,15 @@ void tsp(int cost[N][N]) {
     visited[i] = 0;
   }
 
+  // a tour comes into every city and leaves it again, which takes 2 roads:
+  // a city with fewer has no tour through it (and secondMin() would return
+  // INT_MAX, and adding that would overflow the bound)
+  for (int i = 0; i < N; i++) {
+    if (secondMin(cost, i) == INT_MAX) {
+      return;  // finalRes stays INT_MAX: no tour
+    }
+  }
+
   // initial bound: sum of (first + second cheapest edge) over every
   // city, then halve since every edge got counted from both endpoints
   for (int i = 0; i < N; i++) {
@@ -135,6 +144,10 @@ int main() {
 
   tsp(cost);
 
+  if (finalRes == INT_MAX) {
+    printf("No tour visits every city\n");
+    return 0;
+  }
   printf("Minimum cost: %d\n", finalRes);
   printf("Path: ");
   for (int i = 0; i <= N; i++) {

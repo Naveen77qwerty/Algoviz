@@ -14,6 +14,10 @@ struct Graph {
 };
 
 struct Graph *createGraph(int numVertices) {
+  if (numVertices < 0 || numVertices > MAX_VERTICES) {
+    printf("Vertex count out of range\n");
+    return NULL;
+  }
   struct Graph *graph = (struct Graph *)malloc(sizeof(struct Graph));
   graph->numVertices = numVertices;
   for (int i = 0; i < numVertices; i++)
@@ -24,6 +28,12 @@ struct Graph *createGraph(int numVertices) {
 
 // set both cells since the edge is undirected - the matrix is symmetric
 void addEdge(struct Graph *graph, int src, int dest) {
+  if (!graph || src < 0 || dest < 0 || src >= graph->numVertices || dest >= graph->numVertices ||
+      src >= MAX_VERTICES || dest >= MAX_VERTICES) {
+    printf("Vertex out of range\n");
+    return;
+  }
+
   graph->matrix[src][dest] = 1;
   graph->matrix[dest][src] = 1;
 }

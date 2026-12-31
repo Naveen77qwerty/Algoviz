@@ -42,6 +42,11 @@ std::vector<Activity> MakeActivities(const std::vector<int>& input) {
 
 Trace FilmActivitySelection(std::vector<Activity> acts, std::vector<int>* chosen) {
   Film film;
+  if (acts.empty()) {
+    film.Shot({}, "Done: no activities.");
+    if (chosen) chosen->clear();
+    return film.Take();
+  }
   int horizon = 0;
   for (const auto& a : acts) horizon = std::max(horizon, a.finish);
   const int n = static_cast<int>(acts.size());
@@ -79,8 +84,10 @@ Trace FilmActivitySelection(std::vector<Activity> acts, std::vector<int>* chosen
   const auto name = [&](int k) { return "(" + S(At(acts, k).start) + ", " + S(At(acts, k).finish) + ")"; };
 
   picture("Activities as given; a bar runs start to finish.");
-  std::stable_sort(acts.begin(), acts.end(), [](const Activity& a, const Activity& b) { return a.finish < b.finish; });
-  picture("Sorted by finish: the one ending first leads.");
+  std::sort(acts.begin(), acts.end(), [](const Activity& a, const Activity& b) {
+    return a.finish != b.finish ? a.finish < b.finish : a.start < b.start;
+  });
+  picture("Sorted by finish; at a tie, earlier start first.");
   std::vector<int> out;
   for (int k = 0; k < n; ++k) {
     here = k;
@@ -149,6 +156,10 @@ Trace FilmGreedyCoinChange(const Coins& problem, std::vector<int>* used_out) {
   picture("Sorted biggest first.");
   for (at = 0; at < static_cast<int>(coins.size()) && amount > 0; ++at) {
     const int c = At(coins, at);
+    if (c <= 0) {
+      picture("Skip " + S(c) + ": only positive coins help.");
+      continue;
+    }
     while (c <= amount) {
       amount -= c;
       used.push_back(c);
@@ -169,7 +180,7 @@ Trace FilmGreedyCoinChange(const Coins& problem, std::vector<int>* used_out) {
   best[0] = 0;
   for (int a = 1; a <= problem.amount; ++a)
     for (int c : coins)
-      if (c <= a) At(best, a) = std::min(At(best, a), At(best, a - c) + 1);
+      if (c > 0 && c <= a) At(best, a) = std::min(At(best, a), At(best, a - c) + 1);
   const int fewest = At(best, problem.amount);
   const auto coins_text = [](int c) { return S(c) + (c == 1 ? " coin" : " coins"); };
   if (amount > 0) {
@@ -224,7 +235,9 @@ Trace FilmFractionalKnapsack(const Bag& bag, double* value_out) {
       const Tone tone = k == at ? Tone::Mark : At(taken, At(order, k)).empty() ? Tone::Plain : Tone::Done;
       grid.cells[0].push_back({S(item(k).weight), tone});
       grid.cells[1].push_back({S(item(k).value), tone});
-      grid.cells[2].push_back({Fixed(static_cast<double>(item(k).value) / item(k).weight, 1), tone});
+      const Item it = item(k);
+      const std::string ratio = it.weight == 0 ? "—" : Fixed(static_cast<double>(it.value) / it.weight, 1);
+      grid.cells[2].push_back({ratio, tone});
       grid.cells[3].push_back({At(taken, At(order, k)), tone});
     }
     // a unit to a cell, or as many units a cell as it takes for the bag to fit across after its name
@@ -242,13 +255,20 @@ Trace FilmFractionalKnapsack(const Bag& bag, double* value_out) {
   picture("The items as given; the bag holds " + S(bag.capacity) + ".");
   std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
     const Item &x = bag.items[static_cast<std::size_t>(a)], &y = bag.items[static_cast<std::size_t>(b)];
-    return static_cast<double>(x.value) / x.weight > static_cast<double>(y.value) / y.weight;
+    if ((x.weight == 0) != (y.weight == 0)) return x.weight == 0;
+    if (x.weight == 0) return x.value > y.value;
+    return 1LL * x.value * y.weight > 1LL * y.value * x.weight;
   });
-  picture("Sorted by value per unit, best first.");
+  picture("Zero weight first, then best value per unit.");
   int remaining = bag.capacity;
-  for (at = 0; at < n && remaining > 0; ++at) {
+  for (at = 0; at < n; ++at) {
     const Item it = item(at);
+    if (it.weight > 0 && remaining == 0) break;
     const std::string name = Letter(At(order, at));
+    if (it.value < 0) {
+      picture("Skip " + name + ": its value is below 0.");
+      continue;
+    }
     if (it.weight <= remaining) {
       total += it.value;
       remaining -= it.weight;
@@ -266,7 +286,7 @@ Trace FilmFractionalKnapsack(const Bag& bag, double* value_out) {
     ++film.Count("items");
   }
   at = -1;
-  picture(remaining > 0 ? "Done: all fit, " + S(remaining) + " units spare; worth " + Fixed(total, 2) + "."
+  picture(remaining > 0 ? "Done: " + S(remaining) + " units spare; worth " + Fixed(total, 2) + "."
                         : "Done: the bag is full, worth " + Fixed(total, 2) + ".");
   if (value_out) *value_out = total;
   return film.Take();
@@ -283,6 +303,11 @@ std::vector<int> MakeGains(const std::vector<int>& input) {
 
 Trace FilmKadane(const std::vector<int>& a, int* best_out) {
   Film film;
+  if (a.empty()) {
+    film.Shot({}, "Done: no values, maximum sum 0.");
+    if (best_out) *best_out = 0;
+    return film.Take();
+  }
   const int n = static_cast<int>(a.size());
   std::vector<std::string> cur_row(a.size()), best_row(a.size());
   int i = 0, run = 0, best_from = 0, best_to = 0;
@@ -441,6 +466,12 @@ Frequencies MakeFrequencies(const std::vector<int>& input) {
 }
 
 Trace FilmHuffman(const Frequencies& letters, std::vector<std::string>* codes_out) {
+  Film film;
+  if (letters.chars.empty()) {
+    film.Shot({}, "Done: no letters to encode.");
+    if (codes_out) codes_out->clear();
+    return film.Take();
+  }
   struct Node {
     std::string label;
     int count = 0;
@@ -523,19 +554,19 @@ Trace FilmHuffman(const Frequencies& letters, std::vector<std::string>* codes_ou
       bits += node.count * static_cast<int>(code.size());
       total += node.count;
       moments.push_back({{}, static_cast<int>(nodes.size()), {}, path, -1, codes,
-                         code.empty() ? node.label + " is the root itself, so its code is empty."
-                                      : node.label + ": " + code + ", " + S(static_cast<int>(code.size())) +
-                                            " bits for each of " + S(node.count) + "."});
+                         letters.chars.size() == 1 ? node.label + " is the lone letter: give it code 0."
+                                                  : node.label + ": " + code + ", " + S(static_cast<int>(code.size())) +
+                                                        " bits for each of " + S(node.count) + "."});
       return;
     }
     self(self, node.left, path, code + "0");
     self(self, node.right, path, code + "1");
   };
-  walk(walk, root, {}, "");
+  walk(walk, root, {}, letters.chars.size() == 1 ? "0" : "");
   const int fixed = static_cast<int>(std::ceil(std::log2(static_cast<double>(letters.chars.size()))));
   moments.push_back({{}, static_cast<int>(nodes.size()), {}, {}, -1, codes,
                      letters.chars.size() == 1
-                         ? "Done: one letter needs no bits to tell it apart."
+                         ? "Done: one letter, one bit per occurrence."
                          : "Done: " + S(bits) + (bits < total * fixed ? " bits, not " + S(total * fixed) + " at "
                                                                       : " bits, as many as at ") +
                                S(fixed) + (fixed == 1 ? " bit a letter." : " bits a letter.")});
@@ -559,7 +590,6 @@ Trace FilmHuffman(const Frequencies& letters, std::vector<std::string>* codes_ou
   place(place, root);
   const int tallest = std::max(1, At(height, root));
 
-  Film film;
   for (const Moment& m : moments) {
     GraphPanel tree;
     for (int k = 0; k < m.made; ++k) {

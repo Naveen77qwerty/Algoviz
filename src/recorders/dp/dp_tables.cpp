@@ -108,6 +108,11 @@ std::vector<Panel> Nines(const std::vector<long long>& dp, ToneOf tone) {
 
 Trace FilmFibonacci(int n, long long* answer) {
   Film film;
+  if (n < 0 || n > 92) {
+    film.Shot({}, "Fibonacci index must be between 0 and 92; return -1.");
+    if (answer) *answer = -1;
+    return film.Take();
+  }
   std::vector<long long> dp(static_cast<std::size_t>(n + 1), kUnset);
   const auto shot = [&](int now, const std::string& caption) {
     film.Shot(Nines(dp, [&](int i) {
@@ -160,7 +165,9 @@ Trace FilmCoinChange(const Coins& p, long long* answer) {
     for (int j = 0; j < n; ++j) {
       const int coin = p.coins[j];
       ++film.Count("checks");
-      if (coin > i) {
+      if (coin <= 0) {
+        shot(j, i, -1, Tone::Mark, here + std::to_string(coin) + " is not positive, so skip it.");
+      } else if (coin > i) {
         shot(j, i, -1, Tone::Mark, here + std::to_string(coin) + " is more than " + std::to_string(i) + ".");
       } else if (dp[i - coin] == INT_MAX) {
         shot(j, i, i - coin, Tone::Mark, here + std::to_string(coin) + " leaves " + std::to_string(i - coin) +
@@ -224,7 +231,7 @@ Trace FilmKnapsack(const Knapsack& p, long long* answer) {
         continue;
       }
       const std::string item = "Item " + std::to_string(i);
-      if (wt <= w) {
+      if (wt >= 0 && wt <= w) {
         const long long take = val + dp[i - 1][w - wt], leave = dp[i - 1][w];
         dp[i][w] = std::max(take, leave);
         shot(i - 1, i, w, {{i - 1, w - wt}, {i - 1, w}}, Tone::Change,
@@ -233,7 +240,8 @@ Trace FilmKnapsack(const Knapsack& p, long long* answer) {
       } else {
         dp[i][w] = dp[i - 1][w];
         shot(i - 1, i, w, {{i - 1, w}}, Tone::Change,
-             item + " (weight " + std::to_string(wt) + ") is too heavy for " + std::to_string(w) + ".");
+             wt < 0 ? item + " has a negative weight and is skipped."
+                    : item + " (weight " + std::to_string(wt) + ") is too heavy for " + std::to_string(w) + ".");
       }
     }
   }
@@ -276,10 +284,11 @@ Trace FilmSubsetSum(const Subset& p, long long* answer) {
     for (int j = 1; j <= sum; ++j) {
       ++film.Count("cells");
       const std::string at = "j=" + std::to_string(j);
-      if (v > j) {
+      if (v < 0 || v > j) {
         dp[i][j] = dp[i - 1][j];
         shot(i, j, {{i - 1, j}}, Tone::Change,
-             std::to_string(v) + " > " + std::to_string(j) + ": copy from above, " + Truth(dp[i][j]) + ".");
+             v < 0 ? std::to_string(v) + " is negative, so skip it."
+                   : std::to_string(v) + " > " + std::to_string(j) + ": copy from above, " + Truth(dp[i][j]) + ".");
       } else {
         dp[i][j] = dp[i - 1][j] || dp[i - 1][j - v];
         shot(i, j, {{i - 1, j}, {i - 1, j - v}}, Tone::Change,
@@ -388,6 +397,11 @@ Trace FilmLcs(const Words& p, long long* answer) {
 
 Trace FilmLis(const std::vector<int>& arr, long long* answer) {
   Film film;
+  if (arr.empty()) {
+    film.Shot({}, "Done: no values, so the longest run is 0.");
+    if (answer) *answer = 0;
+    return film.Take();
+  }
   const int n = static_cast<int>(arr.size());
   std::vector<long long> dp(static_cast<std::size_t>(n), 1);
   const std::vector<long long> values(arr.begin(), arr.end());
@@ -425,6 +439,11 @@ Trace FilmLis(const std::vector<int>& arr, long long* answer) {
 
 Trace FilmMatrixChain(const std::vector<int>& dims, long long* answer) {
   Film film;
+  if (dims.size() < 2) {
+    film.Shot({}, "Done: no matrices, 0 multiplications.");
+    if (answer) *answer = 0;
+    return film.Take();
+  }
   const int n = static_cast<int>(dims.size());  // n - 1 matrices, numbered 1 to n - 1, as in the C file
   Grid2 dp(static_cast<std::size_t>(n), std::vector<long long>(static_cast<std::size_t>(n), kUnset));
   GridPanel sizes = Table("", {}, {"sizes"}, 1, n - 1, [&](int, int c) {

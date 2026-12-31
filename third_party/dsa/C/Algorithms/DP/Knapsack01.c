@@ -7,6 +7,7 @@ int max(int a, int b) {
   return a > b ? a : b;
 }
 
+// Items with negative weights are skipped.
 int knapsack01(int weights[], int values[], int n, int capacity) {
   int dp[n + 1][capacity + 1];
 
@@ -14,7 +15,7 @@ int knapsack01(int weights[], int values[], int n, int capacity) {
     for (int w = 0; w <= capacity; w++) {
       if (i == 0) {
         dp[i][w] = 0;  // no items, so no value; no room is not zero when an item weighs nothing
-      } else if (weights[i - 1] <= w) {
+      } else if (weights[i - 1] >= 0 && weights[i - 1] <= w) {
         // item i fits: either take it (add its value, use remaining
         // capacity from the rest) or skip it - keep whichever is better
         dp[i][w] = max(values[i - 1] + dp[i - 1][w - weights[i - 1]], dp[i - 1][w]);

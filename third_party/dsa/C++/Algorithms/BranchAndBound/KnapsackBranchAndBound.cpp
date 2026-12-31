@@ -28,22 +28,26 @@ struct Node {
 // capacity would be exceeded, then top off with a fractional slice of
 // the next item - same idea as the fractional knapsack greedy, just
 // restricted to items after u.level
+// An item worth nothing or less never raises the best, so the bound stops at
+// the first one (they are sorted last); adding it would pull the bound below
+// what the branch can really reach, and the best would be cut.
 float bound(Node u, int n, int capacity, vector<Item> &items) {
-  if (u.weight >= capacity) {
+  if (u.weight > capacity) {
     return 0;  // already over capacity, nothing valid can extend this
   }
+  // (exactly full is not over: items that weigh 0 can still go in)
 
   float profitBound = u.profit;
   int j = u.level + 1;
   int totWeight = u.weight;
 
-  while (j < n && totWeight + items[j].weight <= capacity) {
+  while (j < n && items[j].value > 0 && totWeight + items[j].weight <= capacity) {
     totWeight += items[j].weight;
     profitBound += items[j].value;
     j++;
   }
 
-  if (j < n) {
+  if (j < n && items[j].value > 0) {  // its weight is above 0, or it would have fit
     // partial item fills the remaining capacity - this fractional
     // relaxation is exactly what makes the bound an overestimate
     profitBound += (capacity - totWeight) * ((float)items[j].value / items[j].weight);
@@ -58,9 +62,14 @@ float bound(Node u, int n, int capacity, vector<Item> &items) {
 int knapsack(vector<Item> items, int capacity) {
   int n = items.size();
 
-  // bound() only works if items are scanned best-ratio-first
-  sort(items.begin(), items.end(), [](Item &a, Item &b) {
-    return (float)a.value / a.weight > (float)b.value / b.weight;
+  // bound() only works if items are scanned best-ratio-first: anything worth
+  // more than nothing first, by value per unit compared by multiplying
+  // across (a weight of 0 is the best ratio, not a division by 0), then the
+  // rest, which all tie
+  stable_sort(items.begin(), items.end(), [](const Item &a, const Item &b) {
+    if ((a.value > 0) != (b.value > 0))
+      return a.value > 0;
+    return a.value > 0 && (long long)a.value * b.weight > (long long)b.value * a.weight;
   });
 
   queue<Node> q;

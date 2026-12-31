@@ -6,6 +6,7 @@
 #include <vector>
 using namespace std;
 
+// Negative set numbers are skipped.
 bool subsetSum(vector<int> &set, int sum) {
   int n = set.size();
   vector<vector<bool>> dp(n + 1, vector<bool>(sum + 1, false));
@@ -17,7 +18,7 @@ bool subsetSum(vector<int> &set, int sum) {
 
   for (int i = 1; i <= n; i++) {
     for (int j = 1; j <= sum; j++) {
-      if (set[i - 1] > j) {
+      if (set[i - 1] < 0 || set[i - 1] > j) {
         dp[i][j] = dp[i - 1][j];  // too big to include, forced to skip it
       } else {
         // either skip this element, or use it and see if the rest can

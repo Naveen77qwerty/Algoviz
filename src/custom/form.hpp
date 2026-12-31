@@ -70,6 +70,7 @@ class Form {
   std::vector<Key> keys_;
   std::vector<Field> fields_;
   std::vector<Lesson> refused_, notes_;
+  std::vector<std::pair<std::string, std::string>> refused_numbers_;
   bool unread_ = false;  // too long to read at all
 };
 

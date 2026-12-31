@@ -105,6 +105,15 @@ void tsp(vector<vector<int>> &cost) {
   visited.assign(N, 0);
   int currBound = 0;
 
+  // a tour comes into every city and leaves it again, which takes 2 roads:
+  // a city with fewer has no tour through it (and secondMin() would return
+  // INT_MAX, and adding that would overflow the bound)
+  for (int i = 0; i < N; i++) {
+    if (secondMin(cost, i) == INT_MAX) {
+      return;  // finalRes stays INT_MAX: no tour
+    }
+  }
+
   // initial bound: sum of (first + second cheapest edge) over every
   // city, then halve since every edge got counted from both endpoints
   for (int i = 0; i < N; i++) {
@@ -128,6 +137,10 @@ int main() {
 
   tsp(cost);
 
+  if (finalRes == INT_MAX) {
+    cout << "No tour visits every city" << endl;
+    return 0;
+  }
   cout << "Minimum cost: " << finalRes << endl;
   cout << "Path: ";
   for (int v : finalPath) {

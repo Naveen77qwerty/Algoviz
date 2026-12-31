@@ -276,10 +276,16 @@ Trace FilmQuickHull(const Points& points, Points* hull_out) {
   for (int k = 0; k < n; ++k) names.push_back(Letter(k));
   const auto cross = [&](int a, int b, int p) {
     const auto &p1 = At(points, a), &p2 = At(points, b), &q = At(points, p);
-    return (q.second - p1.second) * (p2.first - p1.first) - (p2.second - p1.second) * (q.first - p1.first);
+    using L = long long;  // each side widened before it is subtracted
+    return (L{q.second} - p1.second) * (L{p2.first} - p1.first) - (L{p2.second} - p1.second) * (L{q.first} - p1.first);
+  };
+  const auto along = [&](int a, int b, int p) {  // how far along the line from a to b, unscaled
+    const auto &p1 = At(points, a), &p2 = At(points, b), &q = At(points, p);
+    using L = long long;
+    return (L{q.first} - p1.first) * (L{p2.first} - p1.first) + (L{q.second} - p1.second) * (L{p2.second} - p1.second);
   };
   const auto side = [&](int a, int b, int p) {
-    const int v = cross(a, b, p);
+    const long long v = cross(a, b, p);
     return v > 0 ? 1 : v < 0 ? -1 : 0;
   };
   std::vector<int> hull;
@@ -306,20 +312,31 @@ Trace FilmQuickHull(const Points& points, Points* hull_out) {
     if (hull.empty()) order.cells[0].push_back({"-", Tone::Dim});
     film.Shot({plot, order}, caption);
   };
-  int lo = 0, hi = 0;
+  int lo = 0, hi = 0;  // the lowest of the leftmost and the highest of the rightmost: both corners
   for (int k = 1; k < n; ++k) {
-    if (At(points, k).first < At(points, lo).first) lo = k;
-    if (At(points, k).first > At(points, hi).first) hi = k;
+    const auto &p = At(points, k), &l = At(points, lo), &h = At(points, hi);
+    if (p.first < l.first || (p.first == l.first && p.second < l.second)) lo = k;
+    if (p.first > h.first || (p.first == h.first && p.second > h.second)) hi = k;
+  }
+  if (At(points, lo) == At(points, hi)) {  // every point the same
+    hull = {lo};
+    picture("Done: every point is the same, so the hull is " + At(names, lo) + ".");
+    if (hull_out) *hull_out = {At(points, lo)};
+    return film.Take();
   }
   line_a = lo, line_b = hi, which = 0;
   picture("Leftmost " + At(names, lo) + " and rightmost " + At(names, hi) + " are on the hull.");
   const auto find = [&](const auto& self, int a, int b, int s) -> void {
-    int best = -1, max = 0;
-    for (int k = 0; k < n; ++k)
-      if (side(a, b, k) == s && std::abs(cross(a, b, k)) > max) {
-        max = std::abs(cross(a, b, k));
+    int best = -1;
+    long long max = 0;
+    for (int k = 0; k < n; ++k) {  // of points just as far, the one nearest a: only the ends are corners
+      if (side(a, b, k) != s) continue;
+      const long long d = std::abs(cross(a, b, k));
+      if (d > max || (d == max && best >= 0 && along(a, b, k) < along(a, b, best))) {
+        max = d;
         best = k;
       }
+    }
     line_a = a, line_b = b, which = s, far = best;
     ++film.Count("lines");
     const std::string line = At(names, a) + At(names, b);

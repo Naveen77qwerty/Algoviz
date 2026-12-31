@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <random>
+#include <set>
 #include <regex>
 #include <string>
 #include <vector>
@@ -101,6 +102,28 @@ TEST(DivideAndConquer, StrassenMatchesYourCode) {
   }
 }
 
+TEST(DivideAndConquer, StrassenPadsNonPowerOfTwoMatrices) {
+  for (int n : {1, 3, 5, 6, 7}) {
+    int** a = str_allocMatrix(n);
+    int** b = str_allocMatrix(n);
+    for (int i = 0; i < n; ++i)
+      for (int j = 0; j < n; ++j) {
+        a[i][j] = (i * 3 + j * 2) % 7 - 3;
+        b[i][j] = (i * 2 - j * 3) % 5;
+      }
+    int** product = str_strassen(a, b, n);
+    for (int i = 0; i < n; ++i)
+      for (int j = 0; j < n; ++j) {
+        int expected = 0;
+        for (int k = 0; k < n; ++k) expected += a[i][k] * b[k][j];
+        EXPECT_EQ(product[i][j], expected) << "n=" << n << ", row=" << i << ", column=" << j;
+      }
+    str_freeMatrix(a, n);
+    str_freeMatrix(b, n);
+    str_freeMatrix(product, n);
+  }
+}
+
 // Every picture of the film fits the screen, and its captions are sound.
 void ExpectFits(const Trace& trace) {
   std::string why;
@@ -158,6 +181,29 @@ TEST(DivideAndConquer, KaratsubaMatchesYourCodeOnAnyNumbers) {
     }
 }
 
+// The corners of the hull, worked out another way (Andrew's monotone chain), with no point on a
+// straight edge: what a right answer must hold, whatever order it comes in.
+std::set<std::pair<int, int>> Corners(Points p) {
+  std::sort(p.begin(), p.end());
+  p.erase(std::unique(p.begin(), p.end()), p.end());
+  if (p.size() < 3) return {p.begin(), p.end()};
+  const auto cross = [](const auto& o, const auto& a, const auto& b) {
+    return static_cast<long long>(a.first - o.first) * (b.second - o.second) -
+           static_cast<long long>(a.second - o.second) * (b.first - o.first);
+  };
+  Points chain(2 * p.size());
+  std::size_t k = 0;
+  for (std::size_t i = 0; i < p.size(); ++i) {  // lower, then upper
+    while (k >= 2 && cross(chain[k - 2], chain[k - 1], p[i]) <= 0) --k;
+    chain[k++] = p[i];
+  }
+  for (std::size_t i = p.size() - 1, t = k + 1; i-- > 0;) {
+    while (k >= t && cross(chain[k - 2], chain[k - 1], p[i]) <= 0) --k;
+    chain[k++] = p[i];
+  }
+  return {chain.begin(), chain.begin() + static_cast<long>(k - 1)};
+}
+
 TEST(DivideAndConquer, QuickHullMatchesYourCodeOnAnyPoints) {
   std::mt19937 rng(47);
   int one_x = 0;
@@ -166,6 +212,8 @@ TEST(DivideAndConquer, QuickHullMatchesYourCodeOnAnyPoints) {
     Points points = round % 3 == 0 ? Scattered(rng, n, 0, 4) : Scattered(rng, n, -9999, 9999);
     if (round % 10 == 0)
       for (auto& p : points) p.first = 7;  // every point at one x
+    if (round % 20 == 5)
+      for (auto& p : points) p = points[0];  // every point the same
     one_x += std::all_of(points.begin(), points.end(), [&](const auto& p) { return p.first == points[0].first; });
     Points ours;
     const Trace trace = FilmQuickHull(points, &ours);
@@ -174,6 +222,10 @@ TEST(DivideAndConquer, QuickHullMatchesYourCodeOnAnyPoints) {
     std::vector<int> flat;
     for (auto [x, y] : ours) flat.insert(flat.end(), {x, y});
     ASSERT_EQ(flat, Numbers(Captured([&] { qh_quickHull(theirs.data(), n); })));
+    // every corner once, and nothing else: no point twice, none on a straight edge
+    const std::set<std::pair<int, int>> got(ours.begin(), ours.end());
+    ASSERT_EQ(got.size(), ours.size()) << "a point twice, round " << round;
+    ASSERT_EQ(got, Corners(points)) << "round " << round;
     ExpectFits(trace);
   }
   EXPECT_GT(one_x, 0);

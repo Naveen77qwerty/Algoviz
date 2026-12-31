@@ -3,7 +3,7 @@
 // products; Strassen gets away with just 7 (m1..m7 below), trading a
 // handful of extra additions for one fewer multiplication branch. That
 // changes the complexity from O(n^3) to about O(n^2.807).
-// Note: assumes n is a power of 2 since we keep splitting exactly in half.
+// Other sizes are padded with zeros to a power of 2 before splitting.
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -34,6 +34,28 @@ int **addMatrix(int **a, int **b, int n, int sign) {
 }
 
 int **strassen(int **a, int **b, int n) {
+  if (n <= 0)
+    return NULL;
+  if ((n & (n - 1)) != 0) {
+    int size = 1;
+    while (size < n)
+      size *= 2;
+    int **pa = allocMatrix(size), **pb = allocMatrix(size);
+    for (int i = 0; i < size; i++)
+      for (int j = 0; j < size; j++) {
+        pa[i][j] = i < n && j < n ? a[i][j] : 0;
+        pb[i][j] = i < n && j < n ? b[i][j] : 0;
+      }
+    int **product = strassen(pa, pb, size);
+    int **result = allocMatrix(n);
+    for (int i = 0; i < n; i++)
+      for (int j = 0; j < n; j++)
+        result[i][j] = product[i][j];
+    freeMatrix(pa, size);
+    freeMatrix(pb, size);
+    freeMatrix(product, size);
+    return result;
+  }
   int **result = allocMatrix(n);
 
   // 1x1 "matrix" multiply is just plain multiplication - base case

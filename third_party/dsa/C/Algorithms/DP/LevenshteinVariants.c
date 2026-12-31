@@ -34,6 +34,12 @@ int min3(int a, int b, int c) {
  * @return minimum insertions, deletions and replacements to turn a[i..] into b[j..]
  */
 int topDown(const char *a, const char *b, int i, int j) {
+  // the lengths are checked once, at the first call: scanning them on every call would make
+  // this O(mn(m + n)); the recursion itself stops at each string's end
+  if (i < 0 || j < 0 || (i == 0 && j == 0 && (strlen(a) > MAX_LEN || strlen(b) > MAX_LEN))) {
+    printf("Strings exceed MAX_LEN or indices are invalid\n");
+    return -1;
+  }
   if (a[i] == '\0')
     return strlen(b + j);  // insert everything left in b
   if (b[j] == '\0')
@@ -57,6 +63,10 @@ int topDown(const char *a, const char *b, int i, int j) {
  * @return minimum number of single-character edits to turn a into b
  */
 int twoRow(const char *a, const char *b) {
+  if (strlen(a) > MAX_LEN || strlen(b) > MAX_LEN) {
+    printf("Strings exceed MAX_LEN\n");
+    return -1;
+  }
   int m = strlen(a), n = strlen(b);
   int prev[MAX_LEN + 1], cur[MAX_LEN + 1];
 
