@@ -106,7 +106,8 @@ TEST(Strings, AllThreeMatchYourCodeOnAnyText) {
       }
       EXPECT_EQ(found, truth) << what;
       int count = -1;
-      EXPECT_EQ(Printed(Captured([&] { count = c(s.text.c_str(), s.pattern.c_str()); })), truth) << what;
+      const auto run = c;  // a copy: Clang 14 can't capture a structured binding in a lambda
+      EXPECT_EQ(Printed(Captured([&] { count = run(s.text.c_str(), s.pattern.c_str()); })), truth) << what;
       EXPECT_EQ(count, static_cast<int>(truth.size())) << what;
       EXPECT_EQ(cpp(s.text, s.pattern), truth) << what;
     }

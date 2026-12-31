@@ -18,6 +18,9 @@ jobs:
     env:
       CC: ${{ matrix.cc }}
       CXX: ${{ matrix.cxx }}
+      # macOS's libc++.dylib isn't built with ASan, and its std::string code writes into memory the
+      # newer headers mark as poisoned: a known false "container-overflow". Every other check stays.
+      ASAN_OPTIONS: ${{ startsWith(matrix.os, 'macos') && 'detect_container_overflow=0' || '' }}
     steps:
       - uses: actions/checkout@v4
       - if: runner.os == 'Linux'

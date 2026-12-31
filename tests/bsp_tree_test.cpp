@@ -53,7 +53,8 @@ std::string Theirs(const BspScript& script) {
       segs.push_back({double(w.x1), double(w.y1), double(w.x2), double(w.y2), w.name});
     CBspNode* root = bsp_build(segs.data(), static_cast<int>(segs.size()));
     std::string theirs = Shape(root) + "\n";
-    for (auto [x, y] : script.views) {
+    for (const auto& view : script.views) {  // not [x, y]: Clang 14 can't capture those in a lambda
+      const int x = view.first, y = view.second;
       theirs += "Draw order viewed from (" + std::to_string(x) + ", " + std::to_string(y) + "):\n";
       theirs += Captured([&] { bsp_backToFront(root, x, y); });
     }
