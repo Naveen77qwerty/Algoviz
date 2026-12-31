@@ -17,6 +17,8 @@ void coinChange(vector<int> &coins, int amount) {
 
     // for each denomination, keep using it while it still fits in what's left
     for (size_t i = 0; i < coins.size() && amount > 0; i++) {
+        if (coins[i] <= 0)
+            continue;
         while (coins[i] <= amount) {
             amount -= coins[i];
             cout << coins[i] << endl;

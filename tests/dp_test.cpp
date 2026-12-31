@@ -334,12 +334,15 @@ TEST(DynamicProgramming, EveryTableMatchesYourCodeOnAnyProblem) {
 
     Coins coins{Any(rng, 0, 5, 1, 20), static_cast<int>(rng() % 31)};
     EXPECT_EQ(BadCaption(FilmCoinChange(coins, &a)), "") << what;
-    EXPECT_EQ(BadCaption(FilmCoinChangeVariants(coins, &b)), "") << what;
     const int k = static_cast<int>(coins.coins.size());
     EXPECT_EQ(a, coin_coinChange(coins.coins.data(), k, coins.amount)) << what;
+    coins.coins.push_back(0);
+    coins.coins.push_back(-1);
+    EXPECT_EQ(BadCaption(FilmCoinChangeVariants(coins, &b)), "") << what;
+    EXPECT_EQ(a, b) << what;  // neither extra denomination changes the optimum
     for (int i = 0; i <= 1000; ++i) coinv_memo[i] = -2;
-    EXPECT_EQ(b, coinv_topDown(coins.coins.data(), k, coins.amount)) << what;
-    EXPECT_EQ(b, coinv_bfs(coins.coins.data(), k, coins.amount)) << what;
+    EXPECT_EQ(b, coinv_topDown(coins.coins.data(), k + 2, coins.amount)) << what;
+    EXPECT_EQ(b, coinv_bfs(coins.coins.data(), k + 2, coins.amount)) << what;
 
     Knapsack bag{Any(rng, 0, 6, 0, 8), {}, static_cast<int>(rng() % 16)};
     bag.values = Any(rng, static_cast<int>(bag.weights.size()), static_cast<int>(bag.weights.size()), 0, 20);
@@ -376,13 +379,15 @@ TEST(DynamicProgramming, EveryTableMatchesYourCodeOnAnyProblem) {
     EXPECT_EQ(d, lcsv_topDown(words.a.c_str(), words.b.c_str(), 0, 0)) << pair;
     EXPECT_EQ(d, lcsv_twoRow(words.a.c_str(), words.b.c_str())) << pair;
 
-    std::vector<int> arr = Any(rng, 1, 12, rng() % 2 ? -9 : 1, rng() % 2 ? 9 : 999);
+    std::vector<int> arr = Any(rng, 0, 12, rng() % 2 ? -9 : 1, rng() % 2 ? 9 : 999);
+    if (round == 0) arr.clear();
     EXPECT_EQ(BadCaption(FilmLis(arr, &a)), "") << what;
     EXPECT_EQ(BadCaption(FilmLisVariants(arr, &b)), "") << what;
     const int length = static_cast<int>(arr.size());
     EXPECT_EQ(a, longestIncreasingSubsequence(arr.data(), length)) << what;
     EXPECT_EQ(b, lisv_topDown(arr.data(), length)) << what;
     EXPECT_EQ(b, lisv_patience(arr.data(), length)) << what;
+    EXPECT_EQ(a, b) << what;
 
     std::vector<int> dims = Any(rng, 2, 8, 1, 30);
     EXPECT_EQ(BadCaption(FilmMatrixChain(dims, &a)), "") << what;
@@ -391,6 +396,17 @@ TEST(DynamicProgramming, EveryTableMatchesYourCodeOnAnyProblem) {
     EXPECT_EQ(a, matrixChainMultiplication(dims.data(), sizes)) << what;
     std::memset(mcmv_memo, -1, sizeof mcmv_memo);
     EXPECT_EQ(b, mcmv_topDown(dims.data(), 1, sizes - 1)) << what;
+  }
+}
+
+TEST(DynamicProgramming, MatrixChainWithNoMatricesCostsZero) {
+  int size = 5;
+  EXPECT_EQ(matrixChainMultiplication(&size, 1), 0);
+  EXPECT_EQ(matrixChainMultiplication(nullptr, 0), 0);
+  for (const auto& dims : {std::vector<int>{}, std::vector<int>{5}}) {
+    long long answer = -1;
+    EXPECT_EQ(BadCaption(FilmMatrixChain(dims, &answer)), "");
+    EXPECT_EQ(answer, 0);
   }
 }
 

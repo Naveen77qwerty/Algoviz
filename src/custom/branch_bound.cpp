@@ -196,7 +196,7 @@ Outcome RunBranchKnapsack(const std::string& text) {
       }
       if (row[0] < 0)
         f.Refuse(lines[r],
-                 "A weight of " + S(row[0]) + " would make room in the bag as it is taken: weights start at 1.");
+                 "A weight of " + S(row[0]) + " would make room in the bag as it is taken: weights start at 0.");
       else if (row[0] > 99)
         f.Refuse(lines[r], "A weight of " + S(row[0]) + ": up to 99 keeps a node's weight in its column.");
       bag.items.push_back({row[0], row[1]});
@@ -209,7 +209,9 @@ Outcome RunBranchKnapsack(const std::string& text) {
   const int line = field ? field->line : f.Find("capacity")->line;
   if (bag.items.empty())
     f.Note(line, "No items: the root's level, -1, is already n - 1, so knapsack() returns 0 at once.");
-  const auto weightless = std::find_if(bag.items.begin(), bag.items.end(), [](const Item& it) { return !it.weight; });
+  // an item that weighs nothing and is worth something: the one bound() counts with no room at all
+  const auto weightless = std::find_if(bag.items.begin(), bag.items.end(),
+                                       [](const Item& it) { return it.weight == 0 && it.value > 0; });
   if (!bag.items.empty() && bag.capacity == 0 && weightless == bag.items.end())
     f.Note(f.Find("capacity")->line, "With room for 0 nothing that weighs anything fits: every bound is 0, nothing is "
                                      "queued, and knapsack() returns 0.");
@@ -218,7 +220,7 @@ Outcome RunBranchKnapsack(const std::string& text) {
   const auto name = [&](std::vector<Item>::const_iterator it) {
     return std::string(1, static_cast<char>('A' + (it - bag.items.begin())));
   };
-  if (weightless != bag.items.end() && weightless->value > 0)
+  if (weightless != bag.items.end())
     f.Note(lines[static_cast<std::size_t>(weightless - bag.items.begin())],
            "Item " + name(weightless) + " weighs 0, so it always fits: it counts as the best value per unit of all.");
   const auto negative = std::find_if(bag.items.begin(), bag.items.end(), [](const Item& it) { return it.value < 0; });

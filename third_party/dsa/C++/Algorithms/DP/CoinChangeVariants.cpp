@@ -33,6 +33,8 @@ int topDown(const vector<int> &coins, int amount, vector<int> &memo) {
 
     int best = IMPOSSIBLE;
     for (int coin : coins) {
+        if (coin <= 0)
+            continue;
         int sub = topDown(coins, amount - coin, memo);
         if (sub != IMPOSSIBLE && (best == IMPOSSIBLE || sub + 1 < best))
             best = sub + 1;
@@ -61,6 +63,8 @@ int bfs(const vector<int> &coins, int amount) {
         int cur = q.front();
         q.pop();
         for (int coin : coins) {
+            if (coin <= 0)
+                continue;
             int next = cur - coin;
             if (next < 0 || dist[next] != -1)
                 continue;

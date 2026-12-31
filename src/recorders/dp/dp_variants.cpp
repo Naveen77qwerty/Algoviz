@@ -178,6 +178,7 @@ Trace FilmCoinChangeVariants(const Coins& p, long long* answer) {
     shot(a, Tone::Mark, "top(" + S(a) + "): try each coin.");
     long long best = kImpossible;
     for (int coin : p.coins) {
+      if (coin <= 0) continue;
       const long long sub = self(self, a - coin);
       if (sub != kImpossible && (best == kImpossible || sub + 1 < best)) best = sub + 1;
     }
@@ -209,6 +210,7 @@ Trace FilmCoinChangeVariants(const Coins& p, long long* answer) {
   while (amount > 0 && front < queue.size() && second == kImpossible) {
     const int cur = queue[front++];
     for (int coin : p.coins) {
+      if (coin <= 0) continue;
       const int next = cur - coin;
       if (next < 0 || dist[next] != kUnset) continue;
       ++film.Count("steps");

@@ -33,6 +33,8 @@ int topDown(int coins[], int n, int amount) {
 
   int best = IMPOSSIBLE;
   for (int i = 0; i < n; i++) {
+    if (coins[i] <= 0)
+      continue;
     int sub = topDown(coins, n, amount - coins[i]);
     if (sub != IMPOSSIBLE && (best == IMPOSSIBLE || sub + 1 < best))
       best = sub + 1;
@@ -64,6 +66,8 @@ int bfs(int coins[], int n, int amount) {
   while (front < back) {
     int cur = queue[front++];
     for (int i = 0; i < n; i++) {
+      if (coins[i] <= 0)
+        continue;
       int next = cur - coins[i];
       if (next < 0 || dist[next] != -1)
         continue;

@@ -9,7 +9,8 @@
 
 // sort largest first so the loop below can just walk down the list
 int compareDesc(const void *a, const void *b) {
-  return *(int *)b - *(int *)a;
+  const int x = *(const int *)a, y = *(const int *)b;
+  return (y > x) - (y < x);
 }
 
 void coinChange(int coins[], int n, int amount) {
@@ -21,6 +22,8 @@ void coinChange(int coins[], int n, int amount) {
   // for each denomination, keep using it as long as it fits -
   // that's the greedy choice, biggest bang for the buck first
   for (int i = 0; i < n && amount > 0; i++) {
+    if (coins[i] <= 0)
+      continue;
     while (coins[i] <= amount) {
       amount -= coins[i];
       printf("%d\n", coins[i]);

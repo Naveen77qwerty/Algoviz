@@ -13,7 +13,7 @@ struct Point {
 // cross product sign tells us which side of line p1->p2 the point p is on
 // (in long long: two differences of ints multiplied can overflow an int)
 int sideOfLine(struct Point p1, struct Point p2, struct Point p) {
-  long long val = (long long)(p.y - p1.y) * (p2.x - p1.x) - (long long)(p2.y - p1.y) * (p.x - p1.x);
+  long long val = ((long long)p.y - p1.y) * ((long long)p2.x - p1.x) - ((long long)p2.y - p1.y) * ((long long)p.x - p1.x);
   if (val > 0)
     return 1;
   if (val < 0)
@@ -23,13 +23,13 @@ int sideOfLine(struct Point p1, struct Point p2, struct Point p) {
 
 // same cross product, just unsigned - bigger value means farther from the line
 long long distanceFromLine(struct Point p1, struct Point p2, struct Point p) {
-  long long val = (long long)(p.y - p1.y) * (p2.x - p1.x) - (long long)(p2.y - p1.y) * (p.x - p1.x);
+  long long val = ((long long)p.y - p1.y) * ((long long)p2.x - p1.x) - ((long long)p2.y - p1.y) * ((long long)p.x - p1.x);
   return val < 0 ? -val : val;
 }
 
 // how far along the line p1->p2 the point p is (a dot product, unscaled)
 long long alongLine(struct Point p1, struct Point p2, struct Point p) {
-  return (long long)(p.x - p1.x) * (p2.x - p1.x) + (long long)(p.y - p1.y) * (p2.y - p1.y);
+  return ((long long)p.x - p1.x) * ((long long)p2.x - p1.x) + ((long long)p.y - p1.y) * ((long long)p2.y - p1.y);
 }
 
 // finds hull points on one "side" of the line p1-p2. Any point strictly

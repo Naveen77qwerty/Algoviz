@@ -13,15 +13,23 @@ struct Item {
 };
 
 double fractionalKnapsack(vector<Item> &items, int capacity) {
-    // best "bang for the buck" first
+    // Try weight-zero items first, then sort the rest by value per unit.
     sort(items.begin(), items.end(), [](const Item &a, const Item &b) {
-        return (double)a.value / a.weight > (double)b.value / b.weight;
+        if ((a.weight == 0) != (b.weight == 0))
+            return a.weight == 0;
+        if (a.weight == 0)
+            return a.value > b.value;
+        return (long long)a.value * b.weight > (long long)b.value * a.weight;
     });
 
     double totalValue = 0;
     int remaining = capacity;
 
-    for (size_t i = 0; i < items.size() && remaining > 0; i++) {
+    for (size_t i = 0; i < items.size(); i++) {
+        if (items[i].weight > 0 && remaining == 0)
+            break;
+        if (items[i].value < 0)
+            continue;
         if (items[i].weight <= remaining) {
             // whole item fits, take all of it
             totalValue += items[i].value;

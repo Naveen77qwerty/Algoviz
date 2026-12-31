@@ -49,7 +49,8 @@ Trace FilmAStar(const Maze& maze, std::vector<int>* path_out) {
   using Grid = std::vector<std::vector<int>>;
   Grid g(static_cast<std::size_t>(R), std::vector<int>(static_cast<std::size_t>(C), INT_MAX));
   Grid parent_r(g.size(), std::vector<int>(static_cast<std::size_t>(C))), parent_c = parent_r, closed = parent_r;
-  g[static_cast<std::size_t>(src_r)][static_cast<std::size_t>(src_c)] = 0;
+  const bool off = src_r < 0 || src_r >= R || src_c < 0 || src_c >= C;  // AStar.c's isValid() for the start
+  if (!off) g[static_cast<std::size_t>(src_r)][static_cast<std::size_t>(src_c)] = 0;
   const auto h = [&](int r, int c) { return std::abs(r - dest_r) + std::abs(c - dest_c); };
   int cur_r = -1, cur_c = -1;
   std::vector<std::pair<int, int>> changed, path;
@@ -77,8 +78,8 @@ Trace FilmAStar(const Maze& maze, std::vector<int>* path_out) {
     film.Shot({grid}, caption);
   };
   picture("From (" + S(src_r) + "," + S(src_c) + ") to G. Each cell shows f = g + h.");
-  if (wall(src_r, src_c)) {  // AStar.c checks this before it searches
-    picture("Done: the start is a wall, so no path.");
+  if (off || wall(src_r, src_c)) {  // AStar.c checks this before it searches
+    picture(off ? "Done: the start is off the grid, so no path." : "Done: the start is a wall, so no path.");
     if (path_out) path_out->clear();
     return film.Take();
   }

@@ -9,6 +9,9 @@
 using namespace std;
 
 int kadane(vector<int> &arr) {
+    if (arr.empty())
+        return 0;
+
     int maxSum = arr[0];
     int currSum = arr[0];
 

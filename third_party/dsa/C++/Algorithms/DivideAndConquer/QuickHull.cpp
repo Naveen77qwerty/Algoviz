@@ -15,7 +15,7 @@ struct Point {
 // point p sits on: positive = left, negative = right, zero = on the line
 // (in long long: two differences of ints multiplied can overflow an int)
 int sideOfLine(Point p1, Point p2, Point p) {
-    long long val = (long long)(p.y - p1.y) * (p2.x - p1.x) - (long long)(p2.y - p1.y) * (p.x - p1.x);
+    long long val = ((long long)p.y - p1.y) * ((long long)p2.x - p1.x) - ((long long)p2.y - p1.y) * ((long long)p.x - p1.x);
     if (val > 0)
         return 1;
     if (val < 0)
@@ -26,13 +26,13 @@ int sideOfLine(Point p1, Point p2, Point p) {
 // unnormalized distance (no need to divide by line length since we only
 // ever compare distances against each other, not use the actual value)
 long long distanceFromLine(Point p1, Point p2, Point p) {
-    long long val = (long long)(p.y - p1.y) * (p2.x - p1.x) - (long long)(p2.y - p1.y) * (p.x - p1.x);
+    long long val = ((long long)p.y - p1.y) * ((long long)p2.x - p1.x) - ((long long)p2.y - p1.y) * ((long long)p.x - p1.x);
     return val < 0 ? -val : val;
 }
 
 // how far along the line p1->p2 the point p is (a dot product, unscaled)
 long long alongLine(Point p1, Point p2, Point p) {
-    return (long long)(p.x - p1.x) * (p2.x - p1.x) + (long long)(p.y - p1.y) * (p2.y - p1.y);
+    return ((long long)p.x - p1.x) * ((long long)p2.x - p1.x) + ((long long)p.y - p1.y) * ((long long)p2.y - p1.y);
 }
 
 // recursively finds hull points that lie strictly on `side` of line p1->p2

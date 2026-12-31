@@ -10,17 +10,18 @@ struct Item {
   int weight, value;
 };
 
-// sort by value/weight ratio descending - best "bang per kg" first
+// Try weight-zero items first, highest value first. Compare the rest
+// by cross multiplication to keep the ratio comparison exact.
 int compareItems(const void *a, const void *b) {
-  struct Item *itemA = (struct Item *)a;
-  struct Item *itemB = (struct Item *)b;
-  double ratioA = (double)itemA->value / itemA->weight;
-  double ratioB = (double)itemB->value / itemB->weight;
-  if (ratioB > ratioA)
-    return 1;
-  if (ratioB < ratioA)
-    return -1;
-  return 0;
+  const struct Item *x = a, *y = b;
+  if ((x->weight == 0) != (y->weight == 0))
+    return x->weight == 0 ? -1 : 1;
+  if (x->weight == 0)
+    return (y->value > x->value) - (y->value < x->value);
+
+  long long left = (long long)x->value * y->weight;
+  long long right = (long long)y->value * x->weight;
+  return (right > left) - (right < left);
 }
 
 double fractionalKnapsack(struct Item items[], int n, int capacity) {
@@ -29,7 +30,11 @@ double fractionalKnapsack(struct Item items[], int n, int capacity) {
   double totalValue = 0;
   int remaining = capacity;
 
-  for (int i = 0; i < n && remaining > 0; i++) {
+  for (int i = 0; i < n; i++) {
+    if (items[i].weight > 0 && remaining == 0)
+      break;
+    if (items[i].value < 0)
+      continue;
     if (items[i].weight <= remaining) {
       // whole item fits, take all of it
       totalValue += items[i].value;

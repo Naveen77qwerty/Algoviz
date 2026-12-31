@@ -9,6 +9,9 @@ using namespace std;
 
 int longestIncreasingSubsequence(vector<int> &arr) {
     int n = arr.size();
+    if (n == 0)
+        return 0;
+
     vector<int> dp(n, 1);  // every element is a subsequence of length 1 on its own
     int maxLen = 1;
 

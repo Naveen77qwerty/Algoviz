@@ -85,6 +85,8 @@ struct Node *extractMin(struct MinHeap *heap) {
 void printCodes(struct Node *root, int code[], int depth) {
   if (root->left == NULL && root->right == NULL) {
     printf("%c: ", root->ch);
+    if (depth == 0)
+      printf("0");  // a tree with one letter still gives it one bit
     for (int i = 0; i < depth; i++)
       printf("%d", code[i]);
     printf("\n");
@@ -107,6 +109,9 @@ void freeTree(struct Node *root) {
 }
 
 void huffmanCoding(char chars[], int freq[], int n) {
+  if (n <= 0)
+    return;
+
   struct MinHeap heap;
   heap.size = 0;
 

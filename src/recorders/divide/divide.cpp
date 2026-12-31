@@ -276,13 +276,13 @@ Trace FilmQuickHull(const Points& points, Points* hull_out) {
   for (int k = 0; k < n; ++k) names.push_back(Letter(k));
   const auto cross = [&](int a, int b, int p) {
     const auto &p1 = At(points, a), &p2 = At(points, b), &q = At(points, p);
-    return static_cast<long long>(q.second - p1.second) * (p2.first - p1.first) -
-           static_cast<long long>(p2.second - p1.second) * (q.first - p1.first);
+    using L = long long;  // each side widened before it is subtracted
+    return (L{q.second} - p1.second) * (L{p2.first} - p1.first) - (L{p2.second} - p1.second) * (L{q.first} - p1.first);
   };
   const auto along = [&](int a, int b, int p) {  // how far along the line from a to b, unscaled
     const auto &p1 = At(points, a), &p2 = At(points, b), &q = At(points, p);
-    return static_cast<long long>(q.first - p1.first) * (p2.first - p1.first) +
-           static_cast<long long>(q.second - p1.second) * (p2.second - p1.second);
+    using L = long long;
+    return (L{q.first} - p1.first) * (L{p2.first} - p1.first) + (L{q.second} - p1.second) * (L{p2.second} - p1.second);
   };
   const auto side = [&](int a, int b, int p) {
     const long long v = cross(a, b, p);

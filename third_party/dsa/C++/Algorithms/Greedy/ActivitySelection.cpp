@@ -14,9 +14,15 @@ struct Activity {
 };
 
 void activitySelection(vector<Activity> &activities) {
-    // once sorted by finish time, a simple left-to-right sweep is enough
-    sort(activities.begin(), activities.end(),
-         [](const Activity &a, const Activity &b) { return a.finish < b.finish; });
+    if (activities.empty()) {
+        cout << "No activities." << endl;
+        return;
+    }
+
+    // At equal finishes, a zero-length activity can follow one that starts earlier.
+    sort(activities.begin(), activities.end(), [](const Activity &a, const Activity &b) {
+        return a.finish != b.finish ? a.finish < b.finish : a.start < b.start;
+    });
 
     cout << "Selected activities:" << endl;
     cout << "(" << activities[0].start << ", " << activities[0].finish << ")" << endl;

@@ -11,6 +11,9 @@ using namespace std;
 
 int matrixChainMultiplication(vector<int> &dims) {
     int n = dims.size();
+    if (n < 2)
+        return 0;  // fewer than two sizes describe no matrices
+
     vector<vector<int>> dp(n, vector<int>(n, 0));
 
     // build up by chain length - you need every shorter subchain's

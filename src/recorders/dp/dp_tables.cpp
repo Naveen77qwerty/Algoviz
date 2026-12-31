@@ -388,6 +388,11 @@ Trace FilmLcs(const Words& p, long long* answer) {
 
 Trace FilmLis(const std::vector<int>& arr, long long* answer) {
   Film film;
+  if (arr.empty()) {
+    film.Shot({}, "Done: no values, so the longest run is 0.");
+    if (answer) *answer = 0;
+    return film.Take();
+  }
   const int n = static_cast<int>(arr.size());
   std::vector<long long> dp(static_cast<std::size_t>(n), 1);
   const std::vector<long long> values(arr.begin(), arr.end());
@@ -425,6 +430,11 @@ Trace FilmLis(const std::vector<int>& arr, long long* answer) {
 
 Trace FilmMatrixChain(const std::vector<int>& dims, long long* answer) {
   Film film;
+  if (dims.size() < 2) {
+    film.Shot({}, "Done: no matrices, 0 multiplications.");
+    if (answer) *answer = 0;
+    return film.Take();
+  }
   const int n = static_cast<int>(dims.size());  // n - 1 matrices, numbered 1 to n - 1, as in the C file
   Grid2 dp(static_cast<std::size_t>(n), std::vector<long long>(static_cast<std::size_t>(n), kUnset));
   GridPanel sizes = Table("", {}, {"sizes"}, 1, n - 1, [&](int, int c) {

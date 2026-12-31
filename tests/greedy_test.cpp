@@ -266,34 +266,52 @@ TEST(Greedy, SpanningTreesMatchYourCodeOnAnyGraph) {
   EXPECT_GT(tied, 0);
 }
 
-// Any activities: one or many, some taking no time, some finishing together.
+// Any activities: some taking no time, some finishing together, and an empty schedule.
 TEST(Greedy, ActivitySelectionMatchesYourCodeOnAnyActivities) {
   std::mt19937 rng(51);
-  int tied = 0;
   for (int round = 0; round < 300; ++round) {
-    const int n = 1 + static_cast<int>(rng() % 10), horizon = 1 + static_cast<int>(rng() % 30);
+    const int n = static_cast<int>(rng() % 14), horizon = 1 + static_cast<int>(rng() % 30);
     std::vector<Activity> acts;
     for (int k = 0; k < n; ++k) {
       const int start = static_cast<int>(rng() % static_cast<unsigned>(horizon + 1));
       acts.push_back({start, start + static_cast<int>(rng() % static_cast<unsigned>(horizon - start + 1))});
     }
+    if (round == 0) acts = {{5, 5}, {0, 5}};
+    if (round == 1) acts.clear();
     std::vector<int> chosen;
     const Trace trace = FilmActivitySelection(acts, &chosen);
     EXPECT_EQ(BadCaption(trace), "") << round;
     EXPECT_EQ(trace.scenes.back().caption.find(" 1 activities"), std::string::npos) << round;
     std::vector<CActivity> theirs;
-    std::set<int> finishes;
-    for (const auto& a : acts) theirs.push_back({a.start, a.finish}), finishes.insert(a.finish);
-    const std::vector<int> printed =
-        Numbers(Captured([&] { act_activitySelection(theirs.data(), static_cast<int>(theirs.size())); }));
-    if (finishes.size() == acts.size()) {
-      EXPECT_EQ(chosen, printed) << round;
-    } else {  // qsort may put equal finishes in any order, and then take another of them
-      ++tied;
-      EXPECT_EQ(chosen.size(), printed.size()) << round;
+    for (const auto& a : acts) theirs.push_back({a.start, a.finish});
+    const std::string printed =
+        Captured([&] { act_activitySelection(theirs.data(), static_cast<int>(theirs.size())); });
+    EXPECT_EQ(chosen, Numbers(printed)) << round;
+    if (acts.empty()) {
+      EXPECT_EQ(printed, "No activities.\n");
     }
+    for (std::size_t k = 2; k < chosen.size(); k += 2) EXPECT_GE(chosen[k], chosen[k - 1]) << round;
+
+    // Try every subset in chronological start order, with shorter activities first at equal starts.
+    std::sort(acts.begin(), acts.end(), [](const Activity& a, const Activity& b) {
+      return a.start != b.start ? a.start < b.start : a.finish < b.finish;
+    });
+    int best = 0;
+    for (unsigned mask = 0; mask < (1u << acts.size()); ++mask) {
+      int finish = 0, count = 0;
+      for (std::size_t k = 0; k < acts.size(); ++k) {
+        if ((mask & (1u << k)) == 0) continue;
+        if (acts[k].start < finish) {
+          count = 0;
+          break;
+        }
+        finish = acts[k].finish;
+        ++count;
+      }
+      best = std::max(best, count);
+    }
+    EXPECT_EQ(chosen.size(), static_cast<std::size_t>(2 * best)) << round;
   }
-  EXPECT_GT(tied, 0);
 }
 
 // Any coins, repeated or not, with or without a 1, for any amount from 0.
@@ -305,6 +323,9 @@ TEST(Greedy, CoinChangeMatchesYourCodeOnAnyCoins) {
     const int k = 1 + static_cast<int>(rng() % 6);
     for (int c = 0; c < k; ++c) coins.coins.push_back(1 + static_cast<int>(rng() % (rng() % 2 ? 9 : 50)));
     coins.amount = static_cast<int>(rng() % 120);
+    if (round == 0) coins = {{0, -3, 4}, 6};
+    else if (round % 3 == 0) coins.coins.push_back(0);
+    else if (round % 3 == 1) coins.coins.push_back(-1);
     std::vector<int> used;
     const Trace trace = FilmGreedyCoinChange(coins, &used);
     EXPECT_EQ(BadCaption(trace), "") << round;
@@ -315,11 +336,14 @@ TEST(Greedy, CoinChangeMatchesYourCodeOnAnyCoins) {
     const bool stuck = printed.find("No solution") != std::string::npos;
     if (stuck) expected.push_back(-1);
     EXPECT_EQ(used, expected) << round << "\n" << printed;
+    if (round == 0) {
+      EXPECT_EQ(used, (std::vector<int>{4, -1}));
+    }
     // "No solution" means greedy got stuck; the ending says when other coins would make it
     std::vector<bool> made{true};  // made[a]: some coins add up to a
     for (int a = 1; a <= coins.amount; ++a) {
       bool any = false;
-      for (int c : coins.coins) any = any || (c <= a && made[static_cast<std::size_t>(a - c)]);
+      for (int c : coins.coins) any = any || (c > 0 && c <= a && made[static_cast<std::size_t>(a - c)]);
       made.push_back(any);
     }
     if (stuck) {
@@ -339,26 +363,51 @@ TEST(Greedy, FractionalKnapsackMatchesYourCodeOnAnyItems) {
     const int n = 1 + static_cast<int>(rng() % 8), least = rng() % 4 ? 0 : -20;
     int total = 0;
     for (int k = 0; k < n; ++k) {
-      const int weight = 1 + static_cast<int>(rng() % (rng() % 2 ? 4 : 20));
+      const int weight = static_cast<int>(rng() % (rng() % 2 ? 4 : 20));
       bag.items.push_back({weight, least + static_cast<int>(rng() % static_cast<unsigned>(100 - least))});
       total += weight;
     }
     bag.capacity = static_cast<int>(rng() % static_cast<unsigned>(total + 10));
+    if (round == 0) bag = {{{1, 100}, {0, 0}, {0, -4}, {0, 5}}, 0};
+    if (round == 1) bag = {{{1, -1}, {1, 3}}, 3};
     double value = 0;
     const Trace trace = FilmFractionalKnapsack(bag, &value);
     EXPECT_EQ(BadCaption(trace), "") << round;
-    EXPECT_EQ(trace.scenes.back().caption.find("full") != std::string::npos, bag.capacity <= total) << round;
+    int usable_weight = 0;
+    for (const auto& item : bag.items)
+      if (item.value >= 0) usable_weight += item.weight;
+    EXPECT_EQ(trace.scenes.back().caption.find("full") != std::string::npos, bag.capacity <= usable_weight) << round;
     std::vector<CItem> theirs;
     for (const auto& item : bag.items) theirs.push_back({item.weight, item.value});
     // items worth the same per unit may be taken in either order, so the sum may round apart
-    EXPECT_NEAR(value, frac_fractionalKnapsack(theirs.data(), n, bag.capacity), 1e-9) << round;
+    EXPECT_NEAR(value, frac_fractionalKnapsack(theirs.data(), static_cast<int>(theirs.size()), bag.capacity), 1e-9)
+        << round;
+
+    // An optimal fill has at most one partially taken item. Try every set of whole items and every last fraction.
+    double best = 0;
+    for (unsigned mask = 0; mask < (1u << bag.items.size()); ++mask) {
+      int weight = 0, worth = 0;
+      for (std::size_t k = 0; k < bag.items.size(); ++k) {
+        if ((mask & (1u << k)) == 0) continue;
+        weight += bag.items[k].weight;
+        worth += bag.items[k].value;
+      }
+      if (weight > bag.capacity) continue;
+      best = std::max(best, static_cast<double>(worth));
+      const int left = bag.capacity - weight;
+      for (std::size_t k = 0; k < bag.items.size(); ++k)
+        if ((mask & (1u << k)) == 0 && 0 < left && left < bag.items[k].weight)
+          best = std::max(best, worth + bag.items[k].value * (static_cast<double>(left) / bag.items[k].weight));
+    }
+    EXPECT_NEAR(value, best, 1e-9) << round;
   }
 }
 
 TEST(Greedy, KadaneMatchesYourCodeOnAnyNumbers) {
   std::mt19937 rng(59);
   for (int round = 0; round < 300; ++round) {
-    const int n = 1 + static_cast<int>(rng() % 16), most = rng() % 2 ? 9 : 99;
+    const int n = round == 0 ? 0 : 1 + static_cast<int>(rng() % 16);
+    const int most = rng() % 2 ? 9 : 99;
     const bool losing = rng() % 4 == 0;  // every number below 0
     std::vector<int> gains;
     for (int k = 0; k < n; ++k)
@@ -367,6 +416,15 @@ TEST(Greedy, KadaneMatchesYourCodeOnAnyNumbers) {
     int best = 0;
     EXPECT_EQ(BadCaption(FilmKadane(gains, &best)), "") << round;
     EXPECT_EQ(best, kad_kadane(gains.data(), n)) << round;
+    int expected = gains.empty() ? 0 : gains[0];
+    for (int first = 0; first < n; ++first) {
+      int sum = 0;
+      for (int last = first; last < n; ++last) {
+        sum += gains[static_cast<std::size_t>(last)];
+        expected = std::max(expected, sum);
+      }
+    }
+    EXPECT_EQ(best, expected) << round;
   }
 }
 
@@ -390,19 +448,20 @@ TEST(Greedy, GaleShapleyMatchesYourCodeOnAnyLists) {
   }
 }
 
-// Any letters, one to eight of them, with counts that often tie.
+// Any letters, up to eight of them, with counts that often tie.
 TEST(Greedy, HuffmanMatchesYourCodeOnAnyLetters) {
   std::mt19937 rng(67);
   for (int round = 0; round < 300; ++round) {
     Frequencies letters;
-    const int n = 1 + static_cast<int>(rng() % 8), most = rng() % 2 ? 3 : 99;
+    const int n = round < 2 ? round : 1 + static_cast<int>(rng() % 8);
+    const int most = rng() % 2 ? 3 : 99;
     std::string pool = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!?$_";
     std::shuffle(pool.begin(), pool.end(), rng);
     for (int k = 0; k < n; ++k) {
       letters.chars += pool[static_cast<std::size_t>(k)];
       letters.counts.push_back(1 + static_cast<int>(rng() % static_cast<unsigned>(most)));
     }
-    std::vector<std::string> codes;
+    std::vector<std::string> codes{"old code"};
     EXPECT_EQ(BadCaption(FilmHuffman(letters, &codes)), "") << round;
     std::string chars = letters.chars;
     std::vector<int> counts = letters.counts;
@@ -410,6 +469,11 @@ TEST(Greedy, HuffmanMatchesYourCodeOnAnyLetters) {
     std::string ours;
     for (const auto& line : codes) ours += line + "\n";
     EXPECT_EQ(ours, printed) << round;
+    if (n == 0) {
+      EXPECT_TRUE(codes.empty());
+    } else if (n == 1) {
+      EXPECT_EQ(codes, (std::vector<std::string>{chars + ": 0"}));
+    }
   }
 }
 

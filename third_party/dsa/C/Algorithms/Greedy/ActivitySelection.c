@@ -10,13 +10,20 @@ struct Activity {
   int start, finish;
 };
 
-// sort key is finish time, not start time - that's the whole trick.
-// finishing earliest leaves the most room for everything after it.
+// Finish earliest first. For equal finishes, start earliest first so
+// a zero-length activity can follow another one that ends at that time.
 int compareActivities(const void *a, const void *b) {
-  return ((struct Activity *)a)->finish - ((struct Activity *)b)->finish;
+  const struct Activity *x = a, *y = b;
+  if (x->finish != y->finish)
+    return x->finish < y->finish ? -1 : 1;
+  return (x->start > y->start) - (x->start < y->start);
 }
 
 void activitySelection(struct Activity activities[], int n) {
+  if (n <= 0) {
+    printf("No activities.\n");
+    return;
+  }
   qsort(activities, n, sizeof(struct Activity), compareActivities);
 
   // the earliest-finishing activity is always safe to take first
