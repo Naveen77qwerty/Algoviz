@@ -166,7 +166,7 @@ Outcome RunBitmaskQueens(const std::string& text) {
   if (*n == 0)
     f.Refuse(line, "With n = 0, solve() returns 1 at once: the empty board counts as one way, and there is no board "
                    "to show.");
-  if (*n < 0) f.Refuse(line, "1 << n is undefined in C for n below 0, so mask could be anything.");
+  if (*n < 0) f.Refuse(line, "solve() rejects a board size below 0 and returns 0.");
   if (!f.Ok()) return f.Refused();
   if (*n == 2 || *n == 3)
     f.Note(line, "No way exists to place " + S(*n) + " queens on " + S(*n) + " by " + S(*n) + ", so solve() counts 0.");

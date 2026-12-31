@@ -27,6 +27,25 @@ Matrix addMatrix(Matrix &a, Matrix &b, int sign) {
 
 Matrix strassen(Matrix &a, Matrix &b) {
   int n = a.size();
+  if (n == 0)
+    return {};
+  if ((n & (n - 1)) != 0) {
+    int size = 1;
+    while (size < n)
+      size *= 2;
+    Matrix pa(size, vector<int>(size)), pb(size, vector<int>(size));
+    for (int i = 0; i < n; i++)
+      for (int j = 0; j < n; j++) {
+        pa[i][j] = a[i][j];
+        pb[i][j] = b[i][j];
+      }
+    Matrix product = strassen(pa, pb);
+    Matrix result(n, vector<int>(n));
+    for (int i = 0; i < n; i++)
+      for (int j = 0; j < n; j++)
+        result[i][j] = product[i][j];
+    return result;
+  }
   Matrix result(n, vector<int>(n));
 
   // 1x1 "matrix" multiply is just a scalar multiply - base case

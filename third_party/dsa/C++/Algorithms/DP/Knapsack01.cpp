@@ -6,6 +6,7 @@
 #include <vector>
 using namespace std;
 
+// Items with negative weights are skipped.
 int knapsack01(vector<int> &weights, vector<int> &values, int capacity) {
     int n = weights.size();
     // dp is zero-initialized, which already covers the "0 items" and
@@ -16,7 +17,7 @@ int knapsack01(vector<int> &weights, vector<int> &values, int capacity) {
         for (int w = 0; w <= capacity; w++) {
             // item i fits: either take it (add its value, use remaining
             // capacity from the rest) or skip it - keep whichever is better
-            if (weights[i - 1] <= w)
+            if (weights[i - 1] >= 0 && weights[i - 1] <= w)
                 dp[i][w] = max(values[i - 1] + dp[i - 1][w - weights[i - 1]], dp[i - 1][w]);
             else
                 dp[i][w] = dp[i - 1][w];  // doesn't fit, so skipping is forced

@@ -21,7 +21,12 @@ int timer = 0, sccCount = 0;
  * @param u source vertex
  * @param v destination vertex
  */
-void addEdge(int u, int v) { adj[u][v] = 1; }
+void addEdge(int u, int v) {
+  if (u < 0 || v < 0 || u >= V || v >= V || u >= MAX_V || v >= MAX_V) {
+    printf("Vertex out of range\n");
+    return;
+  }
+  adj[u][v] = 1; }
 
 /**
  * DFS that assigns discovery/low-link values and pops a full SCC whenever

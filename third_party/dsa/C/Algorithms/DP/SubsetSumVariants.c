@@ -21,7 +21,13 @@ int memo[MAX_N + 1][MAX_S + 1];  // -1 unknown, 0 false, 1 true
  * @param sum amount still to reach
  * @return true if the remaining sum can be reached
  */
+// Negative set numbers are skipped. A sum below 0 can't be reached, so it returns 0 (the
+// recursion relies on that when a number overshoots); spaceOptimized() refuses one with -1.
 int topDown(int arr[], int n, int i, int sum) {
+  if (n < 0 || n > MAX_N || i < 0 || i > n || sum > MAX_S) {
+    printf("Subset sum dimensions out of range\n");
+    return -1;
+  }
   if (sum == 0)
     return 1;
   if (i == n || sum < 0)
@@ -29,7 +35,7 @@ int topDown(int arr[], int n, int i, int sum) {
   if (memo[i][sum] != -1)
     return memo[i][sum];
 
-  int result = topDown(arr, n, i + 1, sum - arr[i]) ||  // take
+  int result = (arr[i] >= 0 && topDown(arr, n, i + 1, sum - arr[i])) ||  // take
                topDown(arr, n, i + 1, sum);             // skip
   return memo[i][sum] = result;
 }
@@ -44,10 +50,14 @@ int topDown(int arr[], int n, int i, int sum) {
  * @return true if a subset sums to target
  */
 int spaceOptimized(int arr[], int n, int target) {
+  if (n < 0 || n > MAX_N || target < 0 || target > MAX_S) {
+    printf("Subset sum dimensions out of range\n");
+    return -1;
+  }
   int dp[MAX_S + 1] = {0};
   dp[0] = 1;  // empty subset makes 0
   for (int i = 0; i < n; i++)
-    for (int s = target; s >= arr[i]; s--)
+    for (int s = target; arr[i] >= 0 && s >= arr[i]; s--)
       if (dp[s - arr[i]])
         dp[s] = 1;
   return dp[target];

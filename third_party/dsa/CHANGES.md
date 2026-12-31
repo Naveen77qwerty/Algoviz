@@ -171,6 +171,47 @@ allocated: `BinarySearchTree.c`'s `levelOrder()` now frees its queue, and `Binar
   They take weight-zero items whole when their value is nonnegative and skip all
   negative-value items. An item with weight 0 and value 10 adds 10 even at capacity 0.
 
+## C: Fibonacci index bounds
+
+- `DP/Fibonacci.c` and its C++ copy reject indices outside 0 to 92. The three variants reject
+  indices outside 0 to 91, since fast doubling also calculates the next Fibonacci number.
+
+## C: traversal stack allocation
+
+- `Traversal/IterativeBinaryTreeTraversal.c` keeps the old stack pointer until `realloc` succeeds;
+  if it fails, the program frees the stack and reports the failure.
+
+## C: job assignment queue
+
+- `BranchAndBound/JobAssignmentProblem.c` keeps its queue in static storage and reports when it
+  fills instead of writing beyond it. Its C++ copy uses a growing priority queue.
+
+## C: N-Queens bitmask sizes
+
+- `Backtracking/NQueensBitmask.c` and its C++ copy reject sizes outside 0 to 30 before shifting.
+
+## C: coin change bounds
+
+- `DP/CoinChange.c` and its C++ copy skip nonpositive coins and return -1 for a negative amount.
+  `DP/CoinChangeVariants.c` returns -1 for amounts outside 0 to `MAX_AMOUNT`.
+
+## C: matrices of any size in Strassen multiplication
+
+- `DivideAndConquer/StrassenMatrixMultiplication.c` and its C++ copy pad matrices with zeros to
+  the next power of 2 and copy the requested square from the product.
+
+## C: graph bounds
+
+- Graph `addEdge()` functions reject vertices outside the graph; fixed edge lists reject edges
+  beyond `MAX_EDGES`. Fixed-array graph constructors reject counts above `MAX_VERTICES`.
+  The C++ graph copies also reject invalid vertices.
+
+## C: negative items and fixed DP tables
+
+- `DP/Knapsack01.c`, `SubsetSum.c`, their variants and C++ copies skip negative weights or
+  set numbers. The C variants reject item counts and targets beyond their fixed tables.
+- `DP/LevenshteinVariants.c` rejects strings longer than `MAX_LEN` and returns -1.
+
 ## C++
 
 - The 18 classes that free what they own in a destructor (the lists, stacks, queues and trees, and
@@ -206,12 +247,6 @@ allocated: `BinarySearchTree.c`'s `levelOrder()` now frees its queue, and `Binar
 
 These are limits of the programs rather than bugs, and the app refuses input that would cross them:
 
-- `CoinChangeVariants.c` needs an amount at most `MAX_AMOUNT`. Its BFS also indexes outside the
-  table for a negative amount.
-- The graph files' `addEdge()` does not check `MAX_VERTICES` or `MAX_EDGES`.
-- `LevenshteinVariants.c` assumes strings no longer than `MAX_LEN`.
-- `IterativeBinaryTreeTraversal.c` writes `p = realloc(p, ...)`, which loses the buffer if
-  `realloc` fails.
 - `DP/FloydWarshall.c` is fixed at `#define V 4`; the app says what to change for another size.
 - `Greedy/Kruskal.c` sorts with `qsort`, which may put edges of equal weight in either order, so with
   ties it may print another tree of the same total weight.
@@ -222,27 +257,13 @@ These are limits of the programs rather than bugs, and the app refuses input tha
   side once: a man whose list repeats a name can stay free for ever, and a number past 3 indexes out of
   bounds. A man set free starts his list from the top again, so he asks women who turned him down
   before; the pairs come out the same.
-- `DP/Fibonacci.c` returns `n` itself for `n` below 0 (F(-3) comes out as -3), and a `long long`
-  overflows past F(92).
-- `DP/FibonacciVariants.c` keeps `memo[]` for F(0) to F(91) only, so `topDown()` reads past it for
-  any other `n`; `fastDoubling(92)` also works out F(93), which overflows.
-- `DP/CoinChange.c` sizes `int dp[amount + 1]` by the amount, so it needs one of 0 or more, and a coin
-  below 0 reads past `dp[amount]`.
-- `DP/Knapsack01.c`, `Knapsack01Variants.c`, `SubsetSum.c` and `SubsetSumVariants.c` index their
-  tables by weight or sum, so an item weight or a set number below 0 reads past them; the variants
-  stop at `MAX_N` items and `MAX_W` or `MAX_S`.
+- Fibonacci numbers beyond F(92) do not fit in a `long long`.
 - `Backtracking/GraphColoring.c` and `HamiltonianCycle.c` are fixed at `#define V 4` and `5`, and
   `Backtracking/NQueens.c` at a board of 8 by 8; the app says what to change for another size.
-- `Backtracking/NQueensBitmask.c` shifts `1 << n`, which C leaves undefined for `n` below 0 or above
-  30.
-- `BranchAndBound/JobAssignmentProblem.c` keeps `Node queue[100000]` on the stack, 4.4 MB,
-  more than some systems give a thread.
 - `DivideAndConquer/ClosestPairOfPoints.c` returns `FLT_MAX` given fewer than 2 points, and `main`
   prints it as the distance. It keeps `Point strip[n]` on the stack, and in `float` a squared distance
   past 2^24 (about 16.7 million) is rounded.
 - `DivideAndConquer/Karatsuba.c` multiplies a negative number at once, since it is below 10: the
   product is right, but nothing is split. Two numbers of 10 digits can overflow `long long`.
-- `DivideAndConquer/StrassenMatrixMultiplication.c` needs `n` to be a power of 2: otherwise halving
-  leaves rows and columns out, and those cells of the result keep whatever `malloc` left there.
 - `Greedy/FractionalKnapsack.c` sorts with `qsort`. Items worth the same per unit may come in
   either order, and the bag is worth the same.

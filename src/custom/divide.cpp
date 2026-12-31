@@ -246,20 +246,10 @@ std::string MatrixText(const char* key, const Square& m) {
 
 // Why an n by n matrix other than 4 by 4 is not drawn, or "" for 4.
 std::string SideReason(int n) {
-  int odd = n;
-  while (odd % 2 == 0) odd /= 2;
-  if (odd > 1) {
-    const std::string left_out = S(odd) + " / 2 = " + S(odd / 2) + " leaves ";
-    return S(n) + " is not a power of 2: strassen() halves n each time" +
-           (odd == n ? ", and " + left_out + "row " + S(n - 1) + " and column " + S(n - 1) + " out"
-                     : ". Halving " + S(n) + " comes to " + S(odd) + ", and " + left_out +
-                           "a row and a column of each block out") +
-           ": those cells of the result are never set, and C prints whatever malloc() left there.";
-  }
   if (n < kSide)
-    return "The picture draws main()'s n = 4, cut into 2 by 2 blocks. strassen() takes " + S(n) + " by " + S(n) +
-           " too: to see it here, put A and B in the top-left corners of 4 by 4 grids of zeros, and the top-left "
-           "corner of C is their product.";
+    return "The picture draws n = 4. strassen() takes " + S(n) + " by " + S(n) +
+           " too, padding to a power of 2: put A and B in the top-left corners of 4 by 4 grids of zeros; "
+           "the top-left corner of C is their product.";
   if (n > kSide)
     return S(n) + " by " + S(n) +
            " is more than the picture holds: it draws main()'s n = 4, A and B cut into 2 by 2 "

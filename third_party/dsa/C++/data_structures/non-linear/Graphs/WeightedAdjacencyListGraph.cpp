@@ -19,6 +19,11 @@ public:
     // undirected: weight applies the same going either direction
     void addEdge(int src, int dest, int weight)
     {
+        if (src < 0 || dest < 0 || src >= numVertices || dest >= numVertices) {
+            cout << "Vertex out of range\n";
+            return;
+        }
+
         adjLists[src].push_back({dest, weight});
         adjLists[dest].push_back({src, weight});
     }

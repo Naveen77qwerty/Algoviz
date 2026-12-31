@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdbool.h>
 
+// Negative set numbers are skipped.
 bool subsetSum(int set[], int n, int sum) {
   bool dp[n + 1][sum + 1];
 
@@ -19,7 +20,7 @@ bool subsetSum(int set[], int n, int sum) {
 
   for (int i = 1; i <= n; i++) {
     for (int j = 1; j <= sum; j++) {
-      if (set[i - 1] > j) {
+      if (set[i - 1] < 0 || set[i - 1] > j) {
         dp[i][j] = dp[i - 1][j];  // element's too big to use, so it can't help here
       } else {
         // either this element is skipped, or it's used and we need the

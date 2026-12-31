@@ -62,7 +62,7 @@ Node newNode(int costMatrix[N][N], Node parent, int level, int jobID) {
 // we always pop the node with the smallest cost bound next, which is what
 // makes this best-first search instead of a blind DFS/BFS.
 void jobAssignment(int costMatrix[N][N]) {
-  Node queue[100000];  // generous upper bound on live nodes for N=4
+  static Node queue[100000];  // generous upper bound on live nodes for N=4
   int size = 0;
 
   // Root: nobody assigned yet, so the bound is just the cheapest job
@@ -107,6 +107,10 @@ void jobAssignment(int costMatrix[N][N]) {
     // Branch: try giving this worker every job that's still free.
     for (int j = 0; j < N; j++) {
       if (!min.assigned[j]) {
+        if (size == 100000) {
+          printf("Queue limit reached; no optimal assignment found.\n");
+          return;
+        }
         queue[size++] = newNode(costMatrix, min, level, j);
       }
     }

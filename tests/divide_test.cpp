@@ -102,6 +102,28 @@ TEST(DivideAndConquer, StrassenMatchesYourCode) {
   }
 }
 
+TEST(DivideAndConquer, StrassenPadsNonPowerOfTwoMatrices) {
+  for (int n : {1, 3, 5, 6, 7}) {
+    int** a = str_allocMatrix(n);
+    int** b = str_allocMatrix(n);
+    for (int i = 0; i < n; ++i)
+      for (int j = 0; j < n; ++j) {
+        a[i][j] = (i * 3 + j * 2) % 7 - 3;
+        b[i][j] = (i * 2 - j * 3) % 5;
+      }
+    int** product = str_strassen(a, b, n);
+    for (int i = 0; i < n; ++i)
+      for (int j = 0; j < n; ++j) {
+        int expected = 0;
+        for (int k = 0; k < n; ++k) expected += a[i][k] * b[k][j];
+        EXPECT_EQ(product[i][j], expected) << "n=" << n << ", row=" << i << ", column=" << j;
+      }
+    str_freeMatrix(a, n);
+    str_freeMatrix(b, n);
+    str_freeMatrix(product, n);
+  }
+}
+
 // Every picture of the film fits the screen, and its captions are sound.
 void ExpectFits(const Trace& trace) {
   std::string why;

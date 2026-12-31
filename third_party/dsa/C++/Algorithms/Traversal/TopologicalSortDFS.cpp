@@ -19,7 +19,12 @@ public:
     Graph(int vertices) : numVertices(vertices), adjLists(vertices) {}
 
     // directed: unlike an undirected graph, the edge only goes in src's list
-    void addEdge(int src, int dest) { adjLists[src].push_back(dest); }
+    void addEdge(int src, int dest) {
+        if (src < 0 || dest < 0 || src >= numVertices || dest >= numVertices) {
+            cout << "Vertex out of range\n";
+            return;
+        }
+         adjLists[src].push_back(dest); }
 
     int getNumVertices() const { return numVertices; }
 

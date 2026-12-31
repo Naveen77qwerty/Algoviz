@@ -91,6 +91,12 @@ TEST(Backtracking, NQueensBitmaskMatchesYourCode) {
   }
 }
 
+TEST(Backtracking, NQueensBitmaskRejectsInvalidBoardSizes) {
+  EXPECT_EQ(nqb_solve(-1, 0, 0, 0, 0), 0);
+  EXPECT_EQ(nqb_solve(31, 0, 0, 0, 0), 0);
+  EXPECT_EQ(nqb_solve(0, 0, 0, 0, 0), 1);
+}
+
 TEST(Backtracking, SudokuMatchesYourCode) {
   for (const auto& input : Inputs()) {
     const Sudoku puzzle = MakeSudoku(input);

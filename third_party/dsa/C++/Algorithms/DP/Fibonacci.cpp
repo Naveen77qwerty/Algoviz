@@ -8,6 +8,10 @@
 using namespace std;
 
 long long fibonacci(int n) {
+    if (n < 0 || n > 92) {
+        cout << "Fibonacci index must be between 0 and 92.\n";
+        return -1;
+    }
     if (n <= 1)
         return n;
 

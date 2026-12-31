@@ -23,6 +23,10 @@
  * @return number of complete placements reachable from this partial board
  */
 int solve(int n, int row, int cols, int diag1, int diag2) {
+  if (n < 0 || n > 30) {
+    printf("Board size must be between 0 and 30.\n");
+    return 0;
+  }
   if (row == n)
     return 1;  // all n queens placed
 

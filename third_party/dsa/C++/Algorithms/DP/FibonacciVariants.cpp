@@ -18,6 +18,10 @@ using namespace std;
  * @return F(n)
  */
 long long topDown(int n, vector<long long> &memo) {
+    if (n < 0 || n > 91 || static_cast<size_t>(n) >= memo.size()) {
+        cout << "Fibonacci index or memo size is out of range.\n";
+        return -1;
+    }
     if (n <= 1)
         return n;
     if (memo[n] != -1)
@@ -33,6 +37,10 @@ long long topDown(int n, vector<long long> &memo) {
  * @return F(n)
  */
 long long spaceOptimized(int n) {
+    if (n < 0 || n > 91) {
+        cout << "Fibonacci index must be between 0 and 91.\n";
+        return -1;
+    }
     if (n <= 1)
         return n;
     long long prev = 0, cur = 1;
@@ -53,6 +61,10 @@ long long spaceOptimized(int n) {
  * @return {F(n), F(n+1)}
  */
 pair<long long, long long> fastDoubling(int n) {
+    if (n < 0 || n > 91) {
+        cout << "Fibonacci index must be between 0 and 91.\n";
+        return {-1, -1};
+    }
     if (n == 0)
         return {0, 1};
     auto [a, b] = fastDoubling(n / 2);  // a = F(k), b = F(k+1), k = n/2

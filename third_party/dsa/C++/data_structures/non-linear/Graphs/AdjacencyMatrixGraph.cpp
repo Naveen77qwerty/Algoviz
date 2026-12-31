@@ -18,6 +18,11 @@ public:
     // symmetric matrix since the graph is undirected
     void addEdge(int src, int dest)
     {
+        if (src < 0 || dest < 0 || src >= numVertices || dest >= numVertices) {
+            cout << "Vertex out of range\n";
+            return;
+        }
+
         matrix[src][dest] = 1;
         matrix[dest][src] = 1;
     }

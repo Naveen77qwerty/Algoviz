@@ -19,6 +19,10 @@ struct Graph {
 };
 
 struct Graph *createGraph(int numVertices) {
+  if (numVertices < 0 || numVertices > MAX_VERTICES) {
+    printf("Vertex count out of range\n");
+    return NULL;
+  }
   struct Graph *graph = (struct Graph *)malloc(sizeof(struct Graph));
   graph->numVertices = numVertices;
   graph->numEdges = 0;
@@ -26,6 +30,16 @@ struct Graph *createGraph(int numVertices) {
 }
 
 void addEdge(struct Graph *graph, int src, int dest, int weight) {
+  if (!graph || src < 0 || dest < 0 || src >= graph->numVertices || dest >= graph->numVertices ||
+      src >= MAX_VERTICES || dest >= MAX_VERTICES) {
+    printf("Vertex out of range\n");
+    return;
+  }
+  if (graph->numEdges >= MAX_EDGES) {
+    printf("Edge capacity reached\n");
+    return;
+  }
+
   graph->edges[graph->numEdges].src = src;
   graph->edges[graph->numEdges].dest = dest;
   graph->edges[graph->numEdges].weight = weight;

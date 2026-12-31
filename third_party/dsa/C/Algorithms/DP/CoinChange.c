@@ -10,6 +10,8 @@ int min(int a, int b) {
 }
 
 int coinChange(int coins[], int n, int amount) {
+  if (amount < 0)
+    return -1;
   int dp[amount + 1];
   dp[0] = 0;  // zero amount needs zero coins, trivially
 
@@ -18,7 +20,7 @@ int coinChange(int coins[], int n, int amount) {
 
     for (int j = 0; j < n; j++) {
       // only consider coins that fit, and only if the remainder is itself reachable
-      if (coins[j] <= i && dp[i - coins[j]] != INT_MAX) {
+      if (coins[j] > 0 && coins[j] <= i && dp[i - coins[j]] != INT_MAX) {
         dp[i] = min(dp[i], dp[i - coins[j]] + 1);
       }
     }

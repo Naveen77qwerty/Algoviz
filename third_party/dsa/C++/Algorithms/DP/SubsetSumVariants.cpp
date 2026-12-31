@@ -18,6 +18,7 @@ using namespace std;
  * @param memo memo[i][sum]: -1 unknown, 0 false, 1 true
  * @return true if the remaining sum can be reached
  */
+// Negative set numbers are skipped.
 bool topDown(const vector<int> &arr, size_t i, int sum, vector<vector<int>> &memo) {
     if (sum == 0)
         return true;
@@ -26,7 +27,7 @@ bool topDown(const vector<int> &arr, size_t i, int sum, vector<vector<int>> &mem
     if (memo[i][sum] != -1)
         return memo[i][sum];
 
-    bool result = topDown(arr, i + 1, sum - arr[i], memo) ||  // take
+    bool result = (arr[i] >= 0 && topDown(arr, i + 1, sum - arr[i], memo)) ||  // take
                   topDown(arr, i + 1, sum, memo);             // skip
     memo[i][sum] = result;
     return result;
@@ -44,7 +45,7 @@ bool spaceOptimized(const vector<int> &arr, int target) {
     vector<bool> dp(target + 1, false);
     dp[0] = true;  // empty subset makes 0
     for (int x : arr)
-        for (int s = target; s >= x; s--)
+        for (int s = target; x >= 0 && s >= x; s--)
             if (dp[s - x])
                 dp[s] = true;
     return dp[target];

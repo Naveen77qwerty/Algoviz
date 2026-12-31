@@ -619,16 +619,15 @@ TEST(DynamicProgrammingInput, WrongInputSaysWhatTheCWouldDoWithIt) {
   const auto says = [&](const std::string& name, const std::string& text, const std::string& why) {
     return Has(TryPath((dp + name).c_str(), text), why);
   };
-  EXPECT_TRUE(says("Fibonacci", "n: -3", "F(-3) would come out as -3"));
+  EXPECT_TRUE(says("Fibonacci", "n: -3", "rejects negative indices"));
   EXPECT_TRUE(says("Fibonacci", "n: 93", "F(92) is the last that fits"));
-  EXPECT_TRUE(says("FibonacciVariants", "n: 92", "topDown(92) would write past its end"));
-  EXPECT_TRUE(says("CoinChange", "coins: -2 3\namount: 5", "the amount 2 above the one being made"));
-  EXPECT_TRUE(says("CoinChange", "coins: 1\namount: -1", "int dp[amount + 1] needs a size of 1 or more"));
-  EXPECT_TRUE(says("CoinChangeVariants", "coins: 1\namount: -1", "before the start of the array"));
+  EXPECT_TRUE(says("FibonacciVariants", "n: 92", "variants reject indices past 91"));
+  EXPECT_TRUE(says("CoinChange", "coins: 1\namount: -1", "negative amount is not supported"));
+  EXPECT_TRUE(says("CoinChangeVariants", "coins: 1\namount: -1", "negative amount is not supported"));
   EXPECT_TRUE(says("Knapsack01", "weights: 1 2\nvalues: 3\ncapacity: 4", "2 weights but 1 value"));
-  EXPECT_TRUE(says("Knapsack01Variants", "weights: -1\nvalues: 3\ncapacity: 4", "would make room as it is taken"));
+  EXPECT_TRUE(says("Knapsack01Variants", "weights: -1\nvalues: 3\ncapacity: 4", "is skipped by the C code"));
   EXPECT_TRUE(says("Knapsack01", "weights: 1\nvalues: 3\ncapacity: -1", "The bag's room starts at 0"));
-  EXPECT_TRUE(says("SubsetSum", "set: -3 5\nsum: 2", "the sum 3 above the one being made"));
+  EXPECT_TRUE(says("SubsetSum", "set: -3 5\nsum: 2", "is skipped by the C code"));
   EXPECT_TRUE(says("SubsetSumVariants", "set: 3\nsum: -2", "so the sum starts at 0"));
   EXPECT_TRUE(says("Levenshtein", "a: café\nb: cafe", "levenshtein counts bytes"));
   EXPECT_TRUE(says("LongestCommonSubsequence", "a: AB CD\nb: B", "put it in quotes to keep its spaces"));
@@ -643,7 +642,7 @@ TEST(DynamicProgrammingInput, ANoteSaysWhatTheCWillDoWithThisInput) {
   };
   EXPECT_TRUE(says("Fibonacci", "n: 1", "returns n before it makes dp[]"));
   EXPECT_TRUE(says("CoinChange", "coins: 5 10\namount: 3", "coinChange() returns -1"));
-  EXPECT_TRUE(says("CoinChange", "coins: 0 1\namount: 3", "A coin of 0 leaves the amount as it was"));
+  EXPECT_TRUE(says("CoinChange", "coins: 0 1\namount: 3", "coinChange() skips coins of 0 or less"));
   EXPECT_TRUE(says("CoinChangeVariants", "coins: 2 2 5\namount: 9", "2 is given twice"));
   EXPECT_TRUE(says("Knapsack01", "weights: 0 2\nvalues: 5 3\ncapacity: 2", "Item 1 weighs nothing"));
   EXPECT_TRUE(says("Knapsack01Variants", "weights: 0 2\nvalues: 5 3\ncapacity: 2", "Item 0 weighs nothing"));
@@ -669,6 +668,7 @@ TEST(DynamicProgrammingInput, AcceptsEmptySequencesEmptyChainsAndNonpositiveCoin
   accepts("Algorithms/DP/LongestIncreasingSubsequence", "values:", "No values: both ways return 0");
   accepts("Algorithms/DP/MatrixChainMultiplication", "sizes: 5", "No matrices: the answer is 0");
   accepts("Algorithms/DP/MatrixChainMultiplication", "sizes:", "No matrices: the answer is 0");
+  accepts("Algorithms/DP/CoinChange", "coins: 0 -2 1\namount: 3", "coinChange() skips coins of 0 or less");
   accepts("Algorithms/DP/CoinChangeVariants", "coins: 0 -2 1\namount: 3", "Both ways skip coins of 0 or less");
 }
 
@@ -727,7 +727,7 @@ TEST(BacktrackingInput, WrongInputSaysWhatTheCWouldDoWithIt) {
   EXPECT_TRUE(says("NQueens", "n: -3", "loop over columns would never run"));
   EXPECT_TRUE(says("NQueens", "n: 12", "board[r][8] runs past each row"));
   EXPECT_TRUE(says("NQueensBitmask", "n: 0", "the empty board counts as one way"));
-  EXPECT_TRUE(says("NQueensBitmask", "n: -1", "undefined in C"));
+  EXPECT_TRUE(says("NQueensBitmask", "n: -1", "rejects a board size below 0"));
   EXPECT_TRUE(says("NQueensBitmask", "n: 40", "needs n below 31"));
   const std::string blank = "\n0 0 0 0 0 0 0 0 0";
   std::string eight;
@@ -913,10 +913,10 @@ TEST(DivideAndConquerInput, WrongInputSaysWhatTheCWouldDoWithIt) {
   EXPECT_TRUE(says("QuickHull", "points: 0 0, 5 5", "requires at least 3 points"));
   EXPECT_TRUE(says("QuickHull", "points: 0 0", "1 point: quickHull() prints"));
   EXPECT_TRUE(says("StrassenMatrixMultiplication", "a:\n1 2 3\n4 5 6\n7 8 9\nb:\n1 2 3\n4 5 6\n7 8 9",
-                   "3 / 2 = 1 leaves row 2 and column 2 out"));
+                   "padding to a power of 2"));
   EXPECT_TRUE(says("StrassenMatrixMultiplication",
                    "a:" + Repeated(Repeated("1", 6) + "\n", 6) + "b:" + Repeated(Repeated("1", 6) + "\n", 6),
-                   "Halving 6 comes to 3, and 3 / 2 = 1 leaves a row and a column of each block out"));
+                   "6 by 6 is more than the picture holds"));
   EXPECT_TRUE(says("StrassenMatrixMultiplication", "a:\n1 2\n3 4\nb:\n5 6\n7 8", "top-left corners of 4 by 4"));
   EXPECT_TRUE(says("StrassenMatrixMultiplication", "a:\n7\nb:\n6", "strassen() takes 1 by 1 too"));
   EXPECT_TRUE(says("StrassenMatrixMultiplication",
