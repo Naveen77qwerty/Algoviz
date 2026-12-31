@@ -26,7 +26,13 @@ foreach(part screen dom component)
   set_target_properties(${part} PROPERTIES INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${headers}")
 endforeach()
 
-set(ALGOVIZ_WARNINGS -Wall -Wextra -Wpedantic -Werror)
+# Warnings are errors here and in CI. The installer turns that off: a new compiler's new warning (or
+# GCC 12's false ones in its own <string> at -O2) shouldn't stop someone installing.
+option(ALGOVIZ_WERROR "Treat warnings as errors" ON)
+set(ALGOVIZ_WARNINGS -Wall -Wextra -Wpedantic)
+if(ALGOVIZ_WERROR)
+  list(APPEND ALGOVIZ_WARNINGS -Werror)
+endif()
 
 add_library(algoviz_lib
   src/core/catalog.cpp

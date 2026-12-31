@@ -99,7 +99,8 @@ fi
 
 # Tests are left out: they need GoogleTest and take far longer to build than the app.
 say "Building with $CXX and $generator (the first build downloads FTXUI and takes a few minutes)"
-cmake -S "$home_dir" -B "$home_dir/build" -G "$generator" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF >/dev/null
+cmake -S "$home_dir" -B "$home_dir/build" -G "$generator" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
+  -DALGOVIZ_WERROR=OFF >/dev/null
 jobs=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
 cmake --build "$home_dir/build" --target algoviz --parallel "$jobs"
 

@@ -12,7 +12,7 @@ jobs:
           - { os: ubuntu-24.04, cc: clang, cxx: clang++ }    # Clang 18
           - { os: ubuntu-22.04, cc: gcc, cxx: g++ }          # GCC 11
           - { os: ubuntu-22.04, cc: clang, cxx: clang++ }    # Clang 14
-          - { os: macos-14, cc: clang, cxx: clang++ }        # Apple Clang
+          - { os: macos-latest, cc: clang, cxx: clang++ }    # Apple Clang
     runs-on: ${{ matrix.os }}
     name: test (${{ matrix.os }}, ${{ matrix.cc }})
     env:
@@ -26,7 +26,7 @@ jobs:
         run: brew install ninja googletest
       - run: $CXX --version && cmake --version
       - run: cmake --preset debug
-      - run: cmake --build --preset debug
+      - run: cmake --build --preset debug -- -k 0  # every error, not just the first file's
       - run: ctest --preset debug
 
   # The one-line install from the README, on fresh systems: install, run it, update, uninstall.
@@ -41,8 +41,8 @@ jobs:
           - { name: debian-12, image: 'debian:12', deps: 'apt-get update && apt-get install -y git cmake g++ make curl ca-certificates python3' }
           - { name: fedora, image: 'fedora:latest', deps: 'dnf install -y git cmake gcc-c++ ninja-build curl python3' }
           - { name: arch, image: 'archlinux:latest', deps: 'pacman -Syu --noconfirm git cmake gcc ninja curl python' }
-          - { name: macos-14, image: '', deps: 'true' }
-    runs-on: ${{ matrix.image && 'ubuntu-24.04' || 'macos-14' }}
+          - { name: macos, image: '', deps: 'true' }
+    runs-on: ${{ matrix.image && 'ubuntu-24.04' || 'macos-latest' }}
     container: ${{ matrix.image }}
     name: install (${{ matrix.name }})
     env:
