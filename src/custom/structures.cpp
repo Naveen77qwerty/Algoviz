@@ -53,9 +53,10 @@ Calls CallsOf(const Structure& s) {
     calls.signatures.push_back({c.name});
     if (c.kind == Kind::Add) calls.signatures.back().params.push_back({"v", 0, 99, s.why_value});
   }
-  for (const auto& [name, owner] : owners) {
+  for (const auto& entry : owners) {  // not [name, owner]: Clang 14 can't capture those in a lambda
+    const std::string& name = entry.first;
     const bool ours = std::ranges::any_of(s.calls, [&](const Call& c) { return Lower(c.name) == name; });
-    if (!ours) calls.elsewhere[name] = "is what " + owner + " does";
+    if (!ours) calls.elsewhere[name] = "is what " + entry.second + " does";
   }
   return calls;
 }

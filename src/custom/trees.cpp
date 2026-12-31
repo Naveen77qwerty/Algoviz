@@ -768,7 +768,8 @@ Outcome RunBsp(const std::string& text) {
   if (size.pieces == static_cast<int>(script.walls.size()) && script.walls.size() > 1)
     f.Note(line, "No wall crosses the line of one split before it, so nothing is cut: " +
                      std::to_string(size.pieces) + " walls, " + std::to_string(size.pieces) + " pieces.");
-  for (const auto& [x, y] : script.views) {
+  for (const auto& view : script.views) {  // not [x, y]: Clang 14 can't capture those in a lambda
+    const int x = view.first, y = view.second;
     const auto wall = std::ranges::find_if(script.walls, [&](const BspWall& w) { return on_line(w, x, y); });
     if (wall != script.walls.end()) {
       f.Note(view_line, "The view at " + Point(x, y) + " is on " + wall->name + "'s line: side() is 0 there, which "

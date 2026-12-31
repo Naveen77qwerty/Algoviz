@@ -141,7 +141,7 @@ std::vector<std::vector<int>> Steps(const Maze& maze) {
   dist[static_cast<std::size_t>(maze.start.first)][static_cast<std::size_t>(maze.start.second)] = 0;
   for (std::size_t k = 0; k < queue.size(); ++k) {
     const auto [r, c] = queue[k];
-    for (const auto [dr, dc] : {std::pair{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) {
+    for (const auto& [dr, dc] : {std::pair{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) {
       const int nr = r + dr, nc = c + dc;
       if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
       const auto ur = static_cast<std::size_t>(nr), uc = static_cast<std::size_t>(nc);
