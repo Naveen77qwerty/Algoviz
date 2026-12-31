@@ -192,7 +192,7 @@ add_renamed(graph_coloring_c ${b}/GraphColoring.c gcol isSafe graphColoring prin
 add_renamed(hamiltonian_c ${b}/HamiltonianCycle.c ham isSafe hamCycle printSolution)
 add_renamed(nqueens_c ${b}/NQueens.c nq isSafe solveNQueens printSolution)
 add_renamed(nqueens_bitmask_c ${b}/NQueensBitmask.c nqb solve)
-add_renamed(sudoku_c ${b}/SudokuSolver.c sud isSafe solveSudoku printGrid)
+add_renamed(sudoku_c ${b}/SudokuSolver.c sud isSafe solveCells validGrid solveSudoku printGrid)
 
 # Branch and bound.
 set(bb C/Algorithms/BranchAndBound)

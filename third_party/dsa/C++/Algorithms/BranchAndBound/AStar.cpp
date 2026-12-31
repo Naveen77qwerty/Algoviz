@@ -36,6 +36,12 @@ void printPath(vector<vector<int>> &parentX, vector<vector<int>> &parentY, int x
 
 void aStar(vector<vector<int>> &grid, int srcX, int srcY, int destX, int destY) {
     int rows = grid.size(), cols = grid[0].size();
+    // a start in a wall (or off the grid) has no way out: without this the
+    // search set its gScore to 0 and walked out of the wall all the same
+    if (srcX < 0 || srcX >= rows || srcY < 0 || srcY >= cols || grid[srcX][srcY] != 0) {
+        cout << "No path found" << endl;
+        return;
+    }
     vector<vector<bool>> closed(rows, vector<bool>(cols, false));  // cells already finalized
     vector<vector<int>> gScore(rows, vector<int>(cols, INT_MAX));  // "unreachable" until proven otherwise
     vector<vector<int>> parentX(rows, vector<int>(cols, -1));

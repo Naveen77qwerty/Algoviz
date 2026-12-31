@@ -77,6 +77,11 @@ Trace FilmAStar(const Maze& maze, std::vector<int>* path_out) {
     film.Shot({grid}, caption);
   };
   picture("From (" + S(src_r) + "," + S(src_c) + ") to G. Each cell shows f = g + h.");
+  if (wall(src_r, src_c)) {  // AStar.c checks this before it searches
+    picture("Done: the start is a wall, so no path.");
+    if (path_out) path_out->clear();
+    return film.Take();
+  }
   const int dr[] = {-1, 1, 0, 0}, dc[] = {0, 0, -1, 1};
   std::vector<int> out;
   for (;;) {
@@ -274,29 +279,35 @@ Trace FilmKnapsackBranchAndBound(const Bag& bag, int* profit_out) {
   const int capacity = bag.capacity;
   std::vector<int> order(bag.items.size());  // item letters stay with their items when sorted
   for (int k = 0; k < n; ++k) At(order, k) = k;
-  const auto ratio = [&](int k) {
+  const auto per_unit = [&](int k) {  // as the table shows it
     const Item& it = bag.items[static_cast<std::size_t>(k)];
-    return static_cast<float>(it.value) / static_cast<float>(it.weight);
+    if (it.weight == 0) return std::string(it.value > 0 ? "∞" : it.value < 0 ? "-∞" : "0");
+    return OneDecimal(static_cast<float>(it.value) / static_cast<float>(it.weight));
+  };
+  const auto better = [&](int a, int b) {  // the C file's betterThan()
+    const Item &x = bag.items[static_cast<std::size_t>(a)], &y = bag.items[static_cast<std::size_t>(b)];
+    if ((x.value > 0) != (y.value > 0)) return x.value > 0;
+    return x.value > 0 && static_cast<long long>(x.value) * y.weight > static_cast<long long>(y.value) * x.weight;
   };
   for (int i = 0; i < n - 1; ++i)  // the C file's bubble sort, best value per unit first
     for (int j = 0; j < n - i - 1; ++j)
-      if (ratio(At(order, j)) < ratio(At(order, j + 1))) std::swap(At(order, j), At(order, j + 1));
+      if (better(At(order, j + 1), At(order, j))) std::swap(At(order, j), At(order, j + 1));
   const auto item = [&](int level) { return bag.items[static_cast<std::size_t>(At(order, level))]; };
   struct Node {
     int level = -1, profit = 0, weight = 0;
     float bound = 0;
     std::string choices;  // ✓ or ✗ for each item decided
   };
-  const auto bound = [&](const Node& u) {
-    if (u.weight >= capacity) return 0.0f;
+  const auto bound = [&](const Node& u) {  // stops at the first item worth nothing or less
+    if (u.weight > capacity) return 0.0f;
     float profit = static_cast<float>(u.profit);
     int j = u.level + 1, weight = u.weight;
-    while (j < n && weight + item(j).weight <= capacity) {
+    while (j < n && item(j).value > 0 && weight + item(j).weight <= capacity) {
       weight += item(j).weight;
       profit += static_cast<float>(item(j).value);
       ++j;
     }
-    if (j < n)
+    if (j < n && item(j).value > 0)
       profit += static_cast<float>(capacity - weight) *
                 (static_cast<float>(item(j).value) / static_cast<float>(item(j).weight));
     return profit;
@@ -314,7 +325,7 @@ Trace FilmKnapsackBranchAndBound(const Bag& bag, int* profit_out) {
       const Tone tone = k == lit ? Tone::Mark : Tone::Plain;
       items.cells[0].push_back({S(item(k).weight), tone});
       items.cells[1].push_back({S(item(k).value), tone});
-      items.cells[2].push_back({OneDecimal(ratio(At(order, k))), tone});
+      items.cells[2].push_back({per_unit(At(order, k)), tone});
     }
     GridPanel waiting;
     waiting.title = "queue, best " + S(best);
@@ -528,6 +539,12 @@ Trace FilmTravelingSalesman(const Costs& cost, std::vector<int>* answer) {
   };
   const std::string inf = "∞";
   const auto best_text = [&] { return best == INT_MAX ? inf : S(best); };
+  for (int i = 0; i < N; ++i)  // tsp() checks each city has 2 roads before it starts
+    if (second_min(i) == INT_MAX) {
+      picture("Done: city " + S(i) + " has fewer than 2 roads: no tour.");
+      if (answer) *answer = {INT_MAX};
+      return film.Take();
+    }
   int start_bound = 0;
   for (int i = 0; i < N; ++i) start_bound += first_min(i) + second_min(i);
   start_bound = (start_bound & 1) ? start_bound / 2 + 1 : start_bound / 2;

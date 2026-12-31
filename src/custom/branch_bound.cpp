@@ -82,15 +82,15 @@ Outcome RunAStar(const std::string& text) {
   };
   const int start_line = f.Find("start") ? f.Find("start")->line : field->line;
   const int goal_line = f.Find("goal") ? f.Find("goal")->line : field->line;
-  if (maze.start == maze.goal)
+  if (wall(maze.start))
+    f.Note(start_line, "The start " + Spot(maze.start) + " is a wall: aStar() checks that before it searches, and "
+                       "prints No path found.");
+  else if (maze.start == maze.goal)
     f.Note(goal_line, "The start is the goal: the first cell aStar() opens is the goal, and it prints that cell "
                       "alone, at a cost of 0.");
   else if (wall(maze.goal))
     f.Note(goal_line, "The goal " + Spot(maze.goal) + " is a wall: isValid() never lets the search into it, so "
                       "aStar() prints No path found.");
-  if (wall(maze.start) && maze.start != maze.goal)
-    f.Note(start_line, "The start " + Spot(maze.start) + " is a wall, yet aStar() never checks it: it sets gScore "
-                       "there to 0 and walks out of it.");
   return f.Run(FilmAStar(maze));
 }
 
@@ -172,19 +172,6 @@ std::vector<Example> JobsExamples() {
 
 constexpr int kMostBranchItems = 7;  // a column each beside "per unit", and a ✓ or ✗ each naming a node
 
-// The most the bag can be worth, every subset tried.
-int Best(const Bag& bag) {
-  const std::size_t n = bag.items.size();
-  int best = 0;
-  for (std::size_t set = 0; set < (std::size_t{1} << n); ++set) {
-    int weight = 0, value = 0;
-    for (std::size_t k = 0; k < n; ++k)
-      if (set >> k & 1) weight += bag.items[k].weight, value += bag.items[k].value;
-    if (weight <= bag.capacity) best = std::max(best, value);
-  }
-  return best;
-}
-
 Outcome RunBranchKnapsack(const std::string& text) {
   Form f(text, {{"items", "one item a line: its weight, then its value, as 10 60"},
                 {"capacity", "how much the bag holds"}});
@@ -207,10 +194,7 @@ Outcome RunBranchKnapsack(const std::string& text) {
         f.Refuse(lines[r], "Each line is one item: its weight, then its value.");
         return f.Refused();
       }
-      if (row[0] == 0)
-        f.Refuse(lines[r], "A weight of 0 makes sortItems() divide by 0: value / 0 is inf, and 0 / 0 is NaN, which "
-                           "no comparison puts in order.");
-      else if (row[0] < 0)
+      if (row[0] < 0)
         f.Refuse(lines[r],
                  "A weight of " + S(row[0]) + " would make room in the bag as it is taken: weights start at 1.");
       else if (row[0] > 99)
@@ -225,22 +209,23 @@ Outcome RunBranchKnapsack(const std::string& text) {
   const int line = field ? field->line : f.Find("capacity")->line;
   if (bag.items.empty())
     f.Note(line, "No items: the root's level, -1, is already n - 1, so knapsack() returns 0 at once.");
-  else if (bag.capacity == 0)
-    f.Note(f.Find("capacity")->line, "With room for 0, every node weighs at least the capacity, so bound() gives it 0 "
-                                     "and nothing is queued: knapsack() returns 0.");
+  const auto weightless = std::find_if(bag.items.begin(), bag.items.end(), [](const Item& it) { return !it.weight; });
+  if (!bag.items.empty() && bag.capacity == 0 && weightless == bag.items.end())
+    f.Note(f.Find("capacity")->line, "With room for 0 nothing that weighs anything fits: every bound is 0, nothing is "
+                                     "queued, and knapsack() returns 0.");
   int profit = 0;
   Trace trace = FilmKnapsackBranchAndBound(bag, &profit);
+  const auto name = [&](std::vector<Item>::const_iterator it) {
+    return std::string(1, static_cast<char>('A' + (it - bag.items.begin())));
+  };
+  if (weightless != bag.items.end() && weightless->value > 0)
+    f.Note(lines[static_cast<std::size_t>(weightless - bag.items.begin())],
+           "Item " + name(weightless) + " weighs 0, so it always fits: it counts as the best value per unit of all.");
   const auto negative = std::find_if(bag.items.begin(), bag.items.end(), [](const Item& it) { return it.value < 0; });
-  if (negative != bag.items.end()) {
-    const int k = static_cast<int>(negative - bag.items.begin());
-    const std::string name(1, static_cast<char>('A' + k));
-    const int best = Best(bag);
-    f.Note(lines[static_cast<std::size_t>(k)],
-           "Item " + name + " is worth less than nothing, yet bound() adds any item that fits, so a bound can fall "
-                            "below the best" +
-               (best > profit ? ": here knapsack() missed " + S(best) + " and returns " + S(profit) + "."
-                              : ". Here it still finds the best, " + S(best) + "."));
-  }
+  if (negative != bag.items.end())
+    f.Note(lines[static_cast<std::size_t>(negative - bag.items.begin())],
+           "Item " + name(negative) + " is worth less than nothing, so the best bag leaves it out: bound() stops "
+                                      "before it, since adding it could only pull a bound down.");
   return f.Run(std::move(trace));
 }
 
@@ -255,10 +240,11 @@ std::vector<Example> BranchKnapsackExamples() {
   return {{"KnapsackBranchAndBound.c's own items", "items:\n10 60\n20 100\n30 120\ncapacity: 50"},
           {"everything fits", "items:\n2 3\n3 4\n4 5\ncapacity: 20"},
           {"the best per unit is not in the best bag", "items:\n5 10\n6 11\n6 11\ncapacity: 12"},
-          {"a negative value: wrong answer", "items:\n1 10\n1 4\n1 -5\ncapacity: 3"},
+          {"a negative value: left out", "items:\n1 10\n1 4\n1 -5\ncapacity: 3"},
           {"room for nothing", "items:\n1 5\n2 3\ncapacity: 0"},
           {"no items", "items:\ncapacity: 10"},
-          {"a weight of 0 (refused)", "items:\n0 5\n2 3\ncapacity: 4"},
+          {"a weight of 0: it always fits", "items:\n0 5\n2 3\ncapacity: 4"},
+          {"full to the brim, then a weight of 0", "items:\n4 6\n0 0\n0 2\ncapacity: 4"},
           {"8 items (refused)", "items:\n1 1\n1 1\n1 1\n1 1\n1 1\n1 1\n1 1\n1 1\ncapacity: 4"}};
 }
 
@@ -324,21 +310,18 @@ Outcome RunSalesman(const std::string& text) {
     ++roads[static_cast<std::size_t>(arc.from)], ++roads[static_cast<std::size_t>(arc.to)];
   }
   const auto few = std::find_if(roads.begin(), roads.end(), [](int k) { return k < 2; });
-  if (few != roads.end()) {
-    const int city = static_cast<int>(few - roads.begin());
-    f.Refuse(line, "City " + S(city) + " has " + (*few ? "1 road" : "no roads") + ": a tour comes into each city and " +
-                       "leaves it, which takes 2, and with fewer " + (*few ? "secondMin()" : "firstMin()") +
-                       " returns INT_MAX, which overflows the bound.");
-    return f.Refused();
-  }
   if (n != 4)
     f.Note(f.Find("nodes")->line, "TravelingSalesmanProblem.c is fixed at #define N 4: for these " + S(n) +
                                       " cities, change it to #define N " + S(n) + ".");
   std::vector<int> answer;
   Trace trace = FilmTravelingSalesman(cost, &answer);
-  if (answer.size() < 2)
-    f.Note(line, "No tour visits every city once: finalRes stays INT_MAX, so main prints a minimum cost of "
-                 "2147483647 and a path of zeros.");
+  if (few != roads.end())
+    f.Note(line, "City " + S(static_cast<int>(few - roads.begin())) + " has " + (*few ? "1 road" : "no roads") +
+                     ": a tour comes into each city and leaves it, which takes 2, so tsp() stops before it searches "
+                     "and main prints No tour visits every city.");
+  else if (answer.size() < 2)
+    f.Note(line, "No tour visits every city once, though each has 2 roads: the search tries every way, and main "
+                 "prints No tour visits every city.");
   return f.Run(std::move(trace));
 }
 
@@ -362,7 +345,7 @@ std::vector<Example> SalesmanExamples() {
           {"5 cities", "nodes: 5\nedges: 0-1:12 0-2:10 0-3:19 0-4:8 1-2:3 1-3:7 1-4:2 2-3:6 2-4:20 3-4:4"},
           {"5 cities and no tour", "nodes: 5\nedges: 0-1:3 1-2:4 2-0:5 0-3:6 3-4:7 4-0:8"},
           {"3 cities: one tour each way", "nodes: 3\nedges: 0-1:4 1-2:5 2-0:6"},
-          {"a city with one road (refused)", "nodes: 4\nedges: 0-1:10 1-2:35 2-0:15 2-3:30"},
+          {"a city with one road: no tour", "nodes: 4\nedges: 0-1:10 1-2:35 2-0:15 2-3:30"},
           {"a road of 0 (refused)", "nodes: 4\nedges: 0-1:0 0-2:15 0-3:20 1-2:35 1-3:25 2-3:30"}};
 }
 

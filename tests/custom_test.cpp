@@ -734,8 +734,8 @@ TEST(BacktrackingInput, ANoteSaysWhatTheCWillDoWithThisInput) {
   EXPECT_TRUE(says("GraphColoring", "nodes: 4\nedges: 0-1\ncolors: 0", "for (c = 1; c <= m; c++) never runs"));
   EXPECT_EQ(TryPath("Algorithms/Backtracking/GraphColoring", "nodes: 4\nedges: 0-1 0-2 0-3 1-2 2-3\ncolors: 3"), "");
   EXPECT_TRUE(says("HamiltonianCycle", "nodes: 1\nedges:", "this 1 node there"));
-  EXPECT_TRUE(says("HamiltonianCycle", "nodes: 1\nedges:", "graph[0][0]"));
   EXPECT_TRUE(says("HamiltonianCycle", "nodes: 2\nedges: 0-1", "there and back on the one edge"));
+  EXPECT_TRUE(says("HamiltonianCycle", "nodes: 1\nedges:", "A cycle needs 3 vertices or more: with 1"));
   EXPECT_TRUE(says("HamiltonianCycle", "nodes: 5\nedges: 0-1 1-2 2-3 3-0 3-4", "Node 4 has 1 edge"));
   EXPECT_TRUE(says("HamiltonianCycle", "nodes: 5\nedges: 0-1 1-2 2-3 3-0", "Node 4 has no edges"));
   EXPECT_TRUE(says("HamiltonianCycle", "nodes: 6\nedges: 0-1 1-2 2-0 3-4 4-5 5-3", "reaches 3, 4 and 5"));
@@ -749,13 +749,12 @@ TEST(BacktrackingInput, ANoteSaysWhatTheCWillDoWithThisInput) {
   std::string clash = "grid:\n3" + full.substr(1);  // row 0 starts 3 3, and the last three cells are empty
   clash.replace(clash.size() - 5, 5, "0 0 0");
   EXPECT_TRUE(says("SudokuSolver", clash, "row 0 has 3 twice"));
-  EXPECT_TRUE(says("SudokuSolver", clash, "breaks the rules all the same"));
+  EXPECT_TRUE(says("SudokuSolver", clash, "validGrid() finds that before any search"));
   // 1 twice in column 0, and (0,8) can't be 9, which column 8 has
   EXPECT_TRUE(says("SudokuSolver", "grid:\n1 2 3 4 5 6 7 8 0\n1 0 0 0 0 0 0 0 9" + std::string(
                                        "\n0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0"
                                        "\n0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0\n0 0 0 0 0 0 0 0 0"),
-                   "column 0 has 1 twice. solveSudoku() checks only the digits it places, not these, and here it "
-                   "finds no solution."));
+                   "column 0 has 1 twice: validGrid() finds that before any search, so solveSudoku() returns 0"));
 }
 
 TEST(BranchAndBoundInput, EachLimitFitsAtItsEdgeAndSaysWhyPastIt) {
@@ -809,14 +808,10 @@ TEST(BranchAndBoundInput, WrongInputSaysWhatTheCWouldDoWithIt) {
   EXPECT_TRUE(says("AStar", "grid:\n0010\n0000", "put a space between the numbers"));
   EXPECT_TRUE(says("JobAssignmentProblem", "costs:\n1 2 3\n4 5 6", "the costs are N by N"));
   EXPECT_TRUE(says("JobAssignmentProblem", "costs:\n1 2\n3 100", "two digits wide"));
-  EXPECT_TRUE(says("KnapsackBranchAndBound", "items:\n0 5\ncapacity: 4", "sortItems() divide by 0"));
   EXPECT_TRUE(says("KnapsackBranchAndBound", "items:\n-2 5\ncapacity: 4", "make room in the bag"));
   EXPECT_TRUE(says("KnapsackBranchAndBound", "items:\n2 5\ncapacity: -1", "less than nothing"));
   EXPECT_TRUE(says("NQueensBranchAndBound", "n: 0", "returns 1 at once"));
   EXPECT_TRUE(says("NQueensBranchAndBound", "n: -2", "loop over columns would never run"));
-  EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 4\nedges: 0-1:5 1-2:5 2-0:5 2-3:5", "City 3 has 1 road"));
-  EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 3\nedges: 0-1:5 1-2:5", "secondMin() returns INT_MAX"));
-  EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 1\nedges:", "firstMin() returns INT_MAX"));
   EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 3\nedges: 0-1:0 1-2:5 2-0:5", "holds 0 where there is no road"));
   EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 3\nedges: 0-1:4 1-2:5 2-0:5 1-1:2", "cost[i][i] must stay 0"));
   EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 3\nedges: 0>1:4 1-2:5 2-0:5", "go both ways"));
@@ -830,19 +825,22 @@ TEST(BranchAndBoundInput, ANoteSaysWhatTheCWillDoWithThisInput) {
   EXPECT_EQ(TryPath("Algorithms/BranchAndBound/AStar", "grid:\n0 0 0 0 1\n1 1 0 1 0\n0 0 0 0 0\n0 1 1 1 0\n0 0 0 0 0"),
             "");
   EXPECT_TRUE(says("AStar", "grid:\n0 0 0\n0 0 0", "change them to 2 and 3"));
-  EXPECT_TRUE(says("AStar", "grid:\n1 0\n0 0", "never checks it"));
+  EXPECT_TRUE(says("AStar", "grid:\n1 0\n0 0", "checks that before it searches"));
   EXPECT_TRUE(says("AStar", "grid:\n0 0\n0 1", "never lets the search into it"));
   EXPECT_TRUE(says("AStar", "grid:\n0 0\n0 0\nstart: 1 0\ngoal: 1 0", "at a cost of 0"));
   EXPECT_TRUE(says("JobAssignmentProblem", "costs:\n7", "for this 1 worker"));
   EXPECT_TRUE(says("JobAssignmentProblem", "costs:\n1 2 3\n4 5 6\n7 8 9", "change it to #define N 3"));
-  EXPECT_TRUE(says("KnapsackBranchAndBound", "items:\n1 10\n1 4\n1 -5\ncapacity: 3", "missed 14 and returns 10"));
-  EXPECT_TRUE(says("KnapsackBranchAndBound", "items:\n1 10\n1 -5\ncapacity: 1", "still finds the best, 10"));
-  EXPECT_TRUE(says("KnapsackBranchAndBound", "items:\n1 10\ncapacity: 0", "bound() gives it 0"));
+  EXPECT_TRUE(says("KnapsackBranchAndBound", "items:\n1 10\n1 4\n1 -5\ncapacity: 3", "Item C is worth less"));
+  EXPECT_TRUE(says("KnapsackBranchAndBound", "items:\n0 5\n2 3\ncapacity: 4", "Item A weighs 0, so it always fits"));
+  EXPECT_TRUE(says("KnapsackBranchAndBound", "items:\n1 10\ncapacity: 0", "nothing that weighs anything fits"));
   EXPECT_TRUE(says("KnapsackBranchAndBound", "items:\ncapacity: 5", "already n - 1"));
   EXPECT_TRUE(says("NQueensBranchAndBound", "n: 3", "No way exists to place 3 queens"));
   EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 3\nedges: 0-1:4 1-2:5 2-0:6", "change it to #define N 3"));
   EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 5\nedges: 0-1:3 1-2:4 2-0:5 0-3:6 3-4:7 4-0:8",
-                   "minimum cost of 2147483647"));
+                   "though each has 2 roads"));
+  EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 4\nedges: 0-1:5 1-2:5 2-0:5 2-3:5", "City 3 has 1 road"));
+  EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 3\nedges: 0-1:5 1-2:5", "tsp() stops before it searches"));
+  EXPECT_TRUE(says("TravelingSalesmanProblem", "nodes: 1\nedges:", "City 0 has no roads"));
 }
 
 TEST(DivideAndConquerInput, EachLimitFitsAtItsEdgeAndSaysWhyPastIt) {
@@ -871,7 +869,7 @@ TEST(DivideAndConquerInput, EachLimitFitsAtItsEdgeAndSaysWhyPastIt) {
   }
   EXPECT_TRUE(fits("QuickHull", ring));
   EXPECT_TRUE(refused("QuickHull", ring + " 0 0", "15 fit"));
-  EXPECT_TRUE(refused("QuickHull", "points: 0 0, 10000 0, 0 1", "4 digits keep that from overflowing"));
+  EXPECT_TRUE(refused("QuickHull", "points: 0 0, 10000 0, 0 1", "4 digits are plenty"));
   // the widest numbers there are: the products reach 78408 and -42768, and C reaches 39204
   const std::string wide = "99 99 99 99\n-9 99 -9 99\n99 99 99 99\n-9 99 -9 99";
   EXPECT_TRUE(fits("StrassenMatrixMultiplication", "a:\n" + wide + "\nb:\n" + wide));
@@ -926,14 +924,14 @@ TEST(DivideAndConquerInput, ANoteSaysWhatTheCWillDoWithThisInput) {
   EXPECT_EQ(TryPath("Algorithms/DivideAndConquer/Karatsuba", "x: 1234\ny: 5678"), "");
   EXPECT_TRUE(says("Karatsuba", "x: 12\ny: -3", "-3 is below 10"));
   EXPECT_EQ(TryPath("Algorithms/DivideAndConquer/QuickHull", "points: 0 0, 9 0, 4 6, 4 2"), "");
-  EXPECT_TRUE(says("QuickHull", "points: 3 5, 3 0, 3 9", "it missed B and C, the two ends"));
-  EXPECT_TRUE(says("QuickHull", "points: 3 0, 3 5, 3 9", "it missed C, the other end"));
-  EXPECT_TRUE(says("QuickHull", "points: 1 1, 1 1, 1 1", "Every point is (1, 1)"));
+  EXPECT_TRUE(says("QuickHull", "points: 3 5, 3 0, 3 9", "its two ends, C and B"));
+  EXPECT_TRUE(says("QuickHull", "points: 1 1, 1 1, 1 1", "Every point is (1, 1), so the hull is that one point"));
   EXPECT_TRUE(says("QuickHull", "points: 0 0, 2 1, 4 2", "its two ends, C and A"));
-  EXPECT_TRUE(says("QuickHull", "points: 0 0, 2 0, 4 0, 2 3", "B is on the edge from C to A"));
-  EXPECT_TRUE(says("QuickHull", "points: 0 2, 0 0, 0 4, 4 0, 4 4", "with the smallest x, 0"));
-  EXPECT_TRUE(says("QuickHull", "points: 4 2, 4 0, 4 4, 0 0, 0 4", "with the largest x, 4"));
-  EXPECT_TRUE(says("QuickHull", "points: 0 0, 4 0, 2 4, 1 4, 3 4", "just as far from the line"));
+  EXPECT_TRUE(says("QuickHull", "points: 0 0, 2 0, 4 0, 2 3", "B is on the edge from C to A, not a corner"));
+  // a straight side through the leftmost, the rightmost or the farthest: its middle is not a corner
+  EXPECT_TRUE(says("QuickHull", "points: 0 2, 0 0, 0 4, 4 0, 4 4", "A is on the edge"));
+  EXPECT_TRUE(says("QuickHull", "points: 4 2, 4 0, 4 4, 0 0, 0 4", "A is on the edge"));
+  EXPECT_TRUE(says("QuickHull", "points: 0 0, 4 0, 2 4, 1 4, 3 4", "C is on the edge"));
   EXPECT_TRUE(says("QuickHull", "points: 0 0, 6 0, 3 5, 3 5", "C and D are the same point"));
 }
 

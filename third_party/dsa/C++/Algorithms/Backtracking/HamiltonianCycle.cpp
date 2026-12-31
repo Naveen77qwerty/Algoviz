@@ -29,7 +29,9 @@ bool isSafe(int v, vector<vector<int>> &graph, vector<int> &path, int pos) {
 // back to the start - that's what makes it a cycle rather than just a path
 bool hamCycle(vector<vector<int>> &graph, vector<int> &path, int pos) {
   if (pos == V) {
-    return graph[path[pos - 1]][path[0]];
+    // a cycle takes 3 vertices or more: with 2, the way back is the edge just
+    // taken (0 1 0), and 1 has no way round
+    return V >= 3 && graph[path[pos - 1]][path[0]];
   }
 
   for (int v = 1; v < V; v++) {

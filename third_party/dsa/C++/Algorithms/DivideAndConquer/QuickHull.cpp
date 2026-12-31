@@ -13,8 +13,9 @@ struct Point {
 
 // sign of the cross product tells us which side of line p1->p2 the
 // point p sits on: positive = left, negative = right, zero = on the line
+// (in long long: two differences of ints multiplied can overflow an int)
 int sideOfLine(Point p1, Point p2, Point p) {
-    int val = (p.y - p1.y) * (p2.x - p1.x) - (p2.y - p1.y) * (p.x - p1.x);
+    long long val = (long long)(p.y - p1.y) * (p2.x - p1.x) - (long long)(p2.y - p1.y) * (p.x - p1.x);
     if (val > 0)
         return 1;
     if (val < 0)
@@ -24,23 +25,32 @@ int sideOfLine(Point p1, Point p2, Point p) {
 
 // unnormalized distance (no need to divide by line length since we only
 // ever compare distances against each other, not use the actual value)
-int distanceFromLine(Point p1, Point p2, Point p) {
-    int val = (p.y - p1.y) * (p2.x - p1.x) - (p2.y - p1.y) * (p.x - p1.x);
+long long distanceFromLine(Point p1, Point p2, Point p) {
+    long long val = (long long)(p.y - p1.y) * (p2.x - p1.x) - (long long)(p2.y - p1.y) * (p.x - p1.x);
     return val < 0 ? -val : val;
+}
+
+// how far along the line p1->p2 the point p is (a dot product, unscaled)
+long long alongLine(Point p1, Point p2, Point p) {
+    return (long long)(p.x - p1.x) * (p2.x - p1.x) + (long long)(p.y - p1.y) * (p2.y - p1.y);
 }
 
 // recursively finds hull points that lie strictly on `side` of line p1->p2
 void findHull(vector<Point> &points, Point p1, Point p2, int side, vector<Point> &hull) {
     int farthestIndex = -1;
-    int maxDist = 0;
+    long long maxDist = 0;
 
     // among points on this side of the line, the farthest one is
     // guaranteed to be on the hull - everything else is either inside
     // the triangle it forms or gets picked up by a deeper recursive call
+    // of points just as far, the one nearest p1 along the line: they lie on
+    // a line parallel to p1-p2, and only its two ends are corners of the hull
     for (size_t i = 0; i < points.size(); i++) {
         if (sideOfLine(p1, p2, points[i]) == side) {
-            int dist = distanceFromLine(p1, p2, points[i]);
-            if (dist > maxDist) {
+            long long dist = distanceFromLine(p1, p2, points[i]);
+            if (dist > maxDist ||
+                (dist == maxDist && farthestIndex != -1 &&
+                 alongLine(p1, p2, points[i]) < alongLine(p1, p2, points[farthestIndex]))) {
                 maxDist = dist;
                 farthestIndex = i;
             }
@@ -69,15 +79,23 @@ void quickHull(vector<Point> &points) {
     // the extreme-x points are always on the hull, so they make a safe
     // starting line to split the rest of the set against
     size_t minIndex = 0, maxIndex = 0;
+    // of several with the same x: the lowest leftmost and the highest
+    // rightmost, which are corners (the rest of that side is a straight edge)
     for (size_t i = 1; i < points.size(); i++) {
-        if (points[i].x < points[minIndex].x)
+        if (points[i].x < points[minIndex].x || (points[i].x == points[minIndex].x && points[i].y < points[minIndex].y))
             minIndex = i;
-        if (points[i].x > points[maxIndex].x)
+        if (points[i].x > points[maxIndex].x || (points[i].x == points[maxIndex].x && points[i].y > points[maxIndex].y))
             maxIndex = i;
     }
 
     Point minPoint = points[minIndex];
     Point maxPoint = points[maxIndex];
+
+    // every point the same: the hull is that one point
+    if (minPoint.x == maxPoint.x && minPoint.y == maxPoint.y) {
+        cout << "Convex Hull:" << endl << "(" << minPoint.x << ", " << minPoint.y << ")" << endl;
+        return;
+    }
 
     vector<Point> hull;
 

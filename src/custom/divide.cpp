@@ -165,8 +165,7 @@ bool OnSegment(const std::pair<int, int>& a, const std::pair<int, int>& b, const
 Outcome RunHull(const std::string& text) {
   Form f(text, {{"points", "the points, each an x then a y: 0 3, 1 1"}});
   const auto points = ReadPoints(f, kMostHull, -9999, 9999,
-                                 "sideOfLine() multiplies two differences in an int, "
-                                 "and 4 digits keep that from overflowing",
+                                 "4 digits are plenty to place 15 points apart on the screen",
                                  "the last picture names the points of the hull in one line, and 15 fit");
   if (points && points->size() < 3)
     f.Refuse(f.Find("points")->line, S(static_cast<long long>(points->size())) +
@@ -177,58 +176,26 @@ Outcome RunHull(const std::string& text) {
   const int line = f.Find("points")->line;
   Points hull;
   Trace trace = FilmQuickHull(p, &hull);
-  // A point as the picture names it: the letter of the first point there, as quickHull() keeps the first.
+  // A point as the picture names it: the letter of the first point there.
   const auto name = [&](const std::pair<int, int>& q) {
     return Letter(static_cast<std::size_t>(std::find(p.begin(), p.end(), q) - p.begin()));
   };
-  std::size_t lo = 0, hi = 0;  // as quickHull() picks them: the first with the smallest x, and the largest
-  for (std::size_t k = 1; k < p.size(); ++k) {
-    if (p[k].first < p[lo].first) lo = k;
-    if (p[k].first > p[hi].first) hi = k;
-  }
-  if (p[lo].first == p[hi].first) {  // every point has the same x
-    const auto [low, high] =
-        std::minmax_element(p.begin(), p.end(), [](const auto& a, const auto& b) { return a.second < b.second; });
-    if (*low == *high) {
-      f.Note(line, "Every point is " + At(p[0]) +
-                       ", so the leftmost and the rightmost are the same, A, and "
-                       "quickHull() prints it twice.");
-    } else {
-      std::string missed;
-      for (const auto& end : {*low, *high})
-        if (end != p[0]) missed += (missed.empty() ? "" : " and ") + name(end);
-      const bool both = *low != p[0] && *high != p[0];
-      f.Note(line, "Every point has x = " + S(p[0].first) +
-                       ", so the leftmost and the rightmost are both A. "
-                       "findHull() looks beyond the line from A to A, finds nothing, and prints A twice: it missed " +
-                       missed + (both ? ", the two ends." : ", the other end."));
-    }
+  if (hull.size() == 1) {
+    f.Note(line, "Every point is " + At(p[0]) + ", so the hull is that one point.");
     return f.Run(std::move(trace));
   }
-  const bool line_up = std::all_of(p.begin(), p.end(), [&](const auto& q) { return Cross(p[lo], p[hi], q) == 0; });
-  if (line_up) {
-    f.Note(line, "Every point is on one line, so the hull is just its two ends, " + name(p[hi]) + " and " +
-                     name(p[lo]) + ".");
+  if (hull.size() == 2) {
+    f.Note(line, "Every point is on one line, so the hull is just its two ends, " + name(hull[0]) + " and " +
+                     name(hull[1]) + ".");
   } else {
     const std::size_t n = hull.size();
-    for (std::size_t k = 0; k < n; ++k) {  // a point printed as if a corner, on a straight edge
-      const auto &before = hull[(k + n - 1) % n], &at = hull[k], &after = hull[(k + 1) % n];
-      if (Cross(before, after, at) != 0) continue;
-      const bool end = at == p[lo] || at == p[hi];
-      f.Note(line, name(at) + " is on the straight edge from " + name(before) + " to " + name(after) +
-                       ", not a corner, yet quickHull() prints it: it came first of the points " +
-                       (!end          ? "just as far from the line."
-                        : at == p[lo] ? "with the smallest x, " + S(at.first) + "."
-                                      : "with the largest x, " + S(at.first) + "."));
-      break;
-    }
-    for (const auto& q : p) {  // a point on an edge, left out
+    for (const auto& q : p) {  // a point on an edge, not a corner
       if (std::find(hull.begin(), hull.end(), q) != hull.end()) continue;
       std::size_t k = 0;
       while (k < n && !OnSegment(hull[k], hull[(k + 1) % n], q)) ++k;
       if (k == n) continue;
       f.Note(line, name(q) + " is on the edge from " + name(hull[k]) + " to " + name(hull[(k + 1) % n]) +
-                       ", but sideOfLine() gives it 0, neither side, so quickHull() leaves it out.");
+                       ", not a corner: sideOfLine() gives it 0, neither side, so quickHull() leaves it out.");
       break;
     }
   }
@@ -248,10 +215,11 @@ std::vector<Example> HullExamples() {
   return {{"QuickHull.c's own points", "points: 0 3, 1 1, 2 2, 4 4, 0 0, 1 2, 3 1, 3 3"},
           {"every point a corner", "points: 50 0, 90 30, 80 80, 20 80, 10 30"},
           {"a point on an edge, left out", "points: 0 0, 2 0, 4 0, 2 3"},
-          {"a point on an edge, kept: the first leftmost", "points: 0 2, 0 0, 0 4, 4 0, 4 4"},
-          {"a point on an edge, kept: the first farthest", "points: 0 0, 4 0, 2 4, 1 4, 3 4"},
+          {"leftmost three: the two ends are corners", "points: 0 2, 0 0, 0 4, 4 0, 4 4"},
+          {"farthest three: the two ends are corners", "points: 0 0, 4 0, 2 4, 1 4, 3 4"},
           {"all on one line", "points: 0 0, 2 1, 4 2, 6 3"},
-          {"every x the same: wrong answer", "points: 3 5, 3 0, 3 9"},
+          {"every x the same", "points: 3 5, 3 0, 3 9"},
+          {"every point the same", "points: 2 2, 2 2, 2 2"},
           {"the same point twice", "points: 0 0, 6 0, 3 5, 3 5, 3 2"},
           {"below and left of 0", "points: -40 -10, 25 -30, 10 35, -20 20, 0 0, 30 15"},
           {"15 points: the most",

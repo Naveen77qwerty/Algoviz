@@ -147,9 +147,12 @@ Trace FilmHamiltonianCycle(const Net& net, std::vector<int>* cycle_out) {
   picture("Start at 0; visit every vertex once, then return.");
   const auto solve = [&](const auto& self, int pos) -> bool {
     const int last = path.back();
-    if (pos == V) {
-      closed = adj[static_cast<std::size_t>(last)][0];
-      picture(closed ? S(last) + " has an edge back to 0: a cycle." : S(last) + " has no edge back to 0: back up.");
+    if (pos == V) {  // a cycle takes 3 vertices: with 2 the way back is the edge just taken
+      closed = V >= 3 && adj[static_cast<std::size_t>(last)][0];
+      picture(V == 1   ? std::string("One vertex alone has no way round.")
+              : V == 2 ? std::string("0 1 0 crosses one edge twice: no cycle.")
+              : closed ? S(last) + " has an edge back to 0: a cycle."
+                       : S(last) + " has no edge back to 0: back up.");
       return closed;
     }
     for (int v = 1; v < V; ++v) {
@@ -210,7 +213,7 @@ int HamiltonianSteps(const Net& net, int most) {
     const auto last = static_cast<std::size_t>(path.back());
     if (static_cast<int>(path.size()) == net.n) {
       ++steps;
-      return adj[last][0];
+      return net.n >= 3 && adj[last][0];
     }
     for (int v = 1; v < net.n && steps <= most; ++v) {
       if (!adj[last][static_cast<std::size_t>(v)] || std::find(path.begin(), path.end(), v) != path.end()) continue;
@@ -430,6 +433,7 @@ std::string SudokuClash(const Sudoku& g) {
 }
 
 int SudokuTries(const Sudoku& puzzle, int most) {
+  if (!SudokuClash(puzzle).empty()) return 0;  // validGrid() says no before the search starts
   Sudoku grid = puzzle;
   int tries = 0;
   bool stop = false;
@@ -503,6 +507,11 @@ Trace FilmSudoku(const Sudoku& puzzle, Sudoku* solved) {
     film.Shot({board}, caption);
   };
   picture("Grey digits are given; fill the dots, 1 to 9.");
+  if (const std::string given = SudokuClash(puzzle); !given.empty()) {  // validGrid(), before any search
+    picture("Done: given " + given + ": no solution.");
+    if (solved) *solved = puzzle;
+    return film.Take();
+  }
   auto visit = [&](const Sudoku& g, int row, int col, int num, const std::vector<int>& clashed) {
     grid = g;
     cur_r = row;
@@ -522,10 +531,7 @@ Trace FilmSudoku(const Sudoku& puzzle, Sudoku* solved) {
   const bool found = Solve(grid, visit, stop);
   cur_r = cur_c = -1;
   dead = false;
-  const std::string clash = SudokuClash(grid);  // the given digits are never checked
-  picture(!found ? "Done: no solution."
-          : clash.empty() ? "Done: every row, column and box has 1 to 9."
-                          : "Done: no dot left, yet " + clash + ".");
+  picture(found ? "Done: every row, column and box has 1 to 9." : "Done: no solution.");
   if (solved) *solved = grid;
   return film.Take();
 }

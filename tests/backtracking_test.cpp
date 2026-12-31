@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <random>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -165,6 +166,49 @@ TEST(Backtracking, HamiltonianCycleMatchesYourCodeOnEveryGraphOfItsSize) {
   EXPECT_GT(found_any, 0);
 }
 
+// On any graph of 1 to 7 vertices, a cycle is found exactly when one exists (every order of the
+// other vertices tried), and what is found is one: every vertex once, each step an edge, and
+// back to 0. With fewer than 3 vertices there is none: 0 1 0 would cross one edge twice.
+TEST(Backtracking, HamiltonianCycleIsFoundExactlyWhenThereIsOne) {
+  std::mt19937 rng(61);
+  int found = 0;
+  for (int round = 0; round < 400; ++round) {
+    const int n = 1 + round % 7;
+    Net net;
+    net.n = n;
+    std::vector<std::vector<bool>> adj(static_cast<std::size_t>(n), std::vector<bool>(static_cast<std::size_t>(n)));
+    for (const auto& [a, b] : Pairs(n))
+      if (static_cast<int>(rng() % 100) < 30 + round % 5 * 15) {
+        net.arcs.push_back({a, b});
+        adj[static_cast<std::size_t>(a)][static_cast<std::size_t>(b)] = true;
+        adj[static_cast<std::size_t>(b)][static_cast<std::size_t>(a)] = true;
+      }
+    Ring(net);
+    std::vector<int> order(static_cast<std::size_t>(n));
+    for (int k = 0; k < n; ++k) order[static_cast<std::size_t>(k)] = k;
+    bool exists = false;
+    if (n >= 3) do {
+        bool ok = true;
+        for (int k = 0; k < n && ok; ++k)
+          ok = adj[static_cast<std::size_t>(order[static_cast<std::size_t>(k)])]
+                  [static_cast<std::size_t>(order[static_cast<std::size_t>((k + 1) % n)])];
+        exists |= ok;
+      } while (!exists && std::next_permutation(order.begin() + 1, order.end()));
+    std::vector<int> cycle;
+    FilmHamiltonianCycle(net, &cycle);
+    ASSERT_EQ(!cycle.empty(), exists) << "round " << round << ", " << n << " vertices";
+    if (cycle.empty()) continue;
+    ++found;
+    ASSERT_EQ(cycle.size(), static_cast<std::size_t>(n) + 1);
+    EXPECT_EQ(cycle.front(), 0);
+    EXPECT_EQ(cycle.back(), 0);
+    EXPECT_EQ(std::set<int>(cycle.begin(), cycle.end() - 1).size(), static_cast<std::size_t>(n));
+    for (std::size_t k = 0; k + 1 < cycle.size(); ++k)
+      EXPECT_TRUE(adj[static_cast<std::size_t>(cycle[k])][static_cast<std::size_t>(cycle[k + 1])]);
+  }
+  EXPECT_GT(found, 50);
+}
+
 // A graph's spots run from 0 to 100 each way: the ring reaches the top and the bottom, and its two
 // sides mirror each other, so no node is drawn off the picture or out of place.
 TEST(Backtracking, TheRingFillsThePictureAndNoMore) {
@@ -233,10 +277,10 @@ TEST(Backtracking, QueensMatchYourCodeOnEveryBoardTheyTake) {
 }
 
 // Made-up puzzles with cells changed at random: some clash in the digits given, which
-// SudokuSolver.c never checks, some have no answer, and some are full already.
+// SudokuSolver.c now refuses, some have no answer, and some are full already.
 TEST(Backtracking, SudokuMatchesYourCodeOnAnyGrid) {
   std::mt19937 rng(11);
-  int filled_with_a_clash = 0, unsolved = 0;
+  int given_twice = 0, unsolved = 0;
   for (std::uint32_t round = 0; round < 300; ++round) {
     Sudoku puzzle = MakeSudoku(MakeInput(InputKind::Random, 4 + static_cast<int>(round % 12) * 4, round + 1));
     const auto cell = [&]() -> int& { return puzzle[rng() % 9][rng() % 9]; };
@@ -257,12 +301,27 @@ TEST(Backtracking, SudokuMatchesYourCodeOnAnyGrid) {
     for (std::size_t r = 0; r < 9; ++r)
       for (std::size_t c = 0; c < 9; ++c) EXPECT_EQ(ours[r][c], grid[r][c]);
     EXPECT_EQ(BadCaption(trace), "");
-    const bool sound = SudokuClash(ours).empty();
-    EXPECT_EQ(trace.scenes.back().caption == "Done: every row, column and box has 1 to 9.", found && sound);
-    filled_with_a_clash += found && !sound;
-    unsolved += !found;
+    // what it fills breaks no rule, keeps every digit given, and has no dot left; given a digit
+    // twice there is no answer to find
+    const bool clash = !SudokuClash(puzzle).empty();
+    if (found) {
+      EXPECT_EQ(SudokuClash(ours), "") << "round " << round;
+      for (std::size_t r = 0; r < 9; ++r)
+        for (std::size_t c = 0; c < 9; ++c) {
+          EXPECT_NE(ours[r][c], 0);
+          if (puzzle[r][c]) {
+            EXPECT_EQ(ours[r][c], puzzle[r][c]);
+          }
+        }
+    }
+    if (clash) {
+      EXPECT_FALSE(found) << "round " << round;
+    }
+    EXPECT_EQ(trace.scenes.back().caption == "Done: every row, column and box has 1 to 9.", found);
+    given_twice += clash;
+    unsolved += !found && !clash;
   }
-  EXPECT_GT(filled_with_a_clash, 0);
+  EXPECT_GT(given_twice, 0);
   EXPECT_GT(unsolved, 0);
 }
 
