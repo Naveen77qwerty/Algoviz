@@ -13,7 +13,7 @@ repo, shows their C and C++ source, and animates every one of them, on generated
 curl -fsSL https://raw.githubusercontent.com/Naveen77qwerty/Algoviz/main/install.sh | sh
 ```
 
-Then run `algoviz`. The script needs `git`, CMake 3.28+, a C++20 compiler (GCC 11 or Clang 14 and
+Then run `algoviz`. The script needs `git`, CMake 3.22+, a C++20 compiler (GCC 11 or Clang 14 and
 newer) and `ninja` or `make`, and says how to install any that are missing. It clones this repo into
 `~/.local/share/algoviz`, builds it there, since the app reads the C and C++ files from that folder,
 and links `~/.local/bin/algoviz` to it. Nothing needs root. The first build downloads
@@ -65,7 +65,7 @@ curl -fsSL https://raw.githubusercontent.com/Naveen77qwerty/Algoviz/main/install
 
 ## Build and run
 
-To build from a clone instead: it needs CMake 3.28+, Ninja, a C++20 compiler and GoogleTest. The
+To build from a clone instead: it needs CMake 3.22+, Ninja, a C++20 compiler and GoogleTest. The
 first configure downloads FTXUI, so it needs a network connection.
 
 ```sh

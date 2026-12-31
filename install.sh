@@ -60,8 +60,8 @@ need git git git git git
 need cmake cmake cmake cmake cmake
 version=$(cmake --version | sed -n 's/^cmake version \([0-9]*\)\.\([0-9]*\).*/\1 \2/p')
 set -- $version
-if [ "${1:-0}" -lt 3 ] || { [ "${1:-0}" -eq 3 ] && [ "${2:-0}" -lt 28 ]; }; then
-  fail "CMake 3.28 or newer is needed; this is $(cmake --version | head -n 1).
+if [ "${1:-0}" -lt 3 ] || { [ "${1:-0}" -eq 3 ] && [ "${2:-0}" -lt 22 ]; }; then
+  fail "CMake 3.22 or newer is needed; this is $(cmake --version | head -n 1).
 Get a newer one from https://cmake.org/download/ or with: pip install --user cmake"
 fi
 set --

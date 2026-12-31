@@ -1,5 +1,5 @@
 {
-  "version": 6,
+  "version": 3,
   "configurePresets": [
     { "name": "release", "generator": "Ninja", "binaryDir": "build/release",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" } },
