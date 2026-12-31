@@ -95,9 +95,10 @@ TEST(Strings, AllThreeMatchYourCodeOnAnyText) {
     const bool ascii = std::all_of(s.text.begin(), s.text.end(), [](char c) { return c > 0; }) &&
                        std::all_of(s.pattern.begin(), s.pattern.end(), [](char c) { return c > 0; });
     const std::string what = "\"" + s.text + "\" / \"" + s.pattern + "\"";
-    for (const auto& [film, c, cpp] : {std::tuple{FilmKmp, kmpSearch, kmp_search_cpp},
-                                       std::tuple{FilmBoyerMoore, boyerMoore, boyer_moore_cpp},
-                                       std::tuple{FilmRabinKarp, rabinKarp, rabin_karp_cpp}}) {
+    // addresses, not names: GCC 13 deduces a tuple of function types from bare names
+    for (const auto& [film, c, cpp] : {std::tuple{&FilmKmp, &kmpSearch, &kmp_search_cpp},
+                                       std::tuple{&FilmBoyerMoore, &boyerMoore, &boyer_moore_cpp},
+                                       std::tuple{&FilmRabinKarp, &rabinKarp, &rabin_karp_cpp}}) {
       std::vector<int> found;
       const Trace trace = film(s, &found);
       if (ascii) {  // the app takes only ASCII, one letter to a cell
