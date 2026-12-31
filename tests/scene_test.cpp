@@ -8,6 +8,7 @@
 #include <ftxui/screen/screen.hpp>
 
 #include "core/player.hpp"
+#include "fits.hpp"
 #include "recorders/film.hpp"
 #include "recorders/sorting/sorts.hpp"
 #include "ui/scene_view.hpp"
@@ -228,6 +229,16 @@ TEST(SceneView, ZoomedATreeSpreadsOutAndAListGetsLongerLinks) {
   const std::string out = Render({{tree, list}, ""}, 90, 27, 2);
   EXPECT_TRUE(Has(out, "┌───┴───┐")) << out;  // each child a place of 8 away, not 4
   EXPECT_TRUE(Has(out, "│  1 │───▶│  2 │")) << out;
+}
+
+TEST(SceneView, ZoomKeepsTwoPanelsAndTheirGapWithinTheMargin) {
+  GridPanel grid;
+  grid.cells = {{{"1"}, {"2"}, {"3"}}};
+  const Scene scene{{grid, grid}, ""};
+  constexpr int width = 45, height = 12;
+  const int zoom = Zoom({scene}, width, height);
+  EXPECT_EQ(zoom, 3);
+  EXPECT_LE(Extent(scene, width, height, zoom).first, width * 4 / 5);
 }
 
 TEST(SceneView, AFilmIsZoomedAsMuchAsItsBiggestPictureAllows) {

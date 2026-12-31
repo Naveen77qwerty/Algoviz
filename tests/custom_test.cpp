@@ -97,6 +97,26 @@ TEST(Form, SaysWhichLineIsWrongAndWhy) {
             (Lesson{2, "`values` was already given on line 1. Keep one of them."}));
 }
 
+TEST(Form, ReportsEachBadNumberOncePerFieldAtItsFirstLine) {
+  Form f("first: x 101\n x 101 y\nsecond: x 101", {{"first", "numbers"}, {"second", "numbers"}});
+  EXPECT_FALSE(f.Ints("first", 0, 99, "why", 1, 9, "why"));
+  EXPECT_FALSE(f.Ints("second", 0, 99, "why", 1, 9, "why"));
+  EXPECT_EQ(f.Refused().refused,
+            (std::vector<Lesson>{{1, "`x` is not a number."}, {1, "101 is not between 0 and 99: why."},
+                                 {2, "`y` is not a number."}, {3, "`x` is not a number."},
+                                 {3, "101 is not between 0 and 99: why."}}));
+}
+
+TEST(Form, ReportsEveryRowWhoseLengthDiffersFromTheFirst) {
+  Form f("table: 1 2\n3\n4 5 6\n7 8\n9", {{"table", "a table"}});
+  EXPECT_FALSE(f.Rows("table", 0, 99, "why", 10, 10, "why"));
+  EXPECT_EQ(f.Refused().refused,
+            (std::vector<Lesson>{
+                {2, "This row has 1 numbers but the first has 2. Every row must be as long as the first."},
+                {3, "This row has 3 numbers but the first has 2. Every row must be as long as the first."},
+                {5, "This row has 1 numbers but the first has 2. Every row must be as long as the first."}}));
+}
+
 TEST(Form, AWrongKeyDoesNotAlsoComplainAboutTheLinesUnderIt) {
   Form f("valuez: 1\n 2\n 3\nvalues: 4", {{"values", "numbers"}});
   f.Ints("values", 0, 99, "why", 1, 9, "why");
